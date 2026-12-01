@@ -182,7 +182,8 @@ html[data-device="tablet"] .menubar { height: calc(var(--menubar-h) + env(safe-a
   right: var(--space-2);
   top: calc(var(--menubar-h) + env(safe-area-inset-top, 0px) + 4px);
   max-width: none;
-  max-height: calc(100dvh - var(--menubar-h) - env(safe-area-inset-top, 0px) - 16px);
+  /* Bottom edge clears the home indicator and the rounded screen corners. */
+  max-height: calc(100dvh - var(--menubar-h) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px);
   padding: var(--space-1) var(--space-1) var(--space-2);
   font-size: var(--fs-base);
 }
@@ -213,7 +214,7 @@ html[data-device="tablet"] .menubar { height: calc(var(--menubar-h) + env(safe-a
   .menubar--phone ~ .app { margin-top: max(var(--menubar-h), env(titlebar-area-height, 0px)); }
   .menu.menu-sheet {
     top: calc(max(var(--menubar-h), env(titlebar-area-height, 0px)) + 4px);
-    max-height: calc(100dvh - max(var(--menubar-h), env(titlebar-area-height, 0px)) - 16px);
+    max-height: calc(100dvh - max(var(--menubar-h), env(titlebar-area-height, 0px)) - env(safe-area-inset-bottom, 0px) - 16px);
   }
 }
 /* Installed with a native title bar (overlay folded back, or a browser without it): the title bar already shows

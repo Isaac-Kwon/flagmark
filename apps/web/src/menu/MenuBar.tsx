@@ -22,6 +22,16 @@ import "./core";
 import "./appCommands";
 import "./menu.css";
 
+/** env(safe-area-inset-bottom) in px, measured with a hidden probe (env() is not readable from script). */
+function safeInsetBottom(): number {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;left:0;bottom:0;width:0;visibility:hidden;pointer-events:none;height:env(safe-area-inset-bottom,0px)";
+  document.body.appendChild(probe);
+  const h = probe.offsetHeight;
+  probe.remove();
+  return h;
+}
+
 type ItemEntry = Extract<ResolvedEntry, { kind: "item" }>;
 type SubEntry = Extract<ResolvedEntry, { kind: "submenu" }>;
 
@@ -199,7 +209,8 @@ function DesktopMenuBar({ compact }: { compact: boolean }) {
   useLayoutEffect(() => {
     // Place the open panels: dropdown under its title, submenus beside their parent item (flipped / clamped).
     const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    // The bottom edge stops above the home indicator / rounded screen corners (iPhone, iPad; 0 elsewhere).
+    const vh = window.innerHeight - (st.stack.length ? safeInsetBottom() : 0);
     st.stack.forEach((l, k) => {
       const panel = panelRefs.current[k];
       if (!panel) return;
