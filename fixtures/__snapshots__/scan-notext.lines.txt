@@ -1,0 +1,7 @@
+# scan-notext.pdf · lineAlgo:1 · pdfjs-dist 6.5.438
+
+## page 1 (595x842, 0 lines)
+
+## page 2 (595x842, 0 lines)
+
+## page 3 (595x842, 0 lines)

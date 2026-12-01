@@ -1,0 +1,159 @@
+# en-twocol.pdf · lineAlgo:1 · pdfjs-dist 6.5.438
+
+## page 1 (595x842, 62 lines)
+  1	Fixture: Two-Column Paper Low-Power Converters
+  2	A Fine-Grained Study of Offset Calibration
+  3	in Low-Power Data Converters
+  4	Jane Doe John Smith
+  5	January 1, 2026
+  6	Abstract
+  7	We present a fixture paper that exercises the layout features a PDF reviewer must handle: two
+  8	columns, ligatures, hyphenated words, equations, figures, and footnotes. The efficient flow of
+  9	the first fluent sentence tests the fi and fl ligatures in extracted text.
+ 10	1 Introduction constant. Offset reduction by a factor of two
+ 11	therefore requires four times the area, which
+ 12	Data converters dominate the power budget is rarely acceptable in a low-power design.
+ 13	of many sensor interfaces, and the offset of
+ 14	the comparator is a significant source of er-
+ 15	ror.1 In this paper we characterize an approx-
+ 16	imation of the residual offset and describe a 3 Related Work
+ 17	calibration procedure that is straightforward
+ 18	to implement in digital logic. The remainder
+ 19	Earlier approaches to offset cancellation fall
+ 20	of this paper is organized as follows. Section
+ 21	into three families. Auto-zeroing techniques
+ 22	2 reviews the background, Section 3 explains
+ 23	sample the offset onto a capacitor during a
+ 24	the method, and Section 4 reports the mea-
+ 25	dedicated phase, which costs conversion time
+ 26	surement results. A fluent and efficient work-
+ 27	and adds kT/C noise. Chopping modulates
+ 28	flow requires that every identifier, such as a
+ 29	the offset to a higher frequency where it can
+ 30	coefficient or a flag, can be located quickly in
+ 31	be filtered, but it requires a low-pass stage
+ 32	the printed document.
+ 33	that is inconvenient in a discrete-time com-
+ 34	parator.
+ 35	2 Background The third family, which includes the present
+ 36	work, trims the input pair directly. Fore-
+ 37	The residual offset after calibration depends
+ 38	ground trimming is accurate but needs an ex-
+ 39	on the resolution of the correction DAC. Nei-
+ 40	ternal reference and a test step in production.
+ 41	ther the comparator noise nor the supply rip-
+ 42	Background trimming, in contrast, adapts to
+ 43	ple should dominate the error budget, which
+ 44	temperature and aging at the price of addi-
+ 45	is why an unusually careful characterization
+ 46	tional digital complexity. Our method sits
+ 47	of the preamplifier gain is needed. The stan-
+ 48	between the two: it runs in the foreground
+ 49	dard deviation of the offset voltage scales with
+ 50	during start-up and in the background after-
+ 51	the inverse square root of the device area, a
+ 52	wards.
+ 53	relationship known as the Pelgrom law:
+ 54	Several authors have also proposed statis-
+ 55	AV
+ 56	σVos = √ (1) tical approaches in which many comparators
+ 57	W L are averaged to reduce the offset. This is
+ 58	where W and L are the transistor width and effective in flash converters, where the num-
+ 59	length, and AV is a technology-dependent ber of comparators is already large, but it is
+ 60	1This footnote explains that the offset is measured unattractive for single-comparator successive-
+ 61	at room temperature with the reference disconnected. approximation designs.
+ 62	Page 1
+
+## page 2 (595x842, 78 lines)
+  1	Fixture: Two-Column Paper Low-Power Converters
+  2	error bration, and the worst chip stayed below 2.1
+  3	mV. Characterization of the temperature de-
+  4	pendence indicates that the residual offset
+  5	drifts by less than 5 µV per degree Celsius,
+  6	which is satisfactory for the target applica-
+  7	code tion. The power consumption of the calibra-
+  8	tion logic was measured separately from the
+  9	Figure 1: Residual offset error versus correc- analog core. At the nominal supply voltage of
+ 10	tion code. The error decreases monotonically 1.0 V the digital overhead amounts to 1.8 per-
+ 11	until the quantization floor is reached. cent of the total, and it drops to zero when the
+ 12	loop is frozen. The figure of merit improved
+ 13	from 42 fJ per conversion step to 31 fJ per
+ 14	4 Method conversion step.
+ 15	We also examined the sensitivity to supply
+ 16	The proposed calibration loop adjusts a
+ 17	variation. When the supply was swept from
+ 18	thermometer-coded correction word until the
+ 19	0.9 V to 1.1 V, the residual offset changed
+ 20	comparator decision toggles with equal prob-
+ 21	N by less than 0.3 mV, which confirms that the
+ 22	ability. The loop converges in at most 2 iter-
+ 23	loop tracks slow drifts without any additional
+ 24	ations, and in practice about thirty iterations
+ 25	compensation. Faster disturbances, such as
+ 26	are sufficient. After convergence, the correc-
+ 27	those caused by switching regulators, were not
+ 28	tion word is frozen and the loop is disabled to
+ 29	investigated in this study.
+ 30	save power. This simple strategy offers a sig-
+ 31	The yield of the prototype lot was excellent:
+ 32	nificant reduction in energy per conversion,
+ 33	all twenty chips met the offset specification,
+ 34	and the associated overhead of a single flip-
+ 35	and only two chips required more than forty
+ 36	flop per bit is negligible. The correction DAC
+ 37	iterations to converge. Table-based compari-
+ 38	is implemented as a bank of binary-weighted
+ 39	son with earlier work shows that the proposed
+ 40	capacitors placed in parallel with the input
+ 41	scheme occupies the smallest area among the
+ 42	pair. Because the capacitors are small, their
+ 43	designs that we surveyed.
+ 44	parasitic contribution to the input node is lim-
+ 45	Several limitations deserve mention. First,
+ 46	ited, and the overall kickback noise remains
+ 47	the method assumes that the offset is static
+ 48	manageable even at high sampling rates.
+ 49	over the calibration window, which may not
+ 50	A second consideration is the time avail-
+ 51	hold for devices with strong flicker noise.
+ 52	able for each iteration. At a sampling rate
+ 53	Second, the thermometer coding doubles the
+ 54	of 100 MS/s the comparator has roughly ten
+ 55	number of control wires compared with a bi-
+ 56	nanoseconds per decision, which is enough for
+ 57	nary approach. Third, the measurements
+ 58	the regeneration of a dynamic latch but leaves
+ 59	were made on a single wafer.
+ 60	little room for a long digital filter. We there-
+ 61	fore use a first-order accumulator whose out-
+ 62	put is quantized to the width of the correction 6 Conclusion
+ 63	word.
+ 64	Finally, we note that the calibration can be A short calibration loop reduces the offset of
+ 65	run in the background while the converter is a dynamic comparator by an order of mag-
+ 66	operating normally, provided that the input nitude at negligible cost. Future work will
+ 67	signal contains sufficient activity to exercise extend the technique to multi-bit correction.
+ 68	both comparator decisions. In the absence of We thank the anonymous reviewers of this fix-
+ 69	such a signal, a small dither is injected. ture for their helpful comments. Any remain-
+ 70	ing errors, including deliberately planted ones
+ 71	such as the nonsensical claims above, are the
+ 72	5 Results responsibility of the authors. This document
+ 73	exists only to exercise a PDF viewer; its sci-
+ 74	We fabricated a prototype in a 65 nm pro-
+ 75	entific content should not be relied upon.
+ 76	cess and measured twenty chips. The mean
+ 77	offset fell from 18.4 mV to 0.9 mV after cali- Appendix. The following paragraph is in-
+ 78	Page 2
+
+## page 3 (595x842, 12 lines)
+  1	Fixture: Two-Column Paper Low-Power Converters
+  2	tentionally verbose so that a selection can
+  3	span two lines inside the narrow right-hand
+  4	column, forcing the extraction logic to merge
+  5	the line fragments into a single logical sen-
+  6	tence without losing the hyphenated break.
+  7	References
+  8	[1] M. Pelgrom, A. Duinmaijer, and A. Wel-
+  9	bers, “Matching properties of MOS tran-
+ 10	sistors,” IEEE J. Solid-State Circuits,
+ 11	1989.
+ 12	Page 3

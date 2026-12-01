@@ -1,0 +1,46 @@
+# slides-169.pdf · lineAlgo:1 · pdfjs-dist 6.5.438
+
+## page 1 (454x255, 5 lines)
+  1	Reviewing Slides with a PDF Reviewer
+  2	A 16:9 fixture deck
+  3	Jane Doe
+  4	January 1, 2026
+  5	1 / 6
+
+## page 2 (454x255, 6 lines)
+  1	Agenda
+  2	▶ Why slide decks are different from papers
+  3	▶ Selecting text inside bullet lists
+  4	▶ Two-column layouts and figures
+  5	▶ Large display text and rotated labels
+  6	2 / 6
+
+## page 3 (454x255, 7 lines)
+  1	Bullets and Nesting
+  2	▶ Calibration converges within thirty iterations
+  3	▶ Residual offset below 2.1 mV on every chip
+  4	▶ Digital overhead of only 1.8 percent
+  5	▶ The supply sweep changed the result by less than 0.3 mV
+  6	▶ Fluent, efficient, and fine-grained control of the loop
+  7	3 / 6
+
+## page 4 (454x255, 5 lines)
+  1	Two Columns
+  2	Left column Right column
+  3	▶ Foreground trimming ▶ Background trimming
+  4	▶ Needs an external reference ▶ Adapts to temperature and aging
+  5	4 / 6
+
+## page 5 (454x255, 5 lines)
+  1	Large Text and Axis Label
+  2	12.3 dB gain
+  3	amplitude (mV)
+  4	time (ms)
+  5	5 / 6
+
+## page 6 (454x255, 5 lines)
+  1	Summary
+  2	▶ Slides are rendered at 16:9
+  3	▶ Every slide has a footer page number
+  4	▶ Thank you for reading this fixture deck
+  5	6 / 6

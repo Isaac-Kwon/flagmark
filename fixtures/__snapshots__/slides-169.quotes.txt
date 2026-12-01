@@ -1,0 +1,46 @@
+# slides-169.pdf · quotes (§4.5) · lineAlgo:1
+
+[1p] line 1
+```
+Reviewing Slides with a PDF Reviewer
+```
+
+[2p] line 3
+```
+Selecting text inside bullet lists
+```
+
+[3p] line 3
+```
+Residual offset below 2.1 mV on every chip
+```
+
+[3p] line 6
+```
+Fluent, efficient, and fine-grained control of the loop
+```
+
+[4p] line 4
+```
+Needs an external reference
+```
+
+[4p] line 4
+```
+Adapts to temperature and aging
+```
+
+[5p] line 2
+```
+12.3 dB gain
+```
+
+[5p] line 3
+```
+amplitude (mV)
+```
+
+[6p] line 4
+```
+Thank you for reading this fixture deck
+```
