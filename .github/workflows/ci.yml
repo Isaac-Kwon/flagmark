@@ -16,8 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -34,7 +34,8 @@ jobs:
         env:
           BASE_PATH: /pdf-reviewer/
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
+        # Retry once: apt mirrors / browser CDN downloads occasionally fail transiently.
+        run: npx playwright install --with-deps chromium webkit || (sleep 20 && npx playwright install --with-deps chromium webkit)
       # playwright.config.ts starts `npm run build && npm run preview` (port 4173, base /pdf-reviewer/).
       - run: npm run e2e
         env:
