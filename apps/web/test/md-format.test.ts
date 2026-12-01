@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeFormats, applyFormat, formatForKey, inlineSpans, type FormatKind } from "../src/notes/mdFormat";
+import { activeFormats, applyFormat, continueList, formatForKey, inlineSpans, type FormatKind } from "../src/notes/mdFormat";
 
 /** Apply `kind` to text with the selection marked by [ and ] (or a single | caret); returns the result marked the same way. */
 function run(marked: string, kind: FormatKind): string {
@@ -149,5 +149,39 @@ describe("formatForKey", () => {
   it("falls back to event.code under an IME", () => {
     expect(formatForKey(k("ㅠ", "KeyB", { ctrlKey: true }), false)).toBe("bold");
     expect(formatForKey(k("Process", "KeyI", { ctrlKey: true }), false)).toBe("italic");
+  });
+});
+
+describe("continueList (Enter on a list item)", () => {
+  const enter = (marked: string) => {
+    const c = marked.indexOf("|");
+    const text = marked.slice(0, c) + marked.slice(c + 1);
+    const e = continueList(text, { from: c, to: c });
+    if (!e) return null;
+    const out = text.slice(0, e.from) + e.insert + text.slice(e.to);
+    return out.slice(0, e.selFrom) + "|" + out.slice(e.selFrom);
+  };
+  it("continues bullets and numbers", () => {
+    expect(enter("- one|")).toBe("- one\n- |");
+    expect(enter("* one|")).toBe("* one\n* |");
+    expect(enter("  - nested|")).toBe("  - nested\n  - |");
+    expect(enter("3. three|")).toBe("3. three\n4. |");
+    expect(enter("1) a|")).toBe("1) a\n2) |");
+    expect(enter("- [x] done|")).toBe("- [x] done\n- [ ] |");
+  });
+  it("splits the item at the caret", () => {
+    expect(enter("- ab|cd")).toBe("- ab\n- |cd");
+  });
+  it("renumbers the following items", () => {
+    expect(enter("1. a|\n2. b\n3. c\n\ntext")).toBe("1. a\n2. |\n3. b\n4. c\n\ntext");
+  });
+  it("an empty item ends the list", () => {
+    expect(enter("- one\n- |")).toBe("- one\n|");
+    expect(enter("1. a\n2. |")).toBe("1. a\n|");
+  });
+  it("leaves plain lines, the marker area and protected lines alone", () => {
+    expect(enter("plain|")).toBe(null);
+    expect(enter("|- one")).toBe(null);
+    expect(enter("```\n- in code|\n```")).toBe(null);
   });
 });

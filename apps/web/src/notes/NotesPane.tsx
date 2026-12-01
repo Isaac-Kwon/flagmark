@@ -11,7 +11,7 @@ import { TextareaEditor } from "./editor";
 import type { NotesEditor } from "./editor";
 import { isMac, keyName } from "./keys";
 import { formatForKey } from "./mdFormat";
-import { FormatToolbar, runFormat, trackFormats } from "./FormatToolbar";
+import { FormatToolbar, continueListInEditor, runFormat, trackFormats } from "./FormatToolbar";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
 import { openAbout } from "../about/About";
 import { openSettings } from "../settings/SettingsDialog";
@@ -41,7 +41,7 @@ function toggleMono(): void {
   updateSettings({ monospace: !settings.peek().monospace });
 }
 
-/** Formatting shortcuts (Mod+B / I / E, Mod+Shift+X / 7 / 8) and PageDown/PageUp (+Alt) inside the editor (§6). */
+/** Formatting shortcuts (Mod+B / I / E, Mod+Shift+X / 7 / 8), list continuation on Enter and PageDown/PageUp (+Alt) inside the editor (§6). */
 function onEditorKey(e: KeyboardEvent): void {
   const fmt = formatForKey(e, isMac());
   if (fmt) {
@@ -49,6 +49,14 @@ function onEditorKey(e: KeyboardEvent): void {
     e.preventDefault();
     e.stopPropagation();
     void runFormat(fmt);
+    return;
+  }
+  // Enter on a list item continues the list (empty item: ends it). Shift+Enter and IME Enter stay plain.
+  if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && e.keyCode !== 229) {
+    if (continueListInEditor()) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     return;
   }
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;

@@ -11,7 +11,7 @@ import { SHORTCUTS } from "../menu/shortcuts";
 import { getEditor } from "./controller";
 import type { NotesEditor } from "./editor";
 import { isMac } from "./keys";
-import { activeFormats, applyFormat, type FormatKind } from "./mdFormat";
+import { activeFormats, applyFormat, continueList, type FormatKind } from "./mdFormat";
 
 export interface FormatDef {
   kind: FormatKind;
@@ -44,6 +44,16 @@ export async function runFormat(kind: FormatKind): Promise<void> {
     return;
   }
   ed.replaceRange(edit.from, edit.to, edit.insert, edit.selFrom, edit.selTo);
+}
+
+/** Enter on a list item: continue (or end) the list. True when handled (the caller swallows the key). */
+export function continueListInEditor(): boolean {
+  const ed = getEditor();
+  if (!ed || notesReadOnly.peek() || ed.isComposing()) return false;
+  const edit = continueList(ed.getValue(), ed.getSelection());
+  if (!edit) return false;
+  ed.replaceRange(edit.from, edit.to, edit.insert, edit.selFrom, edit.selTo);
+  return true;
 }
 
 /** Keep the toolbar's pressed state in sync with `ed` (one recompute per frame). Returns an unsubscribe function. */

@@ -63,3 +63,27 @@ test("formatted mode: same edits, markers shown only for the span under the care
   await page.getByTestId("notes-pretty").click();
   await expect(ta(page)).toHaveValue("aa **bb** cc *dd*");
 });
+
+for (const mode of ["plain", "formatted"] as const) {
+  test(`Enter continues a list and an empty item ends it (${mode})`, async ({ page }) => {
+    await openFixture(page, "ko-xelatex.pdf");
+    if (mode === "formatted") {
+      await page.getByTestId("notes-pretty").click();
+      await expect(page.locator(".notes-cm .cm-content")).toBeVisible({ timeout: 10_000 });
+      await page.locator(".notes-cm .cm-content").click();
+    } else await ta(page).click();
+    await page.keyboard.type("- a");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("b");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("1. x");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("y");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("end");
+    if (mode === "formatted") await page.getByTestId("notes-pretty").click();
+    await expect(ta(page)).toHaveValue("- a\n- b\n1. x\n2. y\nend");
+  });
+}

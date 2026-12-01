@@ -303,6 +303,53 @@ export function applyFormat(text: string, sel: Sel, kind: FormatKind): FormatEdi
   return minimalEdit(regionFrom, before, after, selFrom, selTo);
 }
 
+/** A list item line: indent, bullet ("-", "*", "+") or number + delimiter, spacing, optional task box. */
+const LIST_ITEM_RE = /^([ \t]*)(?:([-*+])|(\d{1,9})([.)]))([ \t]+)(\[[ xX]\][ \t]+)?/;
+
+/**
+ * Enter on a list item (both editors, plain Enter only): continue the list on the next line ("- " / "2. ",
+ * a task box comes back unchecked) and renumber the numbered items that follow. Enter on an item with no
+ * content ends the list instead: the marker is removed and no line is added. Returns null when Enter should
+ * just insert a newline (not a list line, caret inside the marker, fenced code / quote head line).
+ */
+export function continueList(text: string, sel: Sel): FormatEdit | null {
+  const from = Math.max(0, Math.min(sel.from, sel.to, text.length));
+  const to = Math.min(text.length, Math.max(sel.from, sel.to));
+  const info = lineInfo(text);
+  const l = lineOf(info, from);
+  if (info.locked[l] || lineOf(info, to) !== l) return null;
+  const line = info.lines[l];
+  const m = LIST_ITEM_RE.exec(line);
+  if (!m) return null;
+  const start = info.starts[l];
+  const col = from - start;
+  if (col < m[0].length) return null;
+  const [, indent, bullet, num, delim, space, task] = m;
+
+  // Empty item: end the list (drop the marker, keep the caret on the now empty line).
+  if (line.slice(m[0].length).trim() === "" && to - start === line.length && col === m[0].length) {
+    return { from: start, to: start + line.length, insert: "", selFrom: start, selTo: start };
+  }
+
+  const n = num ? Number(num) : 0;
+  const nextPrefix = indent + (bullet ?? `${n + 1}${delim}`) + space + (task ? "[ ] " : "");
+  const rest = text.slice(to, start + line.length);
+  let insert = text.slice(start, from) + "\n" + nextPrefix + rest;
+  let end = start + line.length;
+  // Renumber the numbered siblings that follow (same indent, contiguous).
+  if (num) {
+    let k = n + 2;
+    for (let j = l + 1; j < info.lines.length && !info.locked[j]; j++) {
+      const s = /^([ \t]*)(\d{1,9})([.)])([ \t]+)/.exec(info.lines[j]);
+      if (!s || s[1] !== indent || s[3] !== delim) break;
+      insert += "\n" + indent + k++ + info.lines[j].slice(s[1].length + s[2].length);
+      end = info.starts[j] + info.lines[j].length;
+    }
+  }
+  const caret = from + 1 + nextPrefix.length;
+  return minimalEdit(start, text.slice(start, end), insert, caret, caret) ?? null;
+}
+
 /** Formats active at the selection (toolbar pressed state). */
 export function activeFormats(text: string, sel: Sel): Set<FormatKind> {
   const out = new Set<FormatKind>();

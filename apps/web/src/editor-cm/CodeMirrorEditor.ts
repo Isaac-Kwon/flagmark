@@ -3,8 +3,9 @@
 //
 // The document is always the plain Markdown note: decorations only change how it looks, so the output stays
 // byte-identical to plain mode for the same edits. Deliberate choices for that:
-//   * Enter inserts a bare "\n" (no auto-indent, no list continuation), Tab is left to the browser (focus move),
-//     no bracket closing, no language-specific input rules.
+//   * Enter inserts a bare "\n" (no auto-indent), Tab is left to the browser (focus move), no bracket closing, no
+//     language-specific input rules. List continuation on Enter is shared with the textarea (NotesPane onEditorKey
+//     -> notes/mdFormat.ts continueList), so both modes produce the same text.
 //   * PageUp/PageDown (+Alt) go to the same handler as the textarea (NotesPane onEditorKey) through a capture
 //     keydown listener, which also sees keys during an IME composition (CM itself ignores those); high-precedence
 //     keymap entries swallow the keys so CM never runs its own page motion.

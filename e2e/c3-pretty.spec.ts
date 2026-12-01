@@ -59,7 +59,7 @@ async function enablePretty(page: Page) {
 
 /** Full view text with the history timestamps masked. */
 async function fullOutput(page: Page): Promise<string> {
-  await page.getByRole("button", { name: /Full view/i }).click();
+  await page.getByRole("button", { name: "Full view", exact: true }).click();
   const v = await fullViewText(page);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("fullview")).toHaveCount(0);
@@ -110,6 +110,8 @@ for (const mode of ["plain", "pretty"] as const) {
     await page.keyboard.type("**Bold** remark and `code`");
     await page.keyboard.press("Enter");
     await page.keyboard.type("    - indented item");
+    // Enter continues the list in both modes (§8.2); a second Enter on the empty item ends it.
+    await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
     await page.keyboard.type("# Heading");
     await page.keyboard.press("PageDown");
