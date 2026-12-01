@@ -91,7 +91,7 @@ export function registerAppCommands(): void {
   done = true;
 
   // ---- File ----------------------------------------------------------------------------------------
-  registerCommand({ id: "file.open", label: () => t("menu.openPdf", "Open PDF…"), run: openPdfFromMenu });
+  registerCommand({ id: "file.open", label: () => t("menu.openPdf", "Open PDF…"), run: () => openPdfFromMenu() });
   registerCommand({
     id: "file.openNewWindow",
     label: () => t("menu.openPdfNewWindow", "Open PDF in new window…"),

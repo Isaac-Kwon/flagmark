@@ -254,6 +254,7 @@
   "recent.deleteNotes": "Supprimer les notes",
   "recent.deleteTitle": "Supprimer les notes ?",
   "recent.empty": "Aucun document pour l'instant.",
+  "recent.linked": "ouvre le fichier d’origine",
   "recent.noCopy": "choisir à nouveau le fichier",
   "recent.notesCount": "{n} pages avec notes",
   "recent.pages": "{n} pages",

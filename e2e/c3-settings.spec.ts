@@ -235,11 +235,62 @@ test("path-and-notes mode reopens through a stored file handle (Chromium, OPFS h
     db.close();
   }, bytes);
   await page.reload();
+  await expect(page.getByTestId("recent-item")).toContainText("opens the original file");
   let chooser = false;
   page.on("filechooser", () => (chooser = true));
   await page.getByTestId("recent-item").getByRole("button").first().click();
   await expect(page.locator("textarea.notes-editor")).toHaveValue("via handle", { timeout: 20_000 });
   expect(chooser).toBe(false);
+});
+
+test("path-and-notes mode: a moved file asks again, starting in the stored file's folder", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "File System Access handles are Chromium-only");
+  await page.addInitScript(() => {
+    // After the switch to handle mode: record the picker options and behave as if the user cancelled.
+    if (!sessionStorage.getItem("stubPick")) return;
+    (window as unknown as { showOpenFilePicker: unknown }).showOpenFilePicker = async (o: { startIn?: { name?: string }; id?: string }) => {
+      (window as unknown as { __pick: unknown }).__pick = { startIn: o.startIn?.name ?? null, id: o.id ?? null };
+      throw new DOMException("cancelled", "AbortError");
+    };
+  });
+  // Opened in the default copy mode (the native handle picker cannot be driven); the copy is then dropped.
+  await openFixture(page, PDF);
+  await writeNote(page, "moved");
+  await waitForCopy(page);
+  await page.reload();
+  await page.getByTestId("recent-del-copy").click();
+  await expect(page.getByTestId("recent-item")).toContainText("pick the file again");
+  // Store a handle as the locator, then delete its file (the PDF was moved away).
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const fh = await root.getFileHandle("moved-away.pdf", { create: true });
+    const db: IDBDatabase = await new Promise((res, rej) => {
+      const r = indexedDB.open("pdf-reviewer");
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    const docs: Array<{ sha256: string }> = await new Promise((res) => {
+      const r = db.transaction("docs").objectStore("docs").getAll();
+      r.onsuccess = () => res(r.result);
+    });
+    await new Promise<void>((res) => {
+      const tx = db.transaction("locators", "readwrite");
+      tx.objectStore("locators").put(fh, docs[0].sha256);
+      tx.oncomplete = () => res();
+    });
+    db.close();
+    await root.removeEntry("moved-away.pdf");
+    const key = "pdf-reviewer:settings";
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), pdfStorage: "handle" }));
+    sessionStorage.setItem("stubPick", "1");
+  });
+  await page.reload();
+  await expect(page.getByTestId("recent-item")).toContainText("opens the original file");
+  await page.getByTestId("recent-item").getByRole("button").first().click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __pick?: unknown }).__pick ?? null)).toEqual({
+    startIn: "moved-away.pdf",
+    id: "open-pdf",
+  });
 });
 
 test.describe("#pdf= links", () => {

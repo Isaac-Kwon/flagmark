@@ -15,7 +15,8 @@ export interface Entry {
   meta: DocMeta;
   notePages: number;
   copySize: number | null;
-  hasLocator: boolean;
+  /** Stored file location ("path and notes only"), read up front so reopening keeps the click's user activation. */
+  locator: unknown | null;
 }
 interface Summary {
   entries: Entry[];
@@ -30,7 +31,7 @@ async function toEntries(metas: DocMeta[], counts: Record<string, number>, copie
       meta,
       notePages: counts[meta.sha256] ?? 0,
       copySize: copies[meta.sha256] ?? null,
-      hasLocator: (await notesStore.getLocator(meta.sha256).catch(() => null)) !== null,
+      locator: await notesStore.getLocator(meta.sha256).catch(() => null),
     })),
   );
 }
@@ -70,8 +71,8 @@ async function openEntry(e: Entry): Promise<void> {
         return;
       }
     }
-    if (e.hasLocator) {
-      const h = await pdfSource.fromLocator(await notesStore.getLocator(meta.sha256));
+    if (e.locator !== null) {
+      const h = await pdfSource.fromLocator(e.locator);
       if (h) {
         await openHandle(h);
         return;
@@ -81,7 +82,8 @@ async function openEntry(e: Entry): Promise<void> {
     console.error(err);
   }
   showStatus(t("recent.pickAgain", "Select {name} to continue. Notes are restored when the file matches.", { name: meta.fileName }));
-  await pickAndOpen();
+  // Chromium: the picker opens in the folder the file was last opened from (a picker cannot preselect a file).
+  await pickAndOpen({ startIn: e.locator ?? undefined });
 }
 
 /** File ▸ Recent documents…: the same list in a dialog while a document is open (current one marked). */
@@ -176,7 +178,9 @@ export function RecentList({ dialog }: { dialog?: { close: () => void } } = {}) 
                   ·{" "}
                   {e.copySize !== null
                     ? t("recent.copy", "copy {size}", { size: formatBytes(e.copySize) })
-                    : t("recent.noCopy", "pick the file again")}
+                    : e.locator !== null
+                      ? t("recent.linked", "opens the original file")
+                      : t("recent.noCopy", "pick the file again")}
                 </span>
               </span>
             </button>

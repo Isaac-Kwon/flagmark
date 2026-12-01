@@ -62,13 +62,19 @@ export interface PdfHandle {
   locator?: unknown;
 }
 
+/** Hints for the file picker. Ignored where the platform has no such control (Safari, Firefox, iOS). */
+export interface PickOptions {
+  /** A stored locator: the picker opens in the folder that holds that file (it cannot preselect the file). */
+  startIn?: unknown;
+}
+
 /** Where PDFs come from (§7.1). Browser implementation: file picker, drag & drop, launchQueue. */
 export interface PdfSource {
   readonly kind: string;
   /** Ask the user for a PDF. Resolves null when cancelled. Must be called from a user gesture. */
-  pick(): Promise<PdfHandle | null>;
+  pick(opts?: PickOptions): Promise<PdfHandle | null>;
   /** Like pick(), but several files may be chosen: a PDF plus its .synctex.gz (§10.1). Empty when cancelled. */
-  pickMany(): Promise<PdfHandle[]>;
+  pickMany(opts?: PickOptions): Promise<PdfHandle[]>;
   fromFile(file: File): PdfHandle;
   /** True when pick() can return a location that survives a reload (File System Access handle, Electron path). */
   readonly canPersistLocation: boolean;

@@ -254,6 +254,7 @@
   "recent.deleteNotes": "メモを削除",
   "recent.deleteTitle": "メモを削除しますか？",
   "recent.empty": "まだドキュメントがありません。",
+  "recent.linked": "元のファイルを開く",
   "recent.noCopy": "ファイルを再度選択",
   "recent.notesCount": "メモのあるページ {n}",
   "recent.pages": "{n} ページ",

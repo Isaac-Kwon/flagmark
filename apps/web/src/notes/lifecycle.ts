@@ -8,7 +8,7 @@ import { attachLocator, notesStore, pdfCopies, pdfSource, requestPersistentStora
 import { handlePdfLink } from "../storage/pdfLink";
 import { settings, updateSettings } from "../settings/store";
 import "../settings/apply";
-import type { PdfHandle } from "../storage";
+import type { PdfHandle, PickOptions } from "../storage";
 import { insertQuote } from "./controller";
 import { copyOutput, importReview, saveOutput } from "./exporting";
 import { installKeyboard } from "./keyboardShortcuts";
@@ -200,16 +200,16 @@ export async function openFiles(files: readonly File[]): Promise<void> {
 }
 
 /** Show the file picker (must run inside a user gesture). */
-export async function pickAndOpen(): Promise<void> {
-  await openPdfFromMenu();
+export async function pickAndOpen(opts?: PickOptions): Promise<void> {
+  await openPdfFromMenu(opts);
 }
 
 /**
  * File ▸ Open PDF… (must run inside the user gesture). The chosen PDF replaces the open one; a .synctex.gz
- * selected with it is attached to it.
+ * selected with it is attached to it. `opts.startIn` opens the picker in a stored file's folder.
  */
-export async function openPdfFromMenu(): Promise<void> {
-  const handles = await pdfSource.pickMany();
+export async function openPdfFromMenu(opts?: PickOptions): Promise<void> {
+  const handles = await pdfSource.pickMany(opts);
   if (handles.length === 0) return;
   const files: File[] = [];
   for (const h of handles) {
