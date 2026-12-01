@@ -18,6 +18,12 @@ async function openPdf(page: Page, name = "ko-xelatex.pdf") {
   await expect(page.locator(".textLayer [data-pr-item]").first()).toBeAttached({ timeout: 20_000 });
 }
 
+/** The pane left in the main window must span the whole viewport width (§5). */
+async function expectFullWidth(page: Page, selector: string) {
+  const w = await page.locator(selector).evaluate((el) => [el.getBoundingClientRect().width, window.innerWidth]);
+  expect(w[0]).toBeGreaterThanOrEqual(w[1] - 2);
+}
+
 async function detachNotes(page: Page): Promise<Page> {
   const popupP = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Open Notes in a separate window" }).click();
@@ -25,6 +31,7 @@ async function detachNotes(page: Page): Promise<Page> {
   await expect(popup.locator("textarea.notes-editor")).toBeVisible({ timeout: 10_000 });
   // The PDF pane now uses the whole main window.
   await expect(page.locator(".app.app--single .pane--pdf")).toBeVisible();
+  await expectFullWidth(page, ".app.app--single .pane--pdf");
   await expect(page.locator("textarea.notes-editor")).toHaveCount(0);
   return popup;
 }
@@ -152,6 +159,7 @@ test("detached PDF: quoting there inserts into the main window's Notes", async (
   // Same document, loaded from the transferred Blob.
   await expect(popup.locator(".textLayer [data-pr-item]").first()).toBeAttached({ timeout: 20_000 });
   await expect(page.locator(".app.app--single textarea.notes-editor")).toBeVisible();
+  await expectFullWidth(page, ".app.app--single .pane--notes");
 
   await selectSentence(popup, SENTENCE);
   await popup.getByRole("button", { name: /^Quote/ }).click();

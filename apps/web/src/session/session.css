@@ -1,6 +1,5 @@
 /* Pane detachment controls and the single-pane layouts (§5). Buttons use the shared .btn / IconButton
    pattern (app/ui.css); this file only handles placement and visibility. */
-.app--single { grid-template-columns: 1fr; }
 .detach-slot { margin-left: auto; display: inline-flex; align-items: center; }
 /* Desktop only (§2.3): no detaching on touch / phone-width screens. Attach stays available in popups. */
 @media (pointer: coarse), (max-width: 767px) {

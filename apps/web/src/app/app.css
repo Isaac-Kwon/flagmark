@@ -6,6 +6,9 @@
   overflow: hidden;
   background: var(--bg);
 }
+/* One pane left in the window (the other one is detached, §5) or a detached pane window: the pane takes the
+   full width. Two classes so it beats the base .app grid regardless of stylesheet order. */
+.app.app--single { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .app--empty { display: flex; align-items: center; justify-content: center; }
 .pane { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--surface); }
 
