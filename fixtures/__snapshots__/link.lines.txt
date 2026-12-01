@@ -1,0 +1,6 @@
+# link.pdf · lineAlgo:1 · pdfjs-dist 6.5.438
+
+## page 1 (595x842, 3 lines)
+  1	Link fixture.
+  2	External link: Open the example link.
+  3	1

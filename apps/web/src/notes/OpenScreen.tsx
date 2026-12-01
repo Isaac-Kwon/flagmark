@@ -1,6 +1,7 @@
 // Open / drop screen shown while no document is open (§1, §7.1).
 import { useState } from "preact/hooks";
 import { t } from "../app/i18n";
+import { openAbout } from "../about/About";
 import { DialogHost } from "./dialog";
 import { openShortcutsDialog } from "./keyboardShortcuts";
 import { pickAndOpen } from "./lifecycle";
@@ -25,6 +26,9 @@ export function OpenScreen() {
       </button>
       <button type="button" class="open-link" onClick={openShortcutsDialog}>
         {t("open.shortcuts", "Keyboard shortcuts (?)")}
+      </button>
+      <button type="button" class="open-link" onClick={() => void openAbout()}>
+        {t("about.button", "About")}
       </button>
       <DialogHost />
     </main>

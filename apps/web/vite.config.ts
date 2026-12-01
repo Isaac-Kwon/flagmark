@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { manifestPlugin } from "./build/manifest-plugin.ts";
 import { precachePlugin } from "./build/precache-plugin.ts";
+import { noticesPlugin } from "./build/notices-plugin.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -64,7 +65,7 @@ function htmlMeta(): Plugin {
 
 export default defineConfig({
   base: BASE_PATH,
-  plugins: [copyPdfjs(), htmlMeta(), manifestPlugin(BASE_PATH), preact(), precachePlugin()],
+  plugins: [copyPdfjs(), noticesPlugin(), htmlMeta(), manifestPlugin(BASE_PATH), preact(), precachePlugin()],
   define: {
     __PDFJS_VERSION__: JSON.stringify(PDFJS_VERSION),
   },

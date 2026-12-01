@@ -49,7 +49,7 @@ function onEditorChange(value: string): void {
   else m.set(editorPage, value);
   notes.value = m;
   dirtySinceExport.value = true;
-  scheduleSave();
+  scheduleSave(editorPage);
 }
 
 export function attachEditor(e: NotesEditor): () => void {
@@ -150,7 +150,7 @@ function processQuotes(): void {
       m.set(q.page, note.slice(0, plan.offset) + plan.insert + note.slice(plan.offset));
       notes.value = m;
       dirtySinceExport.value = true;
-      scheduleSave();
+      scheduleSave(q.page);
     }
   }
 }

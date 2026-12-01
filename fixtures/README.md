@@ -12,6 +12,7 @@ Quote targets below are the text as **extracted** from the PDF (pdf.js / pdftote
 | `ko-xelatex-rev.pdf` | 5 (A4) | XeLaTeX + kotex | same |
 | `en-twocol.pdf` | 3 (A4, two-column) | pdfLaTeX (article, `twocolumn`) | Latin Modern Type 1, embedded |
 | `slides-169.pdf` | 6 (453.5 x 255.1 pt, 16:9) | pdfLaTeX + beamer | Latin Modern Sans / Roman, embedded |
+| `link.pdf` | 1 (A4) | pdfLaTeX + hyperref | Computer Modern (default); one external link annotation |
 | `scan-notext.pdf` | 3 (A4) | pdfLaTeX wrapping 110 dpi grayscale PNGs (rasterized from `src/scan-src.tex` by `pdftoppm`) | none; zero text items (verified with pdf.js `getTextContent`) |
 
 ## ko-xelatex.pdf
@@ -72,6 +73,10 @@ Quote targets:
 6. p5 (large text): `12.3 dB gain`
 7. p5 (rotated 90 degrees): `amplitude (mV)`
 8. p6: `Thank you for reading this fixture deck`
+
+## link.pdf
+
+Purpose: C1 item 10 (clicking an external link must not navigate the app window). One page, a `\href` link to `https://example.invalid/pdf-reviewer-link-test` (never resolves; e2e routes it). Source `src/link.tex`. Build: `SOURCE_DATE_EPOCH=0 FORCE_SOURCE_DATE=1 pdflatex link.tex` (twice).
 
 ## scan-notext.pdf
 

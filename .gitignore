@@ -13,3 +13,4 @@ apps/web/public/pdfjs/
 *.fdb_latexmk
 *.xdv
 .claude/settings.local.json
+apps/web/public/THIRD_PARTY_NOTICES.txt

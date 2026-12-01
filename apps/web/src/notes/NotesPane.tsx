@@ -11,6 +11,7 @@ import { TextareaEditor } from "./editor";
 import type { NotesEditor } from "./editor";
 import { keyName } from "./keys";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
+import { openAbout } from "../about/About";
 import { outOfRangePages } from "./pure";
 import "./lifecycle";
 import "./notes.css";
@@ -152,6 +153,9 @@ export function NotesPane() {
         </button>
         <button type="button" class="btn" onClick={() => fileRef.current?.click()}>
           {t("notes.import", "Import")}
+        </button>
+        <button type="button" class="btn" onClick={() => void openAbout()}>
+          {t("about.button", "About")}
         </button>
         <input
           ref={fileRef}
