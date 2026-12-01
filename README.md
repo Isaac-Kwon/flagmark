@@ -5,7 +5,7 @@ English · [한국어](README.ko.md)
 PDF Reviewer lets you review any PDF in a browser. The PDF is on the left and a Markdown note pane is on the right, with one note per page. Select text in the PDF and it is added to the note as a quote with its line number. When you are done, you get one Markdown file that people and LLMs can both read directly.
 
 - **Live app:** https://isaack.dev/pdf-reviewer/ (also https://isaac-kwon.github.io/pdf-reviewer/)
-- **Privacy:** There are no accounts and no app servers. Your PDFs and notes never leave your device.
+- **Privacy:** There are no accounts and no app servers. Your PDFs and notes never leave your device. Optional AI features send only the text you choose, directly from your device to the AI provider you set up.
 - **License:** MIT
 
 ## What it does
@@ -82,6 +82,27 @@ If you are an LLM (or pasting this file into one), please read it this way:
 - Each `[Np]` block is a note on the PDF's **physical page N**.
 - The header `sha256` identifies the PDF version that was reviewed. If you have a different version of the PDF, find quotes by their text rather than by line number.
 - The export history at the end lists who exported the file and when.
+
+## AI features (optional)
+
+AI is off until you add a provider in **Settings ▸ AI**. Providers: Claude (your own API key), or any OpenAI-compatible server: Ollama, LocalAI, OpenAI, or a custom URL.
+
+The **AI** menu offers:
+
+- **Polish comment:** polishes the wording of the comment you are editing. The quote is not changed.
+- **Ask about this quote:** asks a question about a selected quote, with the text of nearby pages.
+- **Check comments against this PDF:** checks earlier comments against this edition, for example after importing a review onto a new edition.
+- **Suggest review comments:** proposes comments for the whole document.
+
+Nothing is added to notes until you click. Suggested quotes are checked against the PDF text.
+
+Only the app's extracted, line-numbered text is sent, never the PDF file.
+
+Keys: in the browser they are stored in `localStorage`, which other apps on the same domain can read, so use a key with a spending limit. In the desktop app they are encrypted with the OS keychain.
+
+Local servers from the web app must allow this site's origin: `OLLAMA_ORIGINS=https://isaack.dev` for Ollama, or `CORS=true` and `CORS_ALLOW_ORIGINS=https://isaack.dev` for LocalAI. Over plain `http`, only `http://localhost` and `127.0.0.1` are reachable. The desktop app has no such limits.
+
+Ollama's default context window is small, so long documents are split into several requests (Settings ▸ AI ▸ max characters per request).
 
 ## Keyboard shortcuts
 
