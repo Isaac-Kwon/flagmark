@@ -11,6 +11,7 @@ import { t } from "../app/i18n";
 import { BrandMark } from "../app/BrandMark";
 import { Icon } from "../app/Icon";
 import { isPhone } from "../mobile/device";
+import { platform } from "../platform/electron";
 import { isMac } from "../notes/keys";
 import { isEditable } from "../pdf/keys";
 import { MenubarUpdateButton, UpdateModalHost, updateAttention } from "../pwa/UpdateButton";
@@ -424,10 +425,14 @@ function DesktopMenuBar({ compact }: { compact: boolean }) {
   const openIdx = st.stack.length > 0 ? st.top : -1;
   return (
     <header ref={rootRef} class={compact ? "menubar menubar--compact" : "menubar"} onKeyDown={onKeyDown} onFocusOut={onFocusOut} data-testid="menubar">
-      <span class="menubar-brand" title="PDF Reviewer">
-        <BrandMark />
-        {!compact && <span class="menubar-brand-name">PDF Reviewer</span>}
-      </span>
+      {/* The desktop shell keeps the native title bar, which already shows the app icon and name (as the installed
+          PWA does: menu.css drops the brand under display-mode: standalone). */}
+      {!platform.isElectron && (
+        <span class="menubar-brand" title="PDF Reviewer">
+          <BrandMark />
+          {!compact && <span class="menubar-brand-name">PDF Reviewer</span>}
+        </span>
+      )}
       <div class="menubar-menus" role="menubar" aria-label={t("menu.bar", "Application menu")}>
         {tops.map((m, i) => (
           <button

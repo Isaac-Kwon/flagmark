@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.11.1",
+    "date": "2026-12-02",
+    "en": "In the desktop app, the menu bar no longer repeats the app name and icon that the window's title bar already shows.",
+    "ko": "데스크톱 앱에서 창 제목 표시줄에 이미 나오는 앱 이름과 아이콘이 메뉴 막대에 한 번 더 나오지 않습니다."
+  },
+  {
     "version": "0.11.0",
     "date": "2026-12-02",
     "en": "You can see and change what the AI gets for Ask and Explain: AI settings ▸ AI per task ▸ “Instructions and harness”. Edit the Ask instructions and the document-exploration instructions, switch exploration tools on or off and rewrite how each is described to the AI, and set the limits (tool turns, lines read, calls per turn) separately for Claude and for local AIs. A preview shows the instructions as sent, and the task card’s “What was sent” now lists the tool definitions too. Only what you change is saved; Reset puts a field back to the app’s default.",
