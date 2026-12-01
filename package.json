@@ -11,8 +11,8 @@
     "dev": "npm run dev -w apps/web",
     "build": "npm run build -w apps/web",
     "preview": "npm run preview -w apps/web",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "node scripts/vitest.mjs run",
+    "test:watch": "node scripts/vitest.mjs",
     "e2e": "playwright test",
     "typecheck": "tsc -p packages/core && tsc -p apps/web --noEmit",
     "lint": "npm run typecheck"
