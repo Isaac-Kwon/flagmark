@@ -29,7 +29,18 @@
 //       holds only relative project paths, and the PDF still has the same
 //       pages and text (and passes `qpdf --check' when qpdf is installed);
 //   (i) \reviewmark (`marks' cases, visible by design, so no layout
-//       comparison): the marks appear in mode=review and not in mode=final.
+//       comparison): the marks appear in mode=review and not in mode=final;
+//   (k) review comments (`comments' cases, option comments=<file>; visible by
+//       design, so the twin is only used for the warnings): every comment with
+//       a source position has its superscript label at the start of its
+//       paragraph, on that paragraph's page (and a margin note there where a
+//       margin can be used, none elsewhere); comments without a place have no
+//       label; margin notes do not overlap; a long note ends with an ellipsis;
+//       the list `Review comments' has every comment in order; with hyperref
+//       labels and list entries link to each other; no map box covers comment
+//       text (margin notes, list).  `restore' cases then check that the
+//       sources are unchanged, remove the option, rebuild in place and compare
+//       the layout with the twin (the document is as without the package).
 // A case may have a `variant' (named <doc>+<variant>) with extra package
 // options (`pkgOptions').  --only accepts <doc> (all variants) or
 // <doc>+<variant>.
@@ -383,6 +394,151 @@ const CASES = [
     expectMap: true,
     marks: { visible: ["a1b2c3", "d4e5f6"], hidden: ["p1-l3-a1b2c3"] },
   },
+  // --- L4: review comments, option comments=<file> (visible by design) ----
+  // items: label, anchor (start of the paragraph's text; none = no label),
+  // margin (a margin note is expected), ellipsis (the note is cut), list
+  // (text of the list entry).
+  {
+    doc: "comments-md",
+    engines: ["pdflatex", "xelatex", "lualatex"],
+    expectMap: true,
+    restore: true,
+    comments: {
+      links: true,
+      header: "main.pdf, J. Doe, M. Kwon",
+      specials: true,
+      items: [
+        { label: "R1", list: "Page comment: the figures are too small overall." },
+        { label: "R2", anchor: "This opening paragraph of the main file", margin: true, list: "A second paragraph of the same comment." },
+        { label: "R3", anchor: "The first stacked paragraph is short.", margin: true, ellipsis: true, list: "including the last sentence. The last sentence ends here." },
+        { label: "R4", anchor: "The second stacked paragraph is short too.", margin: true, list: "its note is pushed below the first one." },
+        { label: "R5", anchor: "The third stacked paragraph closes the stack.", margin: true, list: "A comment on the third stacked paragraph." },
+        { label: "R6", anchor: "The list item that a reviewer commented on.", margin: true, list: "A comment on a list item." },
+        { label: "R7", anchor: "A paragraph inside a minipage", margin: true, list: "the label goes to the paragraph that holds the minipage." },
+        { label: "R8", list: "A comment without a source position appears in the list only." },
+        { label: "R9", anchor: "The paragraph on the second page is quoted", margin: true, list: "A comment on the paragraph on the second page." },
+        { label: "R10", anchor: "A figure", margin: false, list: "it belongs to the paragraph of the figure body (label only)." },
+        { label: "R11", anchor: "The closing paragraph of the main file", margin: true, list: "the comment goes to the next paragraph that begins after it." },
+        { label: "R12", list: "A comment on a file that is not in the document is only listed." },
+        { label: "R13", list: "A page comment on page three, written before page two in the file." },
+      ],
+    },
+  },
+  {
+    doc: "comments-md",
+    variant: "final",
+    pkgOptions: "mode=final",
+    engines: ["pdflatex", "lualatex"],
+    expectMap: false,
+    expectInfo: /Package reviewable Info: mode=final/,
+    comments: { hidden: true },
+  },
+  {
+    // line granularity: the lines of margin notes and of the list are not
+    // recorded either
+    doc: "comments-md",
+    variant: "line",
+    pkgOptions: "granularity=line",
+    engines: ["lualatex"],
+    expectMap: true,
+    lineQuotes: true,
+    comments: {
+      links: true,
+      items: [
+        { label: "R2", anchor: "This opening paragraph of the main file", margin: true, list: "A second paragraph of the same comment." },
+        { label: "R3", anchor: "The first stacked paragraph is short.", margin: true, ellipsis: true, list: "The last sentence ends here." },
+      ],
+      partial: true, // only these items are looked at
+    },
+  },
+  {
+    // a missing file: one warning, nothing drawn, the layout is unchanged
+    doc: "comments-tex",
+    variant: "missing",
+    pkgOptions: "comments=no-such-file.md",
+    engines: ["pdflatex", "lualatex"],
+    expectMap: true,
+    expectWarning: /Package reviewable Warning: Comments file `no-such-file\.md' not found/,
+    comments: { hidden: true },
+  },
+  {
+    doc: "comments-tex",
+    engines: ["pdflatex", "xelatex", "lualatex"],
+    expectMap: true,
+    comments: {
+      header: "my_paper.pdf, Jane Doe, Zoë Ünal",
+      specials: true,
+      items: [
+        { label: "R1", list: "Overall: the introduction is long." },
+        { label: "R2", anchor: "The main file has a paragraph", margin: true, list: "Second paragraph with accents: é ü ß Œ." },
+        { label: "R3", anchor: "The chapter file has an underscore", margin: true, list: "A comment on the chapter file with the underscore in its name." },
+        { label: "R4", anchor: "A second paragraph of the chapter", margin: true, list: "Zoë says: 50% of this is fine & the rest is ~ok." },
+        { label: "R5", list: "An unplaced comment is only listed." },
+      ],
+    },
+  },
+  {
+    doc: "comments-korean",
+    engines: ["xelatex", "lualatex"], // kotex with UnBatang needs a Unicode engine
+    expectMap: true,
+    comments: {
+      links: true,
+      header: "보고서_최종.pdf, 홍길동, Jane Doe",
+      specials: true,
+      items: [
+        { label: "R1", list: "전체적으로 그림이 너무 작습니다." },
+        { label: "R2", anchor: "이 문서는 한글 리뷰 코멘트를", margin: true, list: "표현이 어색합니다. 더 짧게." },
+        { label: "R3", anchor: "검토자가 인용한 한글 문장은", margin: true, list: "끝. 둘째 문단입니다." },
+        { label: "R4", anchor: "두 번째 문단에도 특수문자가", margin: true, list: "값이 틀림, ±1.1 LSB." },
+      ],
+    },
+  },
+  {
+    // the same comments from the review file (.md) instead
+    doc: "comments-korean",
+    variant: "md",
+    pkgOptions: "comments=main.review.md",
+    engines: ["xelatex", "lualatex"],
+    expectMap: true,
+    comments: {
+      links: true,
+      header: "보고서_최종.pdf, 홍길동, Jane Doe",
+      specials: true,
+      items: [
+        { label: "R1", list: "전체적으로 그림이 너무 작습니다." },
+        { label: "R2", anchor: "이 문서는 한글 리뷰 코멘트를", margin: true, list: "표현이 어색합니다. 더 짧게." },
+        { label: "R3", anchor: "검토자가 인용한 한글 문장은", margin: true, list: "끝. 둘째 문단입니다." },
+        { label: "R4", anchor: "두 번째 문단에도 특수문자가", margin: true, list: "값이 틀림, ±1.1 LSB." },
+      ],
+    },
+  },
+  {
+    doc: "comments-twocolumn",
+    engines: ["pdflatex", "xelatex", "lualatex"],
+    expectMap: true,
+    comments: {
+      links: true,
+      items: [
+        { label: "R1", anchor: "The left column paragraph that a reviewer", margin: false, list: "A comment on the left column." },
+        { label: "R2", anchor: "The right column paragraph that a reviewer", margin: false, list: "A comment on the right column." },
+      ],
+    },
+  },
+  {
+    // beamer: comments in a frame go to its first paragraph (frame bodies are
+    // macro arguments: every paragraph reports the \end{frame} line)
+    doc: "comments-beamer",
+    engines: ["pdflatex", "xelatex", "lualatex"],
+    expectMap: true,
+    comments: {
+      links: true,
+      items: [
+        { label: "R1", anchor: "The first slide sentence", margin: false, list: "A comment on the first slide." },
+        { label: "R2", list: "Page comment on the second slide." },
+        { label: "R3", anchor: "The second slide has a list.", margin: false, list: "A comment on the item of the second slide." },
+      ],
+    },
+  },
 ];
 // DVI mode: the package must do nothing (no PDF to inspect).
 const DVI_CASES = [
@@ -545,7 +701,10 @@ async function readPdf(file) {
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
       const tc = await page.getTextContent();
-      pages.push({ n, items: tc.items.filter((it) => typeof it.str === "string") });
+      const links = (await page.getAnnotations())
+        .filter((a) => a.subtype === "Link" && typeof a.dest === "string")
+        .map((a) => ({ dest: a.dest, rect: a.rect }));
+      pages.push({ n, items: tc.items.filter((it) => typeof it.str === "string"), links });
       page.cleanup();
     }
     // pdf.js >= 6 returns a Map without contents (getAttachmentContent(key));
@@ -708,23 +867,29 @@ async function runCase(c, engine, tmpRoot) {
   const converged = !/Run number \d+ of rule/.test(pb.second.out);
   const pkgWarn = logWarnings(pkgDir);
   const twinWarn = new Set(tb ? logWarnings(twinDir) : []);
-  const extra = tb ? pkgWarn.filter((w) => !twinWarn.has(w) || /reviewable/i.test(w)) : pkgWarn.filter((w) => /reviewable/i.test(w));
+  const expected = c.expectWarning ? pkgWarn.filter((w) => c.expectWarning.test(w)) : [];
+  const extra = (tb ? pkgWarn.filter((w) => !twinWarn.has(w) || /reviewable/i.test(w)) : pkgWarn.filter((w) => /reviewable/i.test(w))).filter(
+    (w) => !expected.includes(w),
+  );
   const info = fs.readFileSync(path.join(pkgDir, "main.log"), "latin1");
   record(
     `${name} (a) build/converge/no warnings`,
-    converged && extra.length === 0 && (!c.expectInfo || c.expectInfo.test(info)),
+    converged && extra.length === 0 && (!c.expectInfo || c.expectInfo.test(info)) && (!c.expectWarning || expected.length === 1),
     !converged
       ? "latexmk did not converge"
       : extra.length
         ? `package-only warnings: ${extra.slice(0, 3).join(" | ")}`
         : c.expectInfo && !c.expectInfo.test(info)
           ? `missing info line ${c.expectInfo}`
-          : "",
+          : c.expectWarning && expected.length !== 1
+            ? `${expected.length} warnings ${c.expectWarning} (want 1)`
+            : "",
   );
 
   const pdf = await readPdf(path.join(pkgDir, "main.pdf"));
-  // (b) layout
-  if (tb) {
+  // (b) layout (review comments change it on purpose: see `restore' below)
+  const commentsShown = Boolean(c.comments) && !c.comments.hidden;
+  if (tb && !commentsShown) {
     const twin = await readPdf(path.join(twinDir, "main.pdf"));
     const diff = compareLayout(pdf, twin);
     record(`${name} (b) layout invariance`, diff === null, diff ?? `${pdf.numPages} pages`);
@@ -743,6 +908,8 @@ async function runCase(c, engine, tmpRoot) {
         .join("; "),
     );
   }
+  // (k) review comments
+  const commentText = c.comments ? commentsCheck(name, pdf, c.comments) : null;
 
   // (c) attachment
   const att = pdf.attachments["reviewable-map.json"];
@@ -782,6 +949,15 @@ async function runCase(c, engine, tmpRoot) {
       (s) => !pdf.attachments[s] || Buffer.from(pdf.attachments[s].content).equals(fs.readFileSync(path.join(pkgDir, s))),
     );
     record(`${name} (c) source=embed attachments`, missing.length === 0 && same, missing.length ? `missing ${missing}` : "");
+  }
+  if (commentText) {
+    // comment text (margin notes, the list) is never recorded in the map
+    const hit = commentText.filter((t) => map.boxes.some((b) => b.page === t.page && overlaps(itemBox(t.it), b)));
+    record(
+      `${name} (k) comment text not in the map`,
+      hit.length === 0,
+      hit.length ? `map boxes cover ${hit.slice(0, 3).map((t) => `p${t.page} "${t.it.str}"`).join(", ")}` : `${commentText.length} items`,
+    );
   }
   if (c.maxBoxesOnPage) {
     // e.g. a table of contents (read from the generated .toc) must not be mapped
@@ -868,6 +1044,154 @@ async function runCase(c, engine, tmpRoot) {
 
   // (h) reviewable-attach
   if (c.synctex) await attachCheck(name, pkgDir, pdf, mapText, needles);
+
+  // (k) without the option the document is as before (sources untouched)
+  if (c.restore) await restoreCheck(name, c, engine, pkgDir, twinDir);
+}
+
+// ---------------------------------------------------------------------------
+// (k) review comments
+// ---------------------------------------------------------------------------
+const fontSize = (it) => Math.hypot(it.transform[0], it.transform[1]) || it.height || 10;
+const SMALL = 8; // labels and margin notes are \tiny; body text is larger
+const hasLabel = (it, label) => it.str.trim().split(/[\s,]+/).includes(label);
+
+/** Checks the drawing of the comments; returns the comment text items (margin
+ *  notes and the list) for the map check. */
+function commentsCheck(name, pdf, spec) {
+  const errs = [];
+  const all = pdf.pages.flatMap((pg) => pg.items.filter((it) => it.str.trim()).map((it) => ({ page: pg.n, it })));
+  const smallLabels = (label) => all.filter(({ it }) => fontSize(it) < SMALL && hasLabel(it, label));
+  // right edge of the body text on a page (items in body size)
+  const textRight = (n) =>
+    Math.max(0, ...pdf.pages[n - 1].items.filter((it) => it.str.trim() && fontSize(it) >= SMALL).map((it) => it.transform[4] + it.width));
+  const headingAt = (() => {
+    for (const pg of pdf.pages) {
+      const i = pg.items.findIndex((it) => /^Review comments/.test(it.str.trim()));
+      if (i >= 0) return { page: pg.n, index: i };
+    }
+    return null;
+  })();
+  if (spec.hidden) {
+    const labels = all.filter(({ it }) => fontSize(it) < SMALL && /^R\d+/.test(it.str.trim()));
+    record(
+      `${name} (k) no comments drawn`,
+      !headingAt && labels.length === 0,
+      headingAt ? "list present" : labels.length ? `labels ${labels.map(({ it }) => it.str)}` : "",
+    );
+    return null;
+  }
+  // margin items: small text right of the body text
+  const margin = all.filter(({ page, it }) => fontSize(it) < SMALL && it.transform[4] > textRight(page) - 0.5);
+  for (const item of spec.items) {
+    const labels = smallLabels(item.label);
+    if (!item.anchor) {
+      if (labels.length) errs.push(`${item.label}: unexpected label on page ${labels[0].page}`);
+      continue;
+    }
+    const found = findQuote(pdf.pages, item.anchor);
+    if (!found) {
+      errs.push(`${item.label}: paragraph "${item.anchor}" not found`);
+      continue;
+    }
+    const first = found.items[0];
+    const [, , , , fx, fy] = first.transform;
+    const sup = labels.find(
+      ({ page, it }) => page === found.page && Math.abs(it.transform[5] - fy) < 9 && it.transform[4] <= fx + 1 && it.transform[4] > fx - 40,
+    );
+    if (!sup) {
+      errs.push(
+        `${item.label}: no label at "${item.anchor}" (page ${found.page}); labels at ${labels.map(({ page, it }) => `p${page} ${it.transform[4].toFixed(0)},${it.transform[5].toFixed(0)}`).join(" ") || "none"}`,
+      );
+      continue;
+    }
+    const elsewhere = labels.filter(({ page }) => page !== found.page);
+    if (elsewhere.length) errs.push(`${item.label}: label also on page ${elsewhere[0].page}`);
+    const notes = labels.filter(({ page, it }) => page === found.page && it.transform[4] > textRight(page) - 0.5);
+    if (item.margin && notes.length === 0) errs.push(`${item.label}: no margin note on page ${found.page}`);
+    if (!item.margin && notes.length) errs.push(`${item.label}: unexpected margin note`);
+    if (item.ellipsis) {
+      const top = notes[0]?.it.transform[5] ?? 0;
+      const cut = margin.some(({ page, it }) => page === found.page && it.transform[5] <= top && /…|\.\.\./.test(norm(it.str)));
+      if (!cut) errs.push(`${item.label}: margin note not cut with an ellipsis`);
+    }
+    if (spec.links) {
+      const n = item.label.slice(1);
+      const pg = pdf.pages[found.page - 1];
+      if (!pg.links.some((l) => l.dest === `reviewable.l.${n}`)) errs.push(`${item.label}: label not linked to the list`);
+      if (!pdf.pages.some((p) => p.links.some((l) => l.dest === `reviewable.a.${n}`))) errs.push(`${item.label}: list entry not linked to the label`);
+    }
+  }
+  // margin notes do not overlap
+  const box = ({ it }) => itemBox(it);
+  for (let i = 0; i < margin.length; i++)
+    for (let j = i + 1; j < margin.length; j++) {
+      if (margin[i].page !== margin[j].page) continue;
+      const a = box(margin[i]);
+      const b = box(margin[j]);
+      // (items on one baseline belong to one line: the accents of OT1 fonts
+      // are items of their own whose pdf.js boxes overlap the letter)
+      if (Math.abs(margin[i].it.transform[5] - margin[j].it.transform[5]) < 0.5) continue;
+      if (a.x0 < b.x1 - 0.5 && a.x1 > b.x0 + 0.5 && a.y0 < b.y1 - 0.5 && a.y1 > b.y0 + 0.5)
+        errs.push(`margin notes overlap on page ${margin[i].page}: "${margin[i].it.str}" / "${margin[j].it.str}"`);
+    }
+  // the list
+  let listItems = [];
+  if (!headingAt) errs.push("no list `Review comments'");
+  else {
+    listItems = all.filter(
+      ({ page, it }) =>
+        page > headingAt.page || (page === headingAt.page && pdf.pages[page - 1].items.indexOf(it) > headingAt.index),
+    );
+    const text = norm(listItems.map(({ it }) => it.str).join(""));
+    const order = listItems.filter(({ it }) => fontSize(it) >= SMALL && /^R\d+$/.test(it.str.trim())).map(({ it }) => it.str.trim());
+    const want = spec.items.map((i) => i.label);
+    if (!spec.partial && order.join(",") !== want.join(",")) errs.push(`list labels ${order.join(",")} (want ${want.join(",")})`);
+    for (const item of spec.items) if (!text.includes(norm(item.list))) errs.push(`${item.label}: list lacks "${item.list}"`);
+    if (spec.header && !text.includes(norm(spec.header))) errs.push(`list header lacks "${spec.header}"`);
+    // TeX special characters print literally (not looked for: ^ and ~,
+    // accents in OT1 fonts, and _, a rule in OT1 fonts)
+    if (spec.specials) {
+      const miss = ["\\", "{", "}", "$", "&", "#", "%", "<", ">", "|"].filter((ch) => !text.includes(ch));
+      if (miss.length) errs.push(`list lacks the special characters ${miss.join(" ")}`);
+    }
+  }
+  record(`${name} (k) review comments`, errs.length === 0, errs.slice(0, 6).join("; ") || `${spec.items.length} comments`);
+  return [...margin, ...listItems];
+}
+
+/** Sources unchanged; without the option the layout is the twin's. */
+async function restoreCheck(name, c, engine, pkgDir, twinDir) {
+  const errs = [];
+  const transform = addOptions(c.pkgOptions);
+  const walk = (dir, rel = "") =>
+    fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? walk(dir, path.join(rel, e.name)) : [path.join(rel, e.name)],
+    );
+  for (const f of walk(path.join(DOCS, c.doc))) {
+    const orig = fs.readFileSync(path.join(DOCS, c.doc, f));
+    const want = /\.tex$/.test(f) ? Buffer.from(transform(orig.toString("utf8"))) : orig;
+    if (!want.equals(fs.readFileSync(path.join(pkgDir, f)))) errs.push(`${f} changed by the build`);
+  }
+  // remove the option and rebuild in place (the aux files of the comments
+  // build are still there)
+  const main = path.join(pkgDir, "main.tex");
+  fs.writeFileSync(
+    main,
+    fs
+      .readFileSync(main, "utf8")
+      .replace(/comments=[^,\]]*,?/g, "")
+      .replace(/,\]/g, "]")
+      .replace(/\\usepackage\[\]/g, "\\usepackage"),
+  );
+  const b = await latexmk(pkgDir, engine, { synctex: c.synctex });
+  if (b.first.code !== 0) errs.push(`rebuild failed: ${buildErrors(pkgDir, b.first.out)}`);
+  else {
+    if (/Run number \d+ of rule/.test(b.second.out)) errs.push("rebuild did not converge");
+    const diff = compareLayout(await readPdf(path.join(pkgDir, "main.pdf")), await readPdf(path.join(twinDir, "main.pdf")));
+    if (diff) errs.push(diff);
+  }
+  record(`${name} (k) option removed: sources unchanged, layout as without the package`, errs.length === 0, errs.join("; "));
 }
 
 // ---------------------------------------------------------------------------

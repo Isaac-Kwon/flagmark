@@ -6,7 +6,8 @@
 it embeds an invisible source map in the PDF, so that a quote taken from the PDF can be
 cited with its source range (`line 12 · src chapters/ch07.tex:140-147`) without a separate
 SyncTeX file. The package adds no visible output and does not change the layout (except for the
-review marks that `reviewable-merge --mark` inserts on request).
+review marks that `reviewable-merge --mark` inserts and the review comments that the option
+`comments` shows, both on request).
 
 - Download: <https://isaac-kwon.github.io/pdf-reviewer/latex/latest.zip>
   (versioned archives: `…/latex/reviewable-<version>.zip`)
@@ -34,6 +35,7 @@ and the last run attaches the final map. With manual builds, run LaTeX at least 
 | `mode` | `review` (default), `final` | `final`: the package does nothing at all (no attachment; `\reviewmark` prints nothing). |
 | `source` | `none` (default), `embed` | `embed`: also attach every recorded source file under its relative path, listed in `sources`. Your sources then travel with the PDF. |
 | `granularity` | `paragraph` (default), `line` | `line`: one box per output line with the source lines of that line (LuaLaTeX only; see below). With pdfLaTeX, XeLaTeX and in beamer the option is accepted and the map stays at paragraph granularity. |
+| `comments` | a file name | Show the review comments of this file in the PDF (see below). |
 
 Only the package's own options are read. Class options such as `\documentclass[final]{…}`
 do not affect it.
@@ -50,6 +52,60 @@ for the start of the next paragraph (after the label of a list item). Only the A
 of the id are printed (a reviewer name in another script is left out). In `mode=final`, in DVI
 mode and with an old kernel `\reviewmark` prints nothing. Marks are visible on purpose, so they
 change the layout; remove them with `reviewable-merge --remove`.
+
+### Review comments in the PDF: `comments=<file>`
+
+```latex
+\usepackage[comments=paper.review.md]{reviewable}   % a review file of PDF Reviewer
+\usepackage[comments=main-review.tex]{reviewable}   % a comments file (app, reviewable-merge --comments)
+```
+
+With this option the build shows the comments of a review in the PDF. The `.tex` sources are
+not touched: remove the option (or use `mode=final`) and the document is as before.
+
+- **Input.** A file ending in `.md` is read as a review file (the format the app exports: page
+  blocks `---` + `[Np]`, quote head lines `line … · src <file>:<line>` with the quote in a fence;
+  `latex` fences and the export history are skipped). Any other file is a *comments file*, one
+  line per comment (UTF-8; written by the desktop app or by `reviewable-merge --comments`):
+
+  ```latex
+  \ReviewableCommentsFile{1}{<reviewed PDF>}{<authors>}
+  \ReviewableComment{<label>}{<file>}{<line0>}{<line1>}{<page>}{<quote>}{<body>}
+  ```
+
+  `<file>`, `<line0>`, `<line1>` are empty for a comment without a place, `<page>` is the page of
+  the reviewed PDF; `<quote>` and `<body>` are plain text with the TeX special characters
+  written as `\textbackslash{}`, `\{`, `\}`, `\$`, `\&`, `\#`, `\%`, `\_`,
+  `\textasciicircum{}`, `\textasciitilde{}`, `\textless{}`, `\textgreater{}`, `\textbar{}`, and
+  `\par` between paragraphs. Both commands do nothing anywhere else. A missing file gives one
+  warning and nothing else.
+- **Labels** `R1`, `R2`, … follow the review: pages ascending, on each page the page comment
+  first, then the quotes.
+- **Place.** A comment needs a source position: the `src` field of its quote head line (quotes
+  taken from a PDF built with this package have one), or the file and line of the comments
+  file. It goes to the start of the first paragraph of that file, as recorded in the previous
+  run, whose line range contains the line; without one (first run, a line between paragraphs)
+  to the first paragraph that begins in that file at or after the line. TeX does not search
+  for the quoted text: when the review has no `src` fields, or the sources have changed since
+  the review, use `reviewable-merge --comments`, which finds the quotes in the sources, and give
+  its comments file. Page comments and comments without a position are only listed.
+- **Drawing.** A small superscript label at the start of the paragraph (after the indentation or
+  the item label). In the main text column also a note in the margin (right; left with
+  `\reversemarginpar`, the outer margin with `twoside`): the label and the comment in tiny type,
+  at most eight lines (a longer comment ends with an ellipsis). The notes of a page are stacked
+  so that they never overlap; they are moved down below the note above, and up again when they
+  would run below the text block. Inside boxes and floats, in two-column documents, in beamer
+  and in math only the label is drawn. At the end of the document a list *Review comments* (a
+  `\section*`, `\chapter*` in classes with chapters, in beamer a last frame with
+  `allowframebreaks`): each label with its source position (`file:line`), the page of the
+  reviewed PDF (`p. N`), the start of the quote (two lines) and the whole comment. With hyperref
+  the labels and the list entries link to each other.
+- **Text.** TeX special characters print as themselves. UTF-8 text works with all three engines;
+  with pdfLaTeX a character that inputenc does not know prints as `?` instead of stopping the
+  build (Korean needs kotex or a similar package, as for the document itself).
+- None of the comment text is recorded in the source map.
+- Like cross-references, places and stacking use the previous run: latexmk reruns until the aux
+  file is stable (usually two to four runs) and rebuilds when the review file changes.
 
 ## What is recorded
 
@@ -194,6 +250,11 @@ $success_cmd = 'npx --no-install reviewable-attach %D';
 - XeLaTeX on Linux finds fonts of the TeX installation by name only when fontconfig knows the
   TeX Live font folders (not a matter of this package; load such fonts by file name, e.g.
   `\setmainhangulfont{UnBatang}[Extension=.ttf,BoldFont=*Bold]`).
+- Review comments (`comments`): a comment goes to the start of a paragraph, not to the quoted
+  line. Where the body is read as a macro argument (beamer frames, footnotes, …) it goes to the
+  first paragraph of the whole structure (in beamer: the first paragraph of the frame, on its
+  first slide). The margin notes keep clear of each other, not of the document's own
+  `\marginpar` notes or of `\reviewmark` notes. With `\nofiles` comments are only listed.
 
 ## Compatibility
 
@@ -230,7 +291,15 @@ and that no `.synctex` file appears unless the build asked for one; (h) for buil
 `-synctex=1`, that `reviewable-attach` adds `reviewable-synctex.gz` with relative paths only,
 keeps the map, leaves pages and text unchanged and passes `qpdf --check` (when qpdf is
 installed); (i) that `\reviewmark` draws its marks in `mode=review` and nothing in
-`mode=final` (these documents are not compared with a build without the package). Variants are
+`mode=final` (these documents are not compared with a build without the package); (k) with
+`comments=` (review files and comments files; article, two columns, beamer, Korean, line
+granularity), that each placed comment has its label at the start of its paragraph on that
+paragraph's page, a margin note where a margin can be used and none elsewhere, that comments
+without a place have no label, that margin notes do not overlap and a long one ends with an
+ellipsis, that the list has every comment in order with its text (TeX special characters
+included) and, with hyperref, the links both ways, that no comment text is in the map, that
+nothing is drawn with `mode=final` or a missing file (one warning), and that after removing the
+option the sources are unchanged and the layout is the one without the package. Variants are
 named `<doc>+<variant>` (`--only article+line`). On GitHub Actions each failure is also printed
 as an `::error` annotation. It needs TeX Live with latexmk and `pdfjs-dist` installed at the
 repository root; (h) builds `packages/merge` when its `dist/` is missing.
@@ -246,7 +315,7 @@ repository root; (h) builds `packages/merge` when its `dist/` is missing.
 "리뷰 가능한 PDF"로 만들어 줍니다. PDF 안에 보이지 않는 원본 위치 지도를 넣어, PDF에서 긁어 온
 인용문에 synctex 파일 없이도 원본 범위(`line 12 · src chapters/ch07.tex:140-147`)를 붙일 수
 있게 합니다. 보이는 출력은 하나도 더하지 않고 레이아웃도 바꾸지 않습니다(`reviewable-merge --mark`로
-요청해 넣은 리뷰 표식은 예외).
+요청해 넣은 리뷰 표식과 `comments` 옵션으로 요청해 보이게 한 리뷰 코멘트는 예외).
 
 - 내려받기: <https://isaac-kwon.github.io/pdf-reviewer/latex/latest.zip>
   (버전별: `…/latex/reviewable-<버전>.zip`)
@@ -273,6 +342,7 @@ latexmk가 aux 파일이 안정될 때까지 다시 돌리고, 마지막 실행�
 | `mode` | `review`(기본), `final` | `final`: 아무것도 하지 않습니다(첨부 없음, `\reviewmark`도 출력 없음). |
 | `source` | `none`(기본), `embed` | `embed`: 기록된 원본 파일도 상대 경로 이름으로 첨부하고 `sources`에 나열합니다. 원본이 PDF와 함께 나갑니다. |
 | `granularity` | `paragraph`(기본), `line` | `line`: 출력 줄마다 상자 하나와 그 줄의 원본 줄(LuaLaTeX만, 아래 참고). pdfLaTeX, XeLaTeX, beamer에서는 옵션을 받기만 하고 문단 단위로 둡니다. |
+| `comments` | 파일 이름 | 이 파일의 리뷰 코멘트를 PDF에 보여 줍니다(아래 참고). |
 
 패키지 자신의 옵션만 읽습니다. `\documentclass[final]{…}` 같은 클래스 옵션은 영향을 주지 않습니다.
 
@@ -286,6 +356,54 @@ latexmk가 aux 파일이 안정될 때까지 다시 돌리고, 마지막 실행�
 라벨 뒤)으로 미룹니다. id는 ASCII 글자만 출력합니다(다른 문자로 된 리뷰어 이름은 빠짐).
 `mode=final`, DVI 모드, 오래된 커널에서는 아무것도 출력하지 않습니다. 표식은 일부러 보이게 하는
 것이라 레이아웃이 바뀝니다. `reviewable-merge --remove`로 지웁니다.
+
+#### PDF에 리뷰 코멘트 표시: `comments=<파일>`
+
+```latex
+\usepackage[comments=paper.review.md]{reviewable}   % PDF Reviewer의 리뷰 파일
+\usepackage[comments=main-review.tex]{reviewable}   % 코멘트 파일(앱, reviewable-merge --comments)
+```
+
+이 옵션을 주면 빌드할 때 리뷰 코멘트가 PDF에 보입니다. 원본 `.tex`는 건드리지 않습니다. 옵션을
+지우면(또는 `mode=final`) 원래 문서로 돌아갑니다.
+
+- **입력.** `.md`로 끝나는 파일은 리뷰 파일로 읽습니다(앱이 내보내는 형식: `---` + `[Np]` 페이지
+  블록, 인용 머리 줄 `line … · src <파일>:<줄>`과 펜스 안의 인용. `latex` 펜스와 내보내기 이력은
+  건너뜀). 그 밖의 파일은 *코멘트 파일*로, 코멘트 하나가 한 줄입니다(UTF-8, 데스크톱 앱이나
+  `reviewable-merge --comments`가 씀).
+
+  ```latex
+  \ReviewableCommentsFile{1}{<리뷰한 PDF>}{<저자 목록>}
+  \ReviewableComment{<라벨>}{<파일>}{<line0>}{<line1>}{<쪽>}{<인용>}{<본문>}
+  ```
+
+  자리가 없는 코멘트는 `<파일>`, `<line0>`, `<line1>`이 빈칸이고, `<쪽>`은 리뷰한 PDF의 쪽입니다.
+  `<인용>`과 `<본문>`은 일반 텍스트로, TeX 특수문자를 `\textbackslash{}`, `\{`, `\}`, `\$`, `\&`,
+  `\#`, `\%`, `\_`, `\textasciicircum{}`, `\textasciitilde{}`, `\textless{}`, `\textgreater{}`,
+  `\textbar{}`로 쓰고 문단 사이에 `\par`를 씁니다. 두 명령은 다른 곳에서는 아무것도 하지 않습니다.
+  파일이 없으면 경고 한 줄만 내고 아무것도 하지 않습니다.
+- **라벨** `R1`, `R2`, …는 리뷰 순서입니다. 쪽 오름차순, 각 쪽에서는 페이지 코멘트가 먼저, 그다음
+  인용들.
+- **붙는 자리.** 코멘트에는 원본 위치가 있어야 합니다. 인용 머리 줄의 `src` 필드(이 패키지로 만든
+  PDF에서 인용하면 붙음)나 코멘트 파일의 파일과 줄입니다. 직전 실행에 기록된 그 파일의 문단 가운데
+  줄 범위에 그 줄이 드는 첫 문단의 시작에 붙고, 그런 문단이 없으면(첫 실행, 문단 사이의 줄) 그 파일에서
+  그 줄 이후에 처음 시작하는 문단에 붙습니다. TeX는 인용문을 검색하지 않습니다. 리뷰에 `src`가
+  없거나 리뷰 뒤에 원본을 고쳤으면, 원본에서 인용문을 찾는 `reviewable-merge --comments`로 코멘트
+  파일을 만들어 주세요. 페이지 코멘트와 위치가 없는 코멘트는 목록에만 나옵니다.
+- **그리기.** 문단 시작(들여쓰기나 목록 라벨 뒤)에 작은 위첨자 라벨. 본문 단에서는 여백(오른쪽,
+  `\reversemarginpar`이면 왼쪽, `twoside`이면 바깥쪽)에도 라벨과 코멘트를 아주 작은 글씨로 최대
+  여덟 줄 씁니다(더 길면 줄임표로 끝남). 한 쪽의 여백 노트는 서로 겹치지 않게 쌓습니다. 위 노트와
+  겹치면 아래로 내리고, 본문 영역 아래로 넘치면 다시 위로 올립니다. 상자와 float 안, 2단 문서,
+  beamer, 수식 안에서는 라벨만 그립니다. 문서 끝에는 *Review comments* 목록(`\section*`, 장이 있는
+  클래스에서는 `\chapter*`, beamer에서는 `allowframebreaks`인 마지막 frame)이 있습니다. 라벨마다
+  원본 위치(`파일:줄`), 리뷰한 PDF의 쪽(`p. N`), 인용의 앞부분(두 줄), 코멘트 전문을 씁니다.
+  hyperref가 있으면 라벨과 목록 항목이 서로 링크됩니다.
+- **텍스트.** TeX 특수문자는 그대로 찍힙니다. UTF-8 텍스트는 세 엔진 모두에서 됩니다. pdfLaTeX에서
+  inputenc가 모르는 글자는 빌드를 멈추는 대신 `?`로 찍힙니다(한글은 문서와 마찬가지로 kotex 같은
+  패키지가 필요).
+- 코멘트 텍스트는 원본 위치 지도에 기록하지 않습니다.
+- 상호 참조처럼 자리와 쌓기는 직전 실행을 씁니다. latexmk가 aux 파일이 안정될 때까지(보통 2–4번)
+  다시 돌리고, 리뷰 파일이 바뀌면 다시 빌드합니다.
 
 ### 기록하는 것
 
@@ -401,6 +519,10 @@ $success_cmd = 'npx --no-install reviewable-attach %D';
 - Linux의 XeLaTeX는 fontconfig가 TeX Live 글꼴 폴더를 알 때만 설치본의 글꼴을 이름으로 찾습니다(이
   패키지와 무관. 파일 이름으로 불러오세요. 예:
   `\setmainhangulfont{UnBatang}[Extension=.ttf,BoldFont=*Bold]`).
+- 리뷰 코멘트(`comments`): 코멘트는 인용한 줄이 아니라 문단의 시작에 붙습니다. 본문을 매크로 인자로
+  읽는 곳(beamer frame, 각주 등)에서는 그 구조 전체의 첫 문단에 붙습니다(beamer는 frame의 첫 문단,
+  첫 슬라이드). 여백 노트는 서로는 피하지만 문서 자체의 `\marginpar`나 `\reviewmark` 노트는 피하지
+  않습니다. `\nofiles`이면 코멘트는 목록에만 나옵니다.
 
 ### 호환성
 
@@ -425,7 +547,13 @@ $success_cmd = 'npx --no-install reviewable-attach %D';
 돌출, stress 문서), 빌드가 요청하지 않으면 `.synctex` 파일이 생기지 않음, (h) `-synctex=1`로 빌드한
 경우 `reviewable-attach`가 상대 경로만 담은 `reviewable-synctex.gz`를 첨부하고, 지도를 유지하며, 쪽과
 텍스트가 그대로이고 `qpdf --check`를 통과함(qpdf가 있을 때), (i) `\reviewmark`가 `mode=review`에서
-그려지고 `mode=final`에서는 아무것도 없음(이 문서들은 패키지 없는 빌드와 비교하지 않음). 변형은
+그려지고 `mode=final`에서는 아무것도 없음(이 문서들은 패키지 없는 빌드와 비교하지 않음), (k)
+`comments=`(리뷰 파일과 코멘트 파일. article, 2단, beamer, 한글, 줄 단위)에서 자리가 있는 코멘트의
+라벨이 그 문단의 쪽, 문단 시작에 있고 여백을 쓸 수 있는 곳에서만 여백 노트가 있음, 자리가 없는
+코멘트는 라벨이 없음, 여백 노트가 겹치지 않고 긴 노트는 줄임표로 끝남, 목록에 모든 코멘트가 순서대로
+본문(TeX 특수문자 포함)과 함께 있고 hyperref가 있으면 양쪽 링크가 있음, 코멘트 텍스트가 지도에 없음,
+`mode=final`이나 없는 파일(경고 한 줄)에서는 아무것도 그리지 않음, 옵션을 지운 뒤 원본이 그대로이고
+레이아웃이 패키지 없는 빌드와 같음. 변형은
 `<문서>+<변형>`으로 부릅니다(`--only article+line`). GitHub Actions에서는 실패마다 `::error` 주석도
 출력합니다. latexmk가 있는 TeX Live와 저장소 루트의 `pdfjs-dist`가 필요하고, (h)는 `packages/merge`의
 `dist/`가 없으면 빌드합니다.

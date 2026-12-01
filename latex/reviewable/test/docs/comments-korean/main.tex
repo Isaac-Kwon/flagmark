@@ -1,0 +1,15 @@
+\documentclass{article}
+% Review comments in Korean with TeX special characters (kotex): from a
+% comments file, and (variant `md') from a review file.
+\usepackage{kotex}
+\setmainhangulfont{UnBatang}[Extension=.ttf,BoldFont=*Bold]
+\usepackage{hyperref}
+\usepackage[comments=main-review.tex]{reviewable} %REVIEWABLE
+
+\begin{document}
+\section{한글 코멘트}
+이 문서는 한글 리뷰 코멘트를 시험합니다. 문단이 여러 줄에 걸치도록 문장을
+충분히 길게 씁니다.
+
+\input{chapters/ko}
+\end{document}

@@ -1,0 +1,23 @@
+\documentclass[11pt]{article}
+% Review comments read from a review file (.md).  They are visible on
+% purpose: the layout is compared with a build without the package only
+% after the option has been removed again (the sources stay unchanged).
+\usepackage{hyperref}
+\usepackage[comments=main.review.md]{reviewable} %REVIEWABLE
+
+\begin{document}
+\section{Commented text}
+This opening paragraph of the main file is the target of a comment whose
+source position is the second line of the paragraph, so its label goes to
+the start of the paragraph and its note into the margin.
+
+\input{chapters/body}
+
+\begin{figure}[h]
+  \centering
+  \fbox{A figure}
+  \caption{A caption that a reviewer commented on.}
+\end{figure}
+
+The closing paragraph of the main file follows the figure.
+\end{document}

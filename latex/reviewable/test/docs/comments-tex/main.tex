@@ -1,0 +1,17 @@
+\documentclass[11pt]{article}
+% Review comments read from a comments file (as written by the app or by
+% `reviewable-merge --comments'): TeX special characters, accented letters,
+% a source file name with an underscore, and no hyperref.
+\usepackage{iftex}
+\ifPDFTeX \usepackage[T1]{fontenc}\fi
+\usepackage[comments=main-review.tex]{reviewable} %REVIEWABLE
+
+\begin{document}
+\section{Comments file}
+The main file has a paragraph that the reviewer commented on. Its text runs
+over two source lines.
+
+\input{chapters/part_one}
+
+A last paragraph closes the document.
+\end{document}

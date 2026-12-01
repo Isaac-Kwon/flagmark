@@ -69,12 +69,18 @@
 %    column, the id in the right margin (a \vadjust box, not a float).
 %    Elsewhere (boxes, floats, two columns, beamer) only the superscript.
 %
+%  * Review comments (stage L4, option `comments=<file>'): the comments of a
+%    review file (.md) or of a comments file (\ReviewableComment lines) are
+%    drawn at the paragraphs they refer to -- a superscript label and, in
+%    the main text column, a margin note -- and listed at the end of the
+%    document.  The sources are not touched.  See `Review comments' below.
+%
 % Requirements: LaTeX kernel 2021-06-01 or newer (paragraph hooks) and PDF
 % output (pdfLaTeX/LuaLaTeX in PDF mode, XeLaTeX).  Otherwise the package
 % silently does nothing (one info line in the log).
 %
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{reviewable}[2026/12/01 v0.2.0 Source map for PDF Reviewer]
+\ProvidesPackage{reviewable}[2026/12/01 v0.3.0 Source map for PDF Reviewer]
 %
 % ---------------------------------------------------------------------------
 % Public commands that exist in every mode (also when the package disables
@@ -83,10 +89,16 @@
 %   \reviewableversion{<v>}   optional version string (e.g. a git commit)
 %   \reviewmark{<id>}         marker inserted by `reviewable-merge --mark';
 %                             drawn in mode=review, nothing otherwise.
+%   \ReviewableCommentsFile{<version>}{<pdf>}{<authors>}
+%   \ReviewableComment{<label>}{<file>}{<line0>}{<line1>}{<page>}{<quote>}{<body>}
+%                             the lines of a comments file (option
+%                             `comments'); they do nothing anywhere else.
 % ---------------------------------------------------------------------------
 \providecommand\reviewabledoc[1]{\gdef\reviewable@doc{#1}}
 \providecommand\reviewableversion[1]{\gdef\reviewable@version{#1}}
 \providecommand\reviewmark[1]{}
+\providecommand\ReviewableCommentsFile[3]{}
+\providecommand\ReviewableComment[7]{}
 \providecommand\reviewable@doc{}
 \providecommand\reviewable@version{}
 \@onlypreamble\reviewabledoc
@@ -98,6 +110,8 @@
 \providecommand\reviewable@frame[7]{}
 \providecommand\reviewable@corner[2]{}
 \providecommand\reviewable@line[9]{}
+\providecommand\reviewable@note[6]{}
+\providecommand\reviewable@notey[3]{}
 %
 % ---------------------------------------------------------------------------
 % Kernel check: the paragraph hooks appeared in LaTeX 2021-06-01.  Older
@@ -122,8 +136,10 @@
 \str_new:N \l__reviewable_source_str
 \str_new:N \l__reviewable_granularity_str
 \tl_new:N  \l__reviewable_tmpa_tl
+\tl_new:N  \l__reviewable_comments_tl
 \keys_define:nn { reviewable }
   {
+    comments .tl_set:N = \l__reviewable_comments_tl ,
     mode   .choices:nn = { review , final }
       { \str_set:Nx \l__reviewable_mode_str { \l_keys_choice_tl } } ,
     mode   .initial:n  = review ,
@@ -861,11 +877,14 @@ function M.get(i) tex.sprint(-2, M.out[i]) end
                 { 0 } { 0 }
               }
           }
+        \bool_if:NT \g__reviewable_cmt_bool
+          { \exp_args:NV \__reviewable_cmt_para:n \g__reviewable_id_int }
       }
       {
         \bool_gset_false:N \g__reviewable_vdisplay_bool
         \seq_gpush:Nx \g__reviewable_stack_seq
           { { \int_use:N \g__reviewable_depth_int } {0}{0}{}{0}{0} }
+        \bool_if:NT \g__reviewable_cmt_bool { \__reviewable_cmt_para:n { 0 } }
       }
   }
 \cs_new_protected:Npn \__reviewable_para_end:
@@ -2134,21 +2153,28 @@ function M.get(i) tex.sprint(-2, M.out[i]) end
               { \hbox_unpack:N \@labels \__reviewable_mark_sup:n {#1} }
           }
           { \__reviewable_mark_sup:n {#1} }
-        \bool_lazy_any:nF
-          {
-            { \mode_if_inner_p: }
-            { \mode_if_vertical_p: }
-            { \g__reviewable_beamer_bool }
-            { \l__reviewable_inoutput_bool }
-            { \legacy_if_p:n { @twocolumn } }
-            { \int_compare_p:nNn { \g__reviewable_depth_int } > { 0 } }
-            { \int_compare_p:nNn { \@floatpenalty } < { 0 } }
-            { \dim_compare_p:nNn { \tex_hsize:D } > { \columnwidth + 1pt } }
-            { \dim_compare_p:nNn { \tex_hsize:D } < { \columnwidth - 1pt } }
-            { \dim_compare_p:nNn { \marginparwidth } < { 2em } }
-          }
-          { \__reviewable_mark_margin:n {#2} }
+        \__reviewable_if_margin:T { \__reviewable_mark_margin:n {#2} }
       }
+  }
+% Can a note be put into the margin next to the current line?  Only in a
+% paragraph of the main text column (one column, outside boxes and floats,
+% not in beamer or the output routine) with a usable \marginparwidth.
+\prg_new_conditional:Npnn \__reviewable_if_margin: { T , F , TF }
+  {
+    \bool_lazy_any:nTF
+      {
+        { \mode_if_inner_p: }
+        { \mode_if_vertical_p: }
+        { \g__reviewable_beamer_bool }
+        { \l__reviewable_inoutput_bool }
+        { \legacy_if_p:n { @twocolumn } }
+        { \int_compare_p:nNn { \g__reviewable_depth_int } > { 0 } }
+        { \int_compare_p:nNn { \@floatpenalty } < { 0 } }
+        { \dim_compare_p:nNn { \tex_hsize:D } > { \columnwidth + 1pt } }
+        { \dim_compare_p:nNn { \tex_hsize:D } < { \columnwidth - 1pt } }
+        { \dim_compare_p:nNn { \marginparwidth } < { 2em } }
+      }
+      { \prg_return_false: } { \prg_return_true: }
   }
 \cs_generate_variant:Nn \__reviewable_mark_now:nn { VV }
 \cs_new_protected:Npn \__reviewable_mark_color:
@@ -2221,6 +2247,1428 @@ function M.get(i) tex.sprint(-2, M.out[i]) end
   }
 %
 % ---------------------------------------------------------------------------
+% Review comments: option comments=<file> (stage L4).  The sources are not
+% changed; without the option (or with mode=final) the document is as
+% before.
+%
+% Input (read at \begin{document}).  A file with the extension .md is a
+% review file of PDF Reviewer, parsed here with the rules of the app's
+% parser: CommonMark fences (``` or ~~~, at least three, indented at most
+% three spaces, closed by the same character at least as often), page
+% boundaries `---' + `[Np]' outside fences, the footer from `---' +
+% `## Export history' on; in a page note a quote head line (`line ...',
+% fields separated by ` <U+00B7> ') followed at once by a fence is a quote, an
+% optional `latex' fence right after it belongs to it (not shown), the
+% comment body is the text up to the next quote; the text before the first
+% quote is the page comment.  Only a `src <file>:<l0>[-<l1>]' field gives a
+% comment a place in the document; the others are only listed.  Any other
+% file is a comments file (\ReviewableComment lines, written by the app or
+% `reviewable-merge --comments'), which is simply \input.  Labels R1, R2,
+% ... follow the order of the review: pages ascending, on a page the page
+% comment first, then the quotes.
+%
+% Text from the .md file is read as a string, every TeX special character
+% is replaced by a command that prints it (as the comments file does), and
+% the result is rescanned with the document's category codes, so that
+% UTF-8 text works with inputenc (pdfLaTeX) as well as with XeTeX/LuaTeX.
+% A character that inputenc does not know prints as `?' instead of
+% stopping the build.
+%
+% Anchoring.  A comment with a source position (file, line0) belongs to the
+% first paragraph recorded in the previous run's aux file (\reviewable@meta,
+% kind `para', in document order) in that file whose line range contains
+% line0.  When the paragraph counter reaches that id and the paragraph
+% still begins in that file and line, the label is drawn at its start.
+% Comments without such a record (first run, captions, tables, beamer,
+% \nofiles) wait for the first paragraph that begins in that file at or
+% after line0.  Paragraph ids and lines do not depend on the layout, so the
+% anchors are stable from the second run on.
+%
+% Drawing.  At the anchor a small superscript label (a link to the list
+% when hyperref is loaded).  Where \reviewmark would draw a margin note
+% (\__reviewable_if_margin:) a note with the label and the body follows,
+% at most \c__reviewable_note_lines_int lines; when the body is longer the
+% last line ends with an ellipsis (the full text is in the list).  Each
+% note is a zero-size \vadjust box, not a \marginpar float: any number of
+% notes fit on a page, no float slots are used, there are no `Marginpar
+% moved' warnings and the text is not affected.  Stacking uses the previous
+% run instead: every note writes its position, page and size to the aux
+% file (\reviewable@note); at \begin{document} the notes of each page are
+% sorted from the top, moved down where they would overlap the note above
+% (\marginparpush apart), moved up again where they would run below the
+% text block (never above it), and moved down again if needed (so they
+% never overlap; a stack that does not fit runs below the text block).
+% Each note is then lowered by its offset.  Positions do not depend on the
+% offsets, so this converges like a cross-reference.  With \@mparswitch
+% (twoside) a note goes to the outer margin of the page it was on.
+%
+% At \end{document} the list `Review comments' (in beamer a frame with
+% allowframebreaks): label, source position and page in the reviewed PDF,
+% the start of the quote (two lines) and the full body.  Labels and list
+% entries link to each other with hyperref.
+%
+% Everything is typeset with \l__reviewable_inoutput_bool set, so none of
+% the comment text is recorded in the map.
+% ---------------------------------------------------------------------------
+\bool_new:N \g__reviewable_cmt_bool        % comments are shown
+\bool_new:N \g__reviewable_cmt_links_bool  % hyperref links
+\int_new:N  \g__reviewable_cmt_int         % number of comments
+\tl_new:N   \g__reviewable_cmt_pdf_tl      % reviewed PDF (typeset form)
+\tl_new:N   \g__reviewable_cmt_authors_tl  % reviewers (typeset form)
+\prop_new:N \g__reviewable_anchor_prop     % para id -> {idx}{idx}...
+\prop_new:N \g__reviewable_anchorchk_prop  % para id -> <file>:<line0>
+\seq_new:N  \g__reviewable_pending_seq     % comments waiting for a paragraph
+\prop_new:N \g__reviewable_drawn_prop      % idx -> {} (label drawn)
+\prop_new:N \g__reviewable_notepage_prop   % idx -> page number (\c@page)
+\prop_new:N \g__reviewable_shift_prop      % idx -> offset (sp, downwards)
+\seq_new:N  \g__reviewable_notepages_seq   % absolute pages with notes
+\int_const:Nn \c__reviewable_note_lines_int { 8 }
+\str_new:N  \l__reviewable_cfile_str
+\str_new:N  \l__reviewable_clabel_str
+\str_new:N  \l__reviewable_cline_str
+\str_new:N  \l__reviewable_clineb_str
+\str_new:N  \l__reviewable_cpage_str
+\tl_new:N   \l__reviewable_cquote_tl
+\tl_new:N   \l__reviewable_cbody_tl
+\str_new:N  \l__reviewable_esc_str
+\tl_new:N   \l__reviewable_cline_tl
+\tl_new:N   \l__reviewable_nline_tl
+\tl_new:N   \l__reviewable_tmpc_tl
+\tl_new:N   \l__reviewable_tmpd_tl
+\seq_new:N  \l__reviewable_match_seq
+\seq_new:N  \l__reviewable_now_seq
+\seq_new:N  \l__reviewable_keep_seq
+\int_new:N  \l__reviewable_cl_int
+\int_new:N  \l__reviewable_best_int
+\tl_new:N   \l__reviewable_bestchk_tl
+\tl_if_blank:VF \l__reviewable_comments_tl
+  { \bool_gset_true:N \g__reviewable_cmt_bool }
+\msg_new:nnn { reviewable } { comments-missing }
+  { Comments~ file~ `#1'~ not~ found;~ no~ review~ comments~ shown }
+\msg_new:nnn { reviewable } { comments-version }
+  { Comments~ file~ version~ `#1'~ is~ not~ 1;~ reading~ it~ anyway }
+%
+% Regular expressions on lines read as strings (spaces have category code
+% 10, every other character 12; with pdfTeX the characters are bytes).
+\regex_const:Nn \c__reviewable_digits_regex   { \A \d{1,9} \Z }
+\regex_const:Nn \c__reviewable_blank_regex    { \A [\ \t]* \Z }
+\regex_const:Nn \c__reviewable_rule_regex     { \A --- [\ \t]* \Z }
+\regex_const:Nn \c__reviewable_pagemark_regex { \A \[ (\d{1,9}) p \] [\ \t]* \Z }
+\regex_const:Nn \c__reviewable_history_regex
+  { \A \#\# \ Export \ history [\ \t]* \Z }
+\regex_const:Nn \c__reviewable_fopen_regex
+  { \A (\ {0,3}) (`{3,} | \x{7E}{3,}) (.*) \Z }
+\regex_const:Nn \c__reviewable_fclose_regex
+  { \A \ {0,3} (`+ | \x{7E}+) [\ \t]* \Z }
+\regex_const:Nn \c__reviewable_latexinfo_regex
+  { \A [\ \t]* latex (?: [\ \t] .* )? \Z }
+\regex_const:Nn \c__reviewable_title_regex { \A \# \ review: \ (.*) \Z }
+% The field separator ` <U+00B7> ' (two bytes with pdfTeX).  Only the
+% first field of a quote head line is checked strictly; every other field is
+% `<lower-case word> <non-space text>' (as in the app's regular expression).
+\cs_set_protected:Npn \__reviewable_tmp:w #1 \q_stop
+  {
+    \str_const:Nx \c__reviewable_dot_str { #1 }
+  }
+\sys_if_engine_pdftex:TF
+  {
+    \exp_last_unbraced:Ne \__reviewable_tmp:w
+      { \char_generate:nn { "C2 } { 12 } \char_generate:nn { "B7 } { 12 } } \q_stop
+    \str_const:Nx \c__reviewable_bom_str
+      {
+        \char_generate:nn { "EF } { 12 } \char_generate:nn { "BB } { 12 }
+        \char_generate:nn { "BF } { 12 }
+      }
+    \cs_set_protected:Npn \__reviewable_tmp:w #1 \q_stop
+      {
+        \regex_const:Nn \c__reviewable_head_regex
+          {
+            \A (?: line \ \d+ (?: - \d+ )? | area \ \d+ , \d+ , \d+ , \d+ )
+            (?: \ #1 \ [a-z]+ \ \S+ )* [\ \t]* \Z
+          }
+        \regex_const:Nn \c__reviewable_src_regex
+          { \ #1 \ src \ (\S+) : (\d{1,9}) (?: - (\d{1,9}) )? (?: \ #1 \ | [\ \t]* \Z ) }
+      }
+    \__reviewable_tmp:w \x{C2} \x{B7} \q_stop
+  }
+  {
+    \exp_last_unbraced:Ne \__reviewable_tmp:w
+      { \char_generate:nn { "B7 } { 12 } } \q_stop
+    \str_const:Nx \c__reviewable_bom_str { \char_generate:nn { "FEFF } { 12 } }
+    \cs_set_protected:Npn \__reviewable_tmp:w #1 \q_stop
+      {
+        \regex_const:Nn \c__reviewable_head_regex
+          {
+            \A (?: line \ \d+ (?: - \d+ )? | area \ \d+ , \d+ , \d+ , \d+ )
+            (?: \ #1 \ [a-z]+ \ \S+ )* [\ \t]* \Z
+          }
+        \regex_const:Nn \c__reviewable_src_regex
+          { \ #1 \ src \ (\S+) : (\d{1,9}) (?: - (\d{1,9}) )? (?: \ #1 \ | [\ \t]* \Z ) }
+      }
+    \__reviewable_tmp:w \x{B7} \q_stop
+  }
+% A placeholder for a backslash while a TeX-escaped text is turned back
+% into a string (the comments file never contains control characters).
+\str_const:Nx \c__reviewable_bsmark_str { \char_generate:nn { 1 } { 12 } }
+\cs_generate_variant:Nn \regex_match:NnTF { NV }
+\cs_generate_variant:Nn \regex_match:NnT { NV }
+\cs_generate_variant:Nn \regex_match:NnF { NV }
+\cs_generate_variant:Nn \regex_extract_once:NnNTF { NV }
+\cs_generate_variant:Nn \regex_extract_once:NnNT { NV }
+\cs_generate_variant:Nn \tl_set_rescan:Nnn { NnV }
+\cs_generate_variant:Nn \seq_set_split:Nnn { NVV }
+\cs_generate_variant:Nn \prop_gput:Nnn { Nxx , NVx , NVV }
+\cs_generate_variant:Nn \prop_get:NnNTF { NV }
+%
+% ---- Text -----------------------------------------------------------------
+% String -> text: TeX special characters print literally (the same commands
+% as in the comments file; all of them exist in every font encoding),
+% control characters are dropped.  A `"' (active with some babel
+% languages) prints as itself.
+\cs_new:Npn \__reviewable_esc_char:n #1
+  {
+    \str_case_e:nnF {#1}
+      {
+        { \c_backslash_str }
+          { \c_backslash_str textbackslash \c_left_brace_str \c_right_brace_str }
+        { \c_left_brace_str }  { \c_backslash_str \c_left_brace_str }
+        { \c_right_brace_str } { \c_backslash_str \c_right_brace_str }
+        { \c_dollar_str }      { \c_backslash_str \c_dollar_str }
+        { \c_ampersand_str }   { \c_backslash_str \c_ampersand_str }
+        { \c_hash_str }        { \c_backslash_str \c_hash_str }
+        { \c_percent_str }     { \c_backslash_str \c_percent_str }
+        { \c_underscore_str }  { \c_backslash_str \c_underscore_str }
+        { \c_circumflex_str }
+          { \c_backslash_str textasciicircum \c_left_brace_str \c_right_brace_str }
+        { \c_tilde_str }
+          { \c_backslash_str textasciitilde \c_left_brace_str \c_right_brace_str }
+        { < } { \c_backslash_str textless \c_left_brace_str \c_right_brace_str }
+        { > } { \c_backslash_str textgreater \c_left_brace_str \c_right_brace_str }
+        { | } { \c_backslash_str textbar \c_left_brace_str \c_right_brace_str }
+        { " } { \c_backslash_str string " }
+      }
+      {
+        \int_compare:nNnF { `#1 } < { 32 }
+          { \int_compare:nNnF { `#1 } = { 127 } {#1} }
+      }
+  }
+% #1 (tl) = the text of string #2, with the document's category codes.
+\cs_new_protected:Npn \__reviewable_text_set:Nn #1#2
+  {
+    \str_set:Nx \l__reviewable_esc_str
+      { \str_map_function:nN {#2} \__reviewable_esc_char:n }
+    \tl_set_rescan:NnV #1 { } \l__reviewable_esc_str
+  }
+\cs_generate_variant:Nn \__reviewable_text_set:Nn { NV }
+% #1 (str) = the plain text of the TeX-escaped text #2 (the escapes of the
+% comments file are undone; anything else is kept as it is written).
+\cs_new_protected:Npn \__reviewable_plain_set:Nn #1#2
+  {
+    \str_set:Nn #1 {#2}
+    \exp_args:NNno \str_replace_all:Nnn #1
+      { \textbackslash {} } { \c__reviewable_bsmark_str }
+    \exp_args:NNno \str_replace_all:Nnn #1
+      { \textasciicircum {} } { \c_circumflex_str }
+    \exp_args:NNno \str_replace_all:Nnn #1
+      { \textasciitilde {} } { \c_tilde_str }
+    \str_replace_all:Nnn #1 { \textless {} } { < }
+    \str_replace_all:Nnn #1 { \textgreater {} } { > }
+    \str_replace_all:Nnn #1 { \textbar {} } { | }
+    \exp_args:NNno \str_replace_all:Nnn #1 { \{ } { \c_left_brace_str }
+    \exp_args:NNno \str_replace_all:Nnn #1 { \} } { \c_right_brace_str }
+    \exp_args:NNno \str_replace_all:Nnn #1 { \$ } { \c_dollar_str }
+    \exp_args:NNno \str_replace_all:Nnn #1 { \& } { \c_ampersand_str }
+    \exp_args:NNno \str_replace_all:Nnn #1 { \# } { \c_hash_str }
+    \exp_args:NNno \str_replace_all:Nnn #1 { \% } { \c_percent_str }
+    \exp_args:NNno \str_replace_all:Nnn #1 { \_ } { \c_underscore_str }
+    \exp_args:NNoo \str_replace_all:Nnn #1
+      { \c__reviewable_bsmark_str } { \c_backslash_str }
+    \tl_trim_spaces:N #1
+  }
+% Inside comment text: a UTF-8 character unknown to inputenc prints as `?'.
+\cs_new_protected:Npn \__reviewable_cmt_safe:
+  {
+    \cs_if_exist:NT \UTFviii@undefined@err
+      { \cs_set:Npn \UTFviii@undefined@err ##1 { ? } }
+  }
+%
+% ---- Storing a comment ----------------------------------------------------
+% Comment idx: \g__reviewable_cmt_<idx>_tl = {label}{file}{line0}{line1}
+% {page} (strings; file, lines empty when the comment has no place),
+% \g__reviewable_cmtq_<idx>_tl (quote), _cmtb_ (body), _cmtl_ (label):
+% text.  Input: the \l__reviewable_c..._str/tl variables.
+\cs_new_protected:Npn \__reviewable_cmt_store:
+  {
+    \tl_trim_spaces:N \l__reviewable_cfile_str
+    \bool_until_do:nn
+      {
+        ! \str_if_eq_p:ee
+          { \str_range:Nnn \l__reviewable_cfile_str { 1 } { 2 } } { ./ }
+      }
+      {
+        \str_set:Nx \l__reviewable_cfile_str
+          { \str_range:Nnn \l__reviewable_cfile_str { 3 } { -1 } }
+      }
+    \regex_match:NVF \c__reviewable_digits_regex \l__reviewable_cline_str
+      { \str_clear:N \l__reviewable_cfile_str }
+    \str_if_empty:NTF \l__reviewable_cfile_str
+      {
+        \str_clear:N \l__reviewable_cline_str
+        \str_clear:N \l__reviewable_clineb_str
+      }
+      {
+        \regex_match:NVTF \c__reviewable_digits_regex \l__reviewable_clineb_str
+          {
+            \int_compare:nNnT \l__reviewable_clineb_str < \l__reviewable_cline_str
+              { \str_set_eq:NN \l__reviewable_clineb_str \l__reviewable_cline_str }
+          }
+          { \str_set_eq:NN \l__reviewable_clineb_str \l__reviewable_cline_str }
+      }
+    \regex_match:NVF \c__reviewable_digits_regex \l__reviewable_cpage_str
+      { \str_clear:N \l__reviewable_cpage_str }
+    \int_gincr:N \g__reviewable_cmt_int
+    \tl_gclear_new:c { g__reviewable_cmt_ \int_use:N \g__reviewable_cmt_int _tl }
+    \tl_gset:cx { g__reviewable_cmt_ \int_use:N \g__reviewable_cmt_int _tl }
+      {
+        { \l__reviewable_clabel_str } { \l__reviewable_cfile_str }
+        { \l__reviewable_cline_str } { \l__reviewable_clineb_str }
+        { \l__reviewable_cpage_str }
+      }
+    \tl_gclear_new:c { g__reviewable_cmtq_ \int_use:N \g__reviewable_cmt_int _tl }
+    \tl_gset_eq:cN { g__reviewable_cmtq_ \int_use:N \g__reviewable_cmt_int _tl }
+      \l__reviewable_cquote_tl
+    \tl_gclear_new:c { g__reviewable_cmtb_ \int_use:N \g__reviewable_cmt_int _tl }
+    \tl_gset_eq:cN { g__reviewable_cmtb_ \int_use:N \g__reviewable_cmt_int _tl }
+      \l__reviewable_cbody_tl
+    \__reviewable_text_set:NV \l__reviewable_tmpc_tl \l__reviewable_clabel_str
+    \tl_gclear_new:c { g__reviewable_cmtl_ \int_use:N \g__reviewable_cmt_int _tl }
+    \tl_gset_eq:cN { g__reviewable_cmtl_ \int_use:N \g__reviewable_cmt_int _tl }
+      \l__reviewable_tmpc_tl
+  }
+%
+% ---- Comments file (\input) -----------------------------------------------
+\cs_new_protected:Npn \__reviewable_cmt_file_cmd:nnn #1#2#3
+  {
+    \str_set:Nx \l__reviewable_tmp_str { \tl_trim_spaces:n {#1} }
+    \str_if_eq:VnF \l__reviewable_tmp_str { 1 }
+      {
+        \exp_args:Nnnx \msg_warning:nnn { reviewable } { comments-version }
+          { \l__reviewable_tmp_str }
+      }
+    \__reviewable_plain_set:Nn \l__reviewable_tmp_str {#2}
+    \__reviewable_text_set:NV \l__reviewable_tmpc_tl \l__reviewable_tmp_str
+    \tl_gset_eq:NN \g__reviewable_cmt_pdf_tl \l__reviewable_tmpc_tl
+    \__reviewable_plain_set:Nn \l__reviewable_tmp_str {#3}
+    \__reviewable_text_set:NV \l__reviewable_tmpc_tl \l__reviewable_tmp_str
+    \tl_gset_eq:NN \g__reviewable_cmt_authors_tl \l__reviewable_tmpc_tl
+  }
+\cs_new_protected:Npn \__reviewable_cmt_cmd:nnnnnnn #1#2#3#4#5#6#7
+  {
+    \__reviewable_plain_set:Nn \l__reviewable_clabel_str {#1}
+    \__reviewable_plain_set:Nn \l__reviewable_cfile_str {#2}
+    \str_set:Nx \l__reviewable_cline_str { \tl_trim_spaces:n {#3} }
+    \str_set:Nx \l__reviewable_clineb_str { \tl_trim_spaces:n {#4} }
+    \str_set:Nx \l__reviewable_cpage_str { \tl_trim_spaces:n {#5} }
+    \tl_set:Nn \l__reviewable_cquote_tl {#6}
+    \tl_set:Nn \l__reviewable_cbody_tl {#7}
+    \__reviewable_cmt_store:
+  }
+\cs_new_protected:Npn \__reviewable_cmt_read_tex:n #1
+  {
+    \group_begin:
+      \cs_set_eq:NN \ReviewableCommentsFile \__reviewable_cmt_file_cmd:nnn
+      \cs_set_eq:NN \ReviewableComment \__reviewable_cmt_cmd:nnnnnnn
+      \file_input:n {#1}
+    \group_end:
+  }
+%
+% ---- Review file (.md) ----------------------------------------------------
+% Lines: \l__reviewable_md_<i>_tl (i = 1..\l__reviewable_mdn_int); the
+% lines of page p (all its blocks, joined by an empty line):
+% \l__reviewable_mdpg_<p>_seq; the pages: \l__reviewable_mdpages_seq.
+\int_new:N  \l__reviewable_mdn_int
+\int_new:N  \l__reviewable_i_int
+\int_new:N  \l__reviewable_m_int
+\int_new:N  \l__reviewable_k_int
+\int_new:N  \l__reviewable_page_int
+\int_new:N  \l__reviewable_flen_int
+\str_new:N  \l__reviewable_fchar_str
+\tl_new:N   \l__reviewable_frest_tl
+\bool_new:N \l__reviewable_infence_bool
+\bool_new:N \l__reviewable_stop_bool
+\bool_new:N \l__reviewable_started_bool
+\bool_new:N \l__reviewable_parpending_bool
+\seq_new:N  \l__reviewable_mdpages_seq
+\seq_new:N  \l__reviewable_chunk_seq
+\seq_new:N  \l__reviewable_header_seq
+\seq_new:N  \l__reviewable_fences_seq
+\seq_new:N  \l__reviewable_quotes_seq
+% Opening fence (#1: a tl holding a line)?  Sets char, length and the rest
+% (info string).  A backtick fence may not have a backtick in its info.
+\prg_new_protected_conditional:Npnn \__reviewable_fence_open:N #1 { T , TF }
+  {
+    \regex_extract_once:NVNTF \c__reviewable_fopen_regex #1 \l__reviewable_match_seq
+      {
+        \str_set:Nx \l__reviewable_fchar_str
+          { \str_head:f { \seq_item:Nn \l__reviewable_match_seq { 3 } } }
+        \int_set:Nn \l__reviewable_flen_int
+          { \str_count:f { \seq_item:Nn \l__reviewable_match_seq { 3 } } }
+        \tl_set:Nx \l__reviewable_frest_tl { \seq_item:Nn \l__reviewable_match_seq { 4 } }
+        \str_if_eq:VnTF \l__reviewable_fchar_str { ` }
+          {
+            \exp_args:NV \tl_if_in:nnTF \l__reviewable_frest_tl { ` }
+              { \prg_return_false: } { \prg_return_true: }
+          }
+          { \prg_return_true: }
+      }
+      { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \str_head:n { f }
+\cs_generate_variant:Nn \str_count:n { f }
+% Closing fence for the open one (same character, at least as long)?
+\prg_new_protected_conditional:Npnn \__reviewable_fence_close:N #1 { T , TF }
+  {
+    \regex_extract_once:NVNTF \c__reviewable_fclose_regex #1 \l__reviewable_match_seq
+      {
+        \bool_lazy_and:nnTF
+          {
+            \str_if_eq_p:ee
+              { \str_head:f { \seq_item:Nn \l__reviewable_match_seq { 2 } } }
+              { \l__reviewable_fchar_str }
+          }
+          {
+            \int_compare_p:nNn
+              { \str_count:f { \seq_item:Nn \l__reviewable_match_seq { 2 } } }
+              > { \l__reviewable_flen_int - 1 }
+          }
+          { \prg_return_true: } { \prg_return_false: }
+      }
+      { \prg_return_false: }
+  }
+\cs_new_protected:Npn \__reviewable_md_read:n #1
+  {
+    \int_zero:N \l__reviewable_mdn_int
+    \ior_open:Nn \g__reviewable_ior {#1}
+    \ior_str_map_inline:Nn \g__reviewable_ior
+      {
+        \int_incr:N \l__reviewable_mdn_int
+        \tl_clear_new:c { l__reviewable_md_ \int_use:N \l__reviewable_mdn_int _tl }
+        \tl_set:cn { l__reviewable_md_ \int_use:N \l__reviewable_mdn_int _tl } {##1}
+      }
+    \ior_close:N \g__reviewable_ior
+    % a byte order mark
+    \int_compare:nNnT \l__reviewable_mdn_int > { 0 }
+      {
+        \tl_set_eq:Nc \l__reviewable_cline_tl { l__reviewable_md_1_tl }
+        \str_if_eq:eeT
+          {
+            \str_range:Nnn \l__reviewable_cline_tl
+              { 1 } { \str_count:N \c__reviewable_bom_str }
+          }
+          { \c__reviewable_bom_str }
+          {
+            \tl_set:cx { l__reviewable_md_1_tl }
+              {
+                \str_range:Nnn \l__reviewable_cline_tl
+                  { \str_count:N \c__reviewable_bom_str + 1 } { -1 }
+              }
+          }
+      }
+    \__reviewable_md_split:
+    \__reviewable_md_header:
+    \seq_sort:Nn \l__reviewable_mdpages_seq
+      {
+        \int_compare:nNnTF {##1} > {##2}
+          { \sort_return_swapped: } { \sort_return_same: }
+      }
+    \seq_map_inline:Nn \l__reviewable_mdpages_seq { \__reviewable_md_page:n {##1} }
+  }
+% File level: header, page blocks, footer (stops there).
+\cs_new_protected:Npn \__reviewable_md_split:
+  {
+    \seq_clear:N \l__reviewable_mdpages_seq
+    \seq_clear:N \l__reviewable_chunk_seq
+    \seq_clear:N \l__reviewable_header_seq
+    \int_set:Nn \l__reviewable_page_int { -1 }  % header
+    \bool_set_false:N \l__reviewable_infence_bool
+    \bool_set_false:N \l__reviewable_stop_bool
+    \int_set:Nn \l__reviewable_i_int { 1 }
+    \bool_until_do:nn
+      {
+        \l__reviewable_stop_bool
+        || \int_compare_p:nNn \l__reviewable_i_int > \l__reviewable_mdn_int
+      }
+      {
+        \tl_set_eq:Nc \l__reviewable_cline_tl
+          { l__reviewable_md_ \int_use:N \l__reviewable_i_int _tl }
+        \bool_if:NTF \l__reviewable_infence_bool
+          {
+            \__reviewable_fence_close:NT \l__reviewable_cline_tl
+              { \bool_set_false:N \l__reviewable_infence_bool }
+            \__reviewable_md_keep:
+          }
+          {
+            \regex_match:NVTF \c__reviewable_rule_regex \l__reviewable_cline_tl
+              {
+                \int_compare:nNnTF \l__reviewable_i_int < \l__reviewable_mdn_int
+                  { \__reviewable_md_rule: }
+                  { \__reviewable_md_text_line: }
+              }
+              { \__reviewable_md_text_line: }
+          }
+        \int_incr:N \l__reviewable_i_int
+      }
+    \bool_if:NF \l__reviewable_stop_bool { \__reviewable_md_flush: }
+  }
+\cs_new_protected:Npn \__reviewable_md_rule:
+  {
+    \tl_set_eq:Nc \l__reviewable_nline_tl
+      { l__reviewable_md_ \int_eval:n { \l__reviewable_i_int + 1 } _tl }
+    \regex_extract_once:NVNTF \c__reviewable_pagemark_regex
+      \l__reviewable_nline_tl \l__reviewable_match_seq
+      {
+        \__reviewable_md_flush:
+        \int_set:Nn \l__reviewable_page_int
+          { \seq_item:Nn \l__reviewable_match_seq { 2 } }
+        \int_incr:N \l__reviewable_i_int
+      }
+      {
+        \regex_match:NVTF \c__reviewable_history_regex \l__reviewable_nline_tl
+          {
+            \__reviewable_md_flush:
+            \bool_set_true:N \l__reviewable_stop_bool
+          }
+          { \__reviewable_md_text_line: }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_md_text_line:
+  {
+    \__reviewable_fence_open:NT \l__reviewable_cline_tl
+      { \bool_set_true:N \l__reviewable_infence_bool }
+    \__reviewable_md_keep:
+  }
+\cs_new_protected:Npn \__reviewable_md_keep:
+  {
+    \int_compare:nNnTF \l__reviewable_page_int < { 0 }
+      { \seq_put_right:NV \l__reviewable_header_seq \l__reviewable_cline_tl }
+      { \seq_put_right:NV \l__reviewable_chunk_seq \l__reviewable_cline_tl }
+  }
+% End of a page block: append it (without leading and trailing blank
+% lines) to its page.
+\cs_new_protected:Npn \__reviewable_md_flush:
+  {
+    \int_compare:nNnF \l__reviewable_page_int < { 0 }
+      {
+        \__reviewable_trim_left:N \l__reviewable_chunk_seq
+        \seq_reverse:N \l__reviewable_chunk_seq
+        \__reviewable_trim_left:N \l__reviewable_chunk_seq
+        \seq_reverse:N \l__reviewable_chunk_seq
+        \seq_if_empty:NF \l__reviewable_chunk_seq
+          {
+            \seq_if_exist:cF
+              { l__reviewable_mdpg_ \int_use:N \l__reviewable_page_int _seq }
+              { \seq_new:c { l__reviewable_mdpg_ \int_use:N \l__reviewable_page_int _seq } }
+            \seq_if_in:NxF \l__reviewable_mdpages_seq
+              { \int_use:N \l__reviewable_page_int }
+              {
+                \seq_clear:c { l__reviewable_mdpg_ \int_use:N \l__reviewable_page_int _seq }
+                \seq_put_right:Nx \l__reviewable_mdpages_seq
+                  { \int_use:N \l__reviewable_page_int }
+              }
+            \seq_if_empty:cF
+              { l__reviewable_mdpg_ \int_use:N \l__reviewable_page_int _seq }
+              {
+                \seq_put_right:cn
+                  { l__reviewable_mdpg_ \int_use:N \l__reviewable_page_int _seq } { }
+              }
+            \seq_map_inline:Nn \l__reviewable_chunk_seq
+              {
+                \seq_put_right:cn
+                  { l__reviewable_mdpg_ \int_use:N \l__reviewable_page_int _seq } {##1}
+              }
+          }
+      }
+    \seq_clear:N \l__reviewable_chunk_seq
+  }
+\cs_generate_variant:Nn \seq_if_in:NnF { Nx }
+\cs_new_protected:Npn \__reviewable_trim_left:N #1
+  {
+    \seq_get_left:NNT #1 \l__reviewable_tmpc_tl
+      {
+        \regex_match:NVT \c__reviewable_blank_regex \l__reviewable_tmpc_tl
+          {
+            \seq_pop_left:NN #1 \l__reviewable_tmpc_tl
+            \__reviewable_trim_left:N #1
+          }
+      }
+  }
+% Header `# review: <pdf> <sep> <authors> <sep> sha256:... <sep> lineAlgo:...'.
+\cs_new_protected:Npn \__reviewable_md_header:
+  {
+    \seq_map_inline:Nn \l__reviewable_header_seq
+      {
+        \regex_extract_once:NnNT \c__reviewable_title_regex {##1}
+          \l__reviewable_match_seq
+          {
+            \tl_set:Nx \l__reviewable_tmpc_tl { \seq_item:Nn \l__reviewable_match_seq { 2 } }
+            \seq_set_split:NVV \l__reviewable_keep_seq
+              \c__reviewable_dot_str \l__reviewable_tmpc_tl
+            \seq_pop_left:NNT \l__reviewable_keep_seq \l__reviewable_tmpc_tl
+              {
+                \__reviewable_text_set:NV \l__reviewable_tmpd_tl \l__reviewable_tmpc_tl
+                \tl_gset_eq:NN \g__reviewable_cmt_pdf_tl \l__reviewable_tmpd_tl
+              }
+            \str_clear:N \l__reviewable_tmp_str
+            \seq_map_inline:Nn \l__reviewable_keep_seq
+              {
+                \bool_lazy_or:nnF
+                  { \str_if_eq_p:ee { \str_range:nnn {####1} { 1 } { 7 } } { sha256: } }
+                  { \str_if_eq_p:ee { \str_range:nnn {####1} { 1 } { 9 } } { lineAlgo: } }
+                  {
+                    \str_if_empty:NF \l__reviewable_tmp_str
+                      { \str_put_right:Nn \l__reviewable_tmp_str { ,~ } }
+                    \str_put_right:Nn \l__reviewable_tmp_str {####1}
+                  }
+              }
+            \__reviewable_text_set:NV \l__reviewable_tmpd_tl \l__reviewable_tmp_str
+            \tl_gset_eq:NN \g__reviewable_cmt_authors_tl \l__reviewable_tmpd_tl
+            \seq_map_break:
+          }
+      }
+  }
+% One page note: copy its lines to \l__reviewable_nl_<k>_tl (k = 1..m),
+% find its fences ({open}{close}{latex?}; close 0 = not closed) and quote
+% blocks ({head}{open}{close}{end}), then store its comments.
+\cs_new_protected:Npn \__reviewable_md_page:n #1
+  {
+    \int_zero:N \l__reviewable_m_int
+    \seq_map_inline:cn { l__reviewable_mdpg_#1_seq }
+      {
+        \int_incr:N \l__reviewable_m_int
+        \tl_clear_new:c { l__reviewable_nl_ \int_use:N \l__reviewable_m_int _tl }
+        \tl_set:cn { l__reviewable_nl_ \int_use:N \l__reviewable_m_int _tl } {##1}
+      }
+    % fences
+    \seq_clear:N \l__reviewable_fences_seq
+    \int_set:Nn \l__reviewable_k_int { 1 }
+    \bool_until_do:nn
+      { \int_compare_p:nNn \l__reviewable_k_int > \l__reviewable_m_int }
+      {
+        \tl_set_eq:Nc \l__reviewable_cline_tl
+          { l__reviewable_nl_ \int_use:N \l__reviewable_k_int _tl }
+        \__reviewable_fence_open:NTF \l__reviewable_cline_tl
+          {
+            \int_set:Nn \l__reviewable_i_int { \l__reviewable_k_int + 1 }
+            \bool_set_false:N \l__reviewable_stop_bool
+            \bool_until_do:nn
+              {
+                \l__reviewable_stop_bool
+                || \int_compare_p:nNn \l__reviewable_i_int > \l__reviewable_m_int
+              }
+              {
+                \tl_set_eq:Nc \l__reviewable_cline_tl
+                  { l__reviewable_nl_ \int_use:N \l__reviewable_i_int _tl }
+                \__reviewable_fence_close:NTF \l__reviewable_cline_tl
+                  { \bool_set_true:N \l__reviewable_stop_bool }
+                  { \int_incr:N \l__reviewable_i_int }
+              }
+            \bool_if:NF \l__reviewable_stop_bool { \int_zero:N \l__reviewable_i_int }
+            \regex_match:NVTF \c__reviewable_latexinfo_regex \l__reviewable_frest_tl
+              { \tl_set:Nn \l__reviewable_tmpc_tl { 1 } }
+              { \tl_set:Nn \l__reviewable_tmpc_tl { 0 } }
+            \seq_put_right:Nx \l__reviewable_fences_seq
+              {
+                { \int_use:N \l__reviewable_k_int }
+                { \int_use:N \l__reviewable_i_int }
+                { \l__reviewable_tmpc_tl }
+              }
+            \int_set:Nn \l__reviewable_k_int
+              {
+                \int_compare:nNnTF \l__reviewable_i_int > { 0 }
+                  { \l__reviewable_i_int + 1 } { \l__reviewable_m_int + 1 }
+              }
+          }
+          { \int_incr:N \l__reviewable_k_int }
+      }
+    % quote blocks
+    \seq_clear:N \l__reviewable_quotes_seq
+    \int_set:Nn \l__reviewable_k_int { 1 }
+    \bool_until_do:nn
+      {
+        \int_compare_p:nNn \l__reviewable_k_int
+          > { \seq_count:N \l__reviewable_fences_seq }
+      }
+      {
+        \exp_last_unbraced:Nf \__reviewable_md_quote:nnn
+          { \seq_item:Nn \l__reviewable_fences_seq { \l__reviewable_k_int } }
+        \int_incr:N \l__reviewable_k_int
+      }
+    % comments: the page comment, then one per quote block
+    \tl_set:Nx \l__reviewable_tmpd_tl
+      {
+        \seq_if_empty:NTF \l__reviewable_quotes_seq
+          { \int_eval:n { \l__reviewable_m_int + 1 } }
+          { \exp_last_unbraced:Nf \use_i:nnnn { \seq_item:Nn \l__reviewable_quotes_seq { 1 } } }
+      }
+    \__reviewable_md_text:Nnnn \l__reviewable_cbody_tl
+      { 1 } { \l__reviewable_tmpd_tl - 1 } \c_true_bool
+    \tl_if_empty:NF \l__reviewable_cbody_tl
+      {
+        \str_clear:N \l__reviewable_cfile_str
+        \str_clear:N \l__reviewable_cline_str
+        \str_clear:N \l__reviewable_clineb_str
+        \tl_clear:N \l__reviewable_cquote_tl
+        \__reviewable_md_store:n {#1}
+      }
+    \seq_map_indexed_inline:Nn \l__reviewable_quotes_seq
+      {
+        \tl_set:Nx \l__reviewable_tmpd_tl
+          {
+            \int_compare:nNnTF {##1} < { \seq_count:N \l__reviewable_quotes_seq }
+              {
+                \exp_last_unbraced:Nf \use_i:nnnn
+                  { \seq_item:Nn \l__reviewable_quotes_seq { ##1 + 1 } }
+              }
+              { \int_eval:n { \l__reviewable_m_int + 1 } }
+          }
+        \__reviewable_md_comment:nnnnn {#1} ##2
+      }
+  }
+% Fence #1-#2 (latex? #3): a quote block when the line before it is a quote
+% head line; a following `latex' fence belongs to it.
+\cs_new_protected:Npn \__reviewable_md_quote:nnn #1#2#3
+  {
+    \int_compare:nNnT {#1} > { 1 }
+      {
+        \regex_match:NvT \c__reviewable_head_regex
+          { l__reviewable_nl_ \int_eval:n { #1 - 1 } _tl }
+          {
+            \tl_set:Nx \l__reviewable_tmpc_tl
+              { \int_compare:nNnTF {#2} > { 0 } {#2} { \int_use:N \l__reviewable_m_int } }
+            \int_compare:nNnT {#2} > { 0 }
+              {
+                \int_compare:nNnT \l__reviewable_k_int
+                  < { \seq_count:N \l__reviewable_fences_seq }
+                  {
+                    \exp_last_unbraced:Nf \__reviewable_md_latex:nnnn
+                      { \seq_item:Nn \l__reviewable_fences_seq { \l__reviewable_k_int + 1 } }
+                      {#2}
+                  }
+              }
+            \seq_put_right:Nx \l__reviewable_quotes_seq
+              { { \int_eval:n { #1 - 1 } } {#1} {#2} { \l__reviewable_tmpc_tl } }
+          }
+      }
+  }
+\cs_generate_variant:Nn \regex_match:NnT { Nv }
+% the next fence #1-#2 (latex? #3) after a quote fence closed on line #4
+\cs_new_protected:Npn \__reviewable_md_latex:nnnn #1#2#3#4
+  {
+    \bool_lazy_and:nnT
+      { \int_compare_p:nNn {#1} = { #4 + 1 } }
+      { \int_compare_p:nNn {#3} = { 1 } }
+      {
+        \tl_set:Nx \l__reviewable_tmpc_tl
+          { \int_compare:nNnTF {#2} > { 0 } {#2} { \int_use:N \l__reviewable_m_int } }
+        \int_incr:N \l__reviewable_k_int
+      }
+  }
+% Quote comment on page #1: head line #2, fence #3-#4 (#4 = 0: not
+% closed), block end #5; the body ends before line \l__reviewable_tmpd_tl.
+\cs_new_protected:Npn \__reviewable_md_comment:nnnnn #1#2#3#4#5
+  {
+    \str_clear:N \l__reviewable_cfile_str
+    \str_clear:N \l__reviewable_cline_str
+    \str_clear:N \l__reviewable_clineb_str
+    \tl_set_eq:Nc \l__reviewable_cline_tl { l__reviewable_nl_#2_tl }
+    \regex_extract_once:NVNT \c__reviewable_src_regex
+      \l__reviewable_cline_tl \l__reviewable_match_seq
+      {
+        \str_set:Nx \l__reviewable_cfile_str { \seq_item:Nn \l__reviewable_match_seq { 2 } }
+        \str_set:Nx \l__reviewable_cline_str { \seq_item:Nn \l__reviewable_match_seq { 3 } }
+        \str_set:Nx \l__reviewable_clineb_str { \seq_item:Nn \l__reviewable_match_seq { 4 } }
+      }
+    \__reviewable_md_text:Nnnn \l__reviewable_cquote_tl
+      { #3 + 1 }
+      { \int_compare:nNnTF {#4} > { 0 } { #4 - 1 } { \l__reviewable_m_int } }
+      \c_false_bool
+    \__reviewable_md_text:Nnnn \l__reviewable_cbody_tl
+      { #5 + 1 } { \l__reviewable_tmpd_tl - 1 } \c_true_bool
+    \__reviewable_md_store:n {#1}
+  }
+\cs_new_protected:Npn \__reviewable_md_store:n #1
+  {
+    \str_set:Nx \l__reviewable_clabel_str { R \int_eval:n { \g__reviewable_cmt_int + 1 } }
+    \str_set:Nn \l__reviewable_cpage_str {#1}
+    \__reviewable_cmt_store:
+  }
+% #1 (tl) = the text of note lines #2 to #3: lines joined by spaces; with
+% #4 true an empty line between two lines is a paragraph break (\par).
+\cs_new_protected:Npn \__reviewable_md_text:Nnnn #1#2#3#4
+  {
+    \str_clear:N \l__reviewable_esc_str
+    \bool_set_false:N \l__reviewable_started_bool
+    \bool_set_false:N \l__reviewable_parpending_bool
+    \int_step_inline:nnn {#2} {#3}
+      {
+        \tl_set_eq:Nc \l__reviewable_cline_tl { l__reviewable_nl_##1_tl }
+        \regex_match:NVTF \c__reviewable_blank_regex \l__reviewable_cline_tl
+          {
+            \bool_if:NT \l__reviewable_started_bool
+              { \bool_set:Nn \l__reviewable_parpending_bool {#4} }
+          }
+          {
+            \bool_if:NT \l__reviewable_started_bool
+              {
+                \str_put_right:Nx \l__reviewable_esc_str
+                  {
+                    \c_space_tl
+                    \bool_if:NT \l__reviewable_parpending_bool
+                      { \c_backslash_str par \c_space_tl }
+                  }
+              }
+            \str_put_right:Nx \l__reviewable_esc_str
+              { \str_map_function:NN \l__reviewable_cline_tl \__reviewable_esc_char:n }
+            \bool_set_true:N \l__reviewable_started_bool
+            \bool_set_false:N \l__reviewable_parpending_bool
+          }
+      }
+    \tl_set_rescan:NnV #1 { } \l__reviewable_esc_str
+  }
+%
+% ---- Setup at \begin{document} --------------------------------------------
+\cs_new_protected:Npn \__reviewable_cmt_setup:
+  {
+    \cs_set_eq:NN \reviewable@note \use_none:nnnnnn
+    \cs_set_eq:NN \reviewable@notey \use_none:nnn
+    \legacy_if:nT { @filesw }
+      {
+        \iow_now:Nx \@auxout
+          {
+            \token_to_str:N \providecommand \token_to_str:N \reviewable@note [6] { }
+            \token_to_str:N \providecommand \token_to_str:N \reviewable@notey [3] { }
+          }
+      }
+    \str_set:Nx \l__reviewable_tmp_str { \tl_to_str:V \l__reviewable_comments_tl }
+    \tl_trim_spaces:N \l__reviewable_tmp_str
+    \file_if_exist:VTF \l__reviewable_tmp_str
+      {
+        \__reviewable_ext:VN \l__reviewable_tmp_str \l__reviewable_key_tl
+        \str_if_eq:VnTF \l__reviewable_key_tl { md }
+          { \__reviewable_md_read:V \l__reviewable_tmp_str }
+          { \__reviewable_cmt_read_tex:V \l__reviewable_tmp_str }
+      }
+      {
+        \exp_args:Nnnx \msg_warning:nnn { reviewable } { comments-missing }
+          { \l__reviewable_tmp_str }
+      }
+    \bool_gset:Nn \g__reviewable_cmt_links_bool
+      { \cs_if_exist_p:N \hyperlink && \cs_if_exist_p:N \hypertarget }
+    \__reviewable_cmt_anchors:
+    \__reviewable_cmt_stack:
+    \int_compare:nNnT \g__reviewable_cmt_int > { 0 }
+      { \hook_gput_code:nnn { enddocument } { reviewable } { \__reviewable_cmt_list: } }
+  }
+\cs_generate_variant:Nn \file_if_exist:nTF { V }
+\cs_generate_variant:Nn \__reviewable_md_read:n { V }
+\cs_generate_variant:Nn \__reviewable_cmt_read_tex:n { V }
+%
+% ---- Anchors --------------------------------------------------------------
+\cs_new_protected:Npn \__reviewable_cmt_anchors:
+  {
+    \int_step_inline:nn { \g__reviewable_cmt_int }
+      {
+        \exp_last_unbraced:Nv \__reviewable_cmt_anchor:nnnnnn
+          { g__reviewable_cmt_##1_tl } {##1}
+      }
+  }
+% #1 label, #2 file, #3 line0, #4 line1, #5 page, #6 idx
+\cs_new_protected:Npn \__reviewable_cmt_anchor:nnnnnn #1#2#3#4#5#6
+  {
+    \tl_if_empty:nF {#2}
+      {
+        \str_set:Nn \l__reviewable_cfile_str {#2}
+        \int_set:Nn \l__reviewable_cl_int {#3}
+        \int_zero:N \l__reviewable_best_int
+        \seq_map_function:NN \g__reviewable_meta_seq \__reviewable_cmt_match:n
+        \int_compare:nNnTF \l__reviewable_best_int > { 0 }
+          {
+            \prop_get:NVNTF \g__reviewable_anchor_prop \l__reviewable_best_int
+              \l__reviewable_tmpc_tl
+              {
+                \prop_gput:NVx \g__reviewable_anchor_prop \l__reviewable_best_int
+                  { \exp_not:V \l__reviewable_tmpc_tl {#6} }
+              }
+              { \prop_gput:NVx \g__reviewable_anchor_prop \l__reviewable_best_int { {#6} } }
+            \prop_gput:NVV \g__reviewable_anchorchk_prop \l__reviewable_best_int
+              \l__reviewable_bestchk_tl
+          }
+          { \seq_gput_right:Nn \g__reviewable_pending_seq {#6} }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_cmt_match:n #1
+  { \__reviewable_cmt_match:nnnnnnnn #1 }
+% meta record: {id}{kind}{file}{line0}{line1 (0: end of file)}{..}{..}{..}
+\cs_new_protected:Npn \__reviewable_cmt_match:nnnnnnnn #1#2#3#4#5#6#7#8
+  {
+    \bool_lazy_all:nT
+      {
+        { \str_if_eq_p:nn {#2} { para } }
+        { \str_if_eq_p:Vn \l__reviewable_cfile_str {#3} }
+        { ! \int_compare_p:nNn {#4} > \l__reviewable_cl_int }
+        {
+          \bool_lazy_or_p:nn
+            { \int_compare_p:nNn {#5} = { 0 } }
+            { ! \int_compare_p:nNn {#5} < \l__reviewable_cl_int }
+        }
+        {
+          \bool_lazy_or_p:nn
+            { \int_compare_p:nNn \l__reviewable_best_int = { 0 } }
+            { \int_compare_p:nNn {#1} < \l__reviewable_best_int }
+        }
+      }
+      {
+        \int_set:Nn \l__reviewable_best_int {#1}
+        \str_set:Nn \l__reviewable_bestchk_tl { #3 : #4 }
+      }
+  }
+%
+% ---- Margin note stacking (previous run) ----------------------------------
+% \reviewable@note{idx}{height}{depth}{y}{absolute page}{page number}: the
+% note of comment idx, its first baseline at y (sp, PDF coordinates) when
+% it is not moved.  \reviewable@notey{idx}{y}{absolute page}: the baseline
+% of the text line it belongs to (the \vadjust box only knows the strut
+% depth, not the depth of the line above it), where the note should be.
+\prop_new:N \g__reviewable_notey_prop
+\cs_new_protected:Npn \__reviewable_read_notey:nnn #1#2#3
+  {
+    \prop_gput:Nnx \g__reviewable_notey_prop {#1}
+      { \int_eval:n { #2 + \__reviewable_yshift:n {#3} } }
+  }
+\cs_generate_variant:Nn \prop_gput:Nnn { Nnx }
+\cs_new_protected:Npn \__reviewable_read_note:nnnnnn #1#2#3#4#5#6
+  {
+    \prop_if_in:NnF \g__reviewable_notepage_prop {#1}
+      {
+        \prop_gput:Nnn \g__reviewable_notepage_prop {#1} {#6}
+        \tl_if_exist:cF { g__reviewable_notes_#5_tl }
+          {
+            \tl_new:c { g__reviewable_notes_#5_tl }
+            \seq_gput_right:Nn \g__reviewable_notepages_seq {#5}
+          }
+        \tl_gput_right:cx { g__reviewable_notes_#5_tl }
+          { { { \int_eval:n { #4 + \__reviewable_yshift:n {#5} } } {#2} {#3} {#1} } }
+      }
+  }
+\bool_if:NT \g__reviewable_cmt_bool
+  {
+    \cs_set_eq:NN \reviewable@note \__reviewable_read_note:nnnnnn
+    \cs_set_eq:NN \reviewable@notey \__reviewable_read_notey:nnn
+  }
+\int_new:N \l__reviewable_gap_int
+\int_new:N \l__reviewable_low_int
+\int_new:N \l__reviewable_top_int
+\seq_new:N \l__reviewable_notes_seq
+\cs_new_protected:Npn \__reviewable_cmt_stack:
+  {
+    \int_set:Nn \l__reviewable_gap_int
+      { \cs_if_exist:NTF \marginparpush { \marginparpush } { 196608 } }
+    \seq_map_inline:Nn \g__reviewable_notepages_seq
+      { \__reviewable_cmt_stack_page:n {##1} }
+  }
+% value #1 (y, a, d or p) of the note at position #2 on the page
+\cs_new:Npn \__reviewable_nv:nn #1#2 { \int_use:c { l__reviewable_n#1_#2_int } }
+\cs_new_protected:Npn \__reviewable_nv_set:nnn #1#2#3
+  {
+    \int_if_exist:cF { l__reviewable_n#1_#2_int } { \int_new:c { l__reviewable_n#1_#2_int } }
+    \int_set:cn { l__reviewable_n#1_#2_int } {#3}
+  }
+\cs_new_protected:Npn \__reviewable_cmt_stack_page:n #1
+  {
+    % items {wanted y}{height}{depth}{idx}{y}
+    \seq_clear:N \l__reviewable_notes_seq
+    \tl_map_inline:cn { g__reviewable_notes_#1_tl }
+      { \__reviewable_note_item:nnnn ##1 }
+    % from the top; equal positions in label order
+    \seq_sort:Nn \l__reviewable_notes_seq
+      { \__reviewable_note_cmp:nn {##1} {##2} }
+    \int_zero:N \l__reviewable_k_int
+    \seq_map_inline:Nn \l__reviewable_notes_seq
+      {
+        \int_incr:N \l__reviewable_k_int
+        \__reviewable_note_load:nnnnnn { \int_use:N \l__reviewable_k_int } ##1
+      }
+    \__reviewable_stack_down:
+    % up from the bottom of the text block, never above its top
+    \int_set:Nn \l__reviewable_low_int
+      { \__reviewable_page_val:nnn {#1} { 3 } { -1073741823 } }
+    \int_set:Nn \l__reviewable_top_int
+      { \__reviewable_page_val:nnn {#1} { 2 } { 1073741823 } }
+    \int_step_inline:nnnn { \l__reviewable_k_int } { -1 } { 1 }
+      {
+        \int_compare:nNnT
+          { \__reviewable_nv:nn { p } {##1} - \__reviewable_nv:nn { d } {##1} }
+          < \l__reviewable_low_int
+          {
+            \__reviewable_nv_set:nnn { p } {##1}
+              {
+                \int_min:nn
+                  { \l__reviewable_low_int + \__reviewable_nv:nn { d } {##1} }
+                  {
+                    \int_max:nn { \__reviewable_nv:nn { p } {##1} }
+                      { \l__reviewable_top_int - \__reviewable_nv:nn { a } {##1} }
+                  }
+              }
+          }
+        \int_set:Nn \l__reviewable_low_int
+          {
+            \__reviewable_nv:nn { p } {##1} + \__reviewable_nv:nn { a } {##1}
+            + \l__reviewable_gap_int
+          }
+      }
+    \__reviewable_stack_down:
+    \int_step_inline:nn { \l__reviewable_k_int }
+      {
+        \prop_gput:Nxx \g__reviewable_shift_prop
+          { \tl_use:c { l__reviewable_nidx_##1_tl } }
+          { \int_eval:n { \__reviewable_nv:nn { y } {##1} - \__reviewable_nv:nn { p } {##1} } }
+      }
+  }
+% every note at least \marginparpush below the one above it
+\cs_new_protected:Npn \__reviewable_stack_down:
+  {
+    \int_step_inline:nnn { 2 } { \l__reviewable_k_int }
+      {
+        \__reviewable_nv_set:nnn { p } {##1}
+          {
+            \int_min:nn { \__reviewable_nv:nn { p } {##1} }
+              {
+                \__reviewable_nv:nn { p } { \int_eval:n { ##1 - 1 } }
+                - \__reviewable_nv:nn { d } { \int_eval:n { ##1 - 1 } }
+                - \l__reviewable_gap_int - \__reviewable_nv:nn { a } {##1}
+              }
+          }
+      }
+  }
+% #1 y, #2 height, #3 depth, #4 idx
+\cs_new_protected:Npn \__reviewable_note_item:nnnn #1#2#3#4
+  {
+    \seq_put_right:Nx \l__reviewable_notes_seq
+      {
+        {
+          \prop_if_in:NnTF \g__reviewable_notey_prop {#4}
+            { \prop_item:Nn \g__reviewable_notey_prop {#4} } {#1}
+        }
+        {#2} {#3} {#4} {#1}
+      }
+  }
+% #1 position, #2 wanted y, #3 height, #4 depth, #5 idx, #6 y
+\cs_new_protected:Npn \__reviewable_note_load:nnnnnn #1#2#3#4#5#6
+  {
+    \__reviewable_nv_set:nnn { y } {#1} {#6}
+    \__reviewable_nv_set:nnn { p } {#1} {#2}
+    \__reviewable_nv_set:nnn { a } {#1} {#3}
+    \__reviewable_nv_set:nnn { d } {#1} {#4}
+    \tl_clear_new:c { l__reviewable_nidx_#1_tl }
+    \tl_set:cn { l__reviewable_nidx_#1_tl } {#5}
+  }
+\cs_new:Npn \__reviewable_note_cmp:nn #1#2
+  {
+    \int_compare:nNnTF { \tl_item:nn {#1} { 1 } } < { \tl_item:nn {#2} { 1 } }
+      { \sort_return_swapped: }
+      {
+        \bool_lazy_and:nnTF
+          { \int_compare_p:nNn { \tl_item:nn {#1} { 1 } } = { \tl_item:nn {#2} { 1 } } }
+          { \int_compare_p:nNn { \tl_item:nn {#1} { 4 } } > { \tl_item:nn {#2} { 4 } } }
+          { \sort_return_swapped: }
+          { \sort_return_same: }
+      }
+  }
+%
+% ---- Drawing at a paragraph -----------------------------------------------
+% Called at the start of every paragraph; #1 = its id (0: not recorded).
+\cs_new_protected:Npn \__reviewable_cmt_para:n #1
+  {
+    \bool_lazy_and:nnT { \g__reviewable_rec_bool } { ! \l__reviewable_inoutput_bool }
+      {
+        \seq_clear:N \l__reviewable_now_seq
+        \int_compare:nNnF {#1} = { 0 }
+          {
+            \prop_gpop:NnNT \g__reviewable_anchor_prop {#1} \l__reviewable_tmpc_tl
+              {
+                \prop_gpop:NnN \g__reviewable_anchorchk_prop {#1} \l__reviewable_tmpd_tl
+                \str_if_eq:eeTF { \l__reviewable_tmpd_tl }
+                  { \g__reviewable_curfile_tl : \int_use:N \tex_inputlineno:D }
+                  {
+                    \tl_map_inline:Nn \l__reviewable_tmpc_tl
+                      { \seq_put_right:Nn \l__reviewable_now_seq {##1} }
+                  }
+                  {
+                    % the document has changed since the last run
+                    \tl_map_inline:Nn \l__reviewable_tmpc_tl
+                      { \seq_gput_right:Nn \g__reviewable_pending_seq {##1} }
+                    \seq_gsort:Nn \g__reviewable_pending_seq
+                      {
+                        \int_compare:nNnTF {##1} > {##2}
+                          { \sort_return_swapped: } { \sort_return_same: }
+                      }
+                  }
+              }
+          }
+        \seq_if_empty:NF \g__reviewable_pending_seq
+          {
+            \seq_clear:N \l__reviewable_keep_seq
+            \seq_map_inline:Nn \g__reviewable_pending_seq
+              {
+                \exp_last_unbraced:Nv \__reviewable_cmt_pending:nnnnnn
+                  { g__reviewable_cmt_##1_tl } {##1}
+              }
+            \seq_gset_eq:NN \g__reviewable_pending_seq \l__reviewable_keep_seq
+          }
+        \seq_if_empty:NF \l__reviewable_now_seq
+          {
+            \seq_sort:Nn \l__reviewable_now_seq
+              {
+                \int_compare:nNnTF {##1} > {##2}
+                  { \sort_return_swapped: } { \sort_return_same: }
+              }
+            \__reviewable_cmt_draw:
+          }
+      }
+  }
+% pending comment #6 (file #2, line0 #3): does it start here?
+\cs_new_protected:Npn \__reviewable_cmt_pending:nnnnnn #1#2#3#4#5#6
+  {
+    \bool_lazy_and:nnTF
+      { \str_if_eq_p:Vn \g__reviewable_curfile_tl {#2} }
+      { ! \int_compare_p:nNn { \tex_inputlineno:D } < {#3} }
+      { \seq_put_right:Nn \l__reviewable_now_seq {#6} }
+      { \seq_put_right:Nn \l__reviewable_keep_seq {#6} }
+  }
+\cs_new_protected:Npn \__reviewable_cmt_draw:
+  {
+    \seq_map_inline:Nn \l__reviewable_now_seq
+      { \prop_gput:Nnn \g__reviewable_drawn_prop {##1} { } }
+    % After a list item's label (see \__reviewable_mark_now:nn), else after
+    % the paragraph indentation (the kernel adds it after `para/begin').
+    \legacy_if:nTF { @inlabel }
+      { \hbox_gset:Nn \@labels { \hbox_unpack:N \@labels \__reviewable_cmt_sup: } }
+      {
+        \cs_if_exist:NT \g_para_indent_box
+          { \box_use_drop:N \g_para_indent_box }
+        \__reviewable_cmt_sup:
+      }
+    \__reviewable_if_margin:T
+      {
+        % the note's own paragraph must not take the indentation box of
+        % this one
+        \cs_if_exist:NT \g_para_indent_box
+          { \box_set_eq:NN \l__reviewable_indent_box \g_para_indent_box }
+        \seq_map_inline:Nn \l__reviewable_now_seq
+          {
+            \__reviewable_notey_point:n {##1}
+            \__reviewable_cmt_note:n {##1}
+          }
+        \cs_if_exist:NT \g_para_indent_box
+          { \box_gset_eq:NN \g_para_indent_box \l__reviewable_indent_box }
+      }
+  }
+\box_new:N \l__reviewable_indent_box
+% The baseline of the current line (a position record in the line).
+\cs_new_protected:Npn \__reviewable_notey_point:n #1
+  {
+    \zref@savepos
+    \tex_write:D \@auxout
+      {
+        \token_to_str:N \reviewable@notey {#1}
+          { \int_use:N \tex_lastypos:D } { \int_use:N \ReadonlyShipoutCounter }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_cmt_sup:
+  {
+    \group_begin:
+      \bool_set_true:N \l__reviewable_inoutput_bool
+      \__reviewable_cmt_safe:
+      \textsuperscript
+        {
+          \normalfont \tiny \sffamily \__reviewable_mark_color:
+          \seq_map_indexed_inline:Nn \l__reviewable_now_seq
+            {
+              \int_compare:nNnT {##1} > { 1 } { , }
+              \__reviewable_cmt_label:n {##2}
+            }
+        }
+    \group_end:
+  }
+\cs_new_protected:Npn \__reviewable_cmt_label:n #1
+  {
+    \bool_if:NTF \g__reviewable_cmt_links_bool
+      {
+        \hypertarget { reviewable.a.#1 } { }
+        \hyperlink { reviewable.l.#1 } { \tl_use:c { g__reviewable_cmtl_#1_tl } }
+      }
+      { \tl_use:c { g__reviewable_cmtl_#1_tl } }
+  }
+% The margin note of comment #1: a zero-size \vadjust box below the current
+% line; its first baseline on the line's baseline, lowered by the offset
+% from the previous run.
+\box_new:N \l__reviewable_note_box
+\box_new:N \l__reviewable_ell_box
+\box_new:N \l__reviewable_line_box
+\dim_new:N \l__reviewable_tw_dim
+\dim_new:N \l__reviewable_ind_dim
+\int_new:N \g__reviewable_lines_int
+\cs_new_protected:Npn \__reviewable_cmt_note:n #1
+  {
+    \tex_vadjust:D
+      {
+        \group_begin:
+          \bool_set_true:N \l__reviewable_inoutput_bool
+          \__reviewable_cmt_safe:
+          \tl_set_eq:Nc \l__reviewable_cbody_tl { g__reviewable_cmtb_#1_tl }
+          \tl_replace_all:Nnn \l__reviewable_cbody_tl { \par } { ~ }
+          \__reviewable_trunc:Nnnnn \l__reviewable_note_box
+            { \marginparwidth } { \c__reviewable_note_lines_int }
+            { \normalfont \tiny }
+            {
+              { \sffamily \bfseries \tl_use:c { g__reviewable_cmtl_#1_tl } }
+              \nobreakspace \l__reviewable_cbody_tl
+            }
+          \vbox_set_top:Nn \l__reviewable_note_box
+            { \vbox_unpack_drop:N \l__reviewable_note_box }
+          \tl_set:Nx \l__reviewable_tmpc_tl
+            { \int_eval:n { \box_ht:N \l__reviewable_note_box } }
+          \tl_set:Nx \l__reviewable_tmpd_tl
+            { \int_eval:n { \box_dp:N \l__reviewable_note_box } }
+          % zero size (in an \hbox: the lines of a \vtop hang from its top)
+          \hbox_set:Nn \l__reviewable_note_box { \box_use_drop:N \l__reviewable_note_box }
+          \box_set_ht:Nn \l__reviewable_note_box { \c_zero_dim }
+          \box_set_dp:Nn \l__reviewable_note_box { \c_zero_dim }
+          % the note moved to its place; the box keeps zero size (the
+          % offset must not change the layout, or the stacking would not
+          % converge)
+          \hbox_set_to_wd:Nnn \l__reviewable_note_box { \c_zero_dim }
+            {
+              \__reviewable_note_point:xxx {#1}
+                { \l__reviewable_tmpc_tl } { \l__reviewable_tmpd_tl }
+              \__reviewable_cmt_left:nTF {#1}
+                { \tex_hskip:D - \marginparsep \tex_hskip:D - \marginparwidth }
+                { \tex_hskip:D \tex_hsize:D \tex_hskip:D \marginparsep }
+              \__reviewable_mark_color:
+              \box_move_down:nn
+                {
+                  \int_eval:n { 0 \prop_item:Nn \g__reviewable_shift_prop {#1} }
+                  sp
+                }
+                { \box_use_drop:N \l__reviewable_note_box }
+              \tex_hss:D
+            }
+          \box_set_ht:Nn \l__reviewable_note_box { \c_zero_dim }
+          \box_set_dp:Nn \l__reviewable_note_box { \c_zero_dim }
+          \tex_kern:D - \box_dp:N \strutbox
+          \tex_vbox:D to \c_zero_dim
+            { \tex_vss:D \box_use_drop:N \l__reviewable_note_box }
+          \tex_kern:D \box_dp:N \strutbox
+        \group_end:
+      }
+  }
+\cs_new_protected:Npn \__reviewable_note_point:nnn #1#2#3
+  {
+    \zref@savepos
+    \tex_write:D \@auxout
+      {
+        \token_to_str:N \reviewable@note {#1} {#2} {#3}
+          { \int_use:N \tex_lastypos:D } { \int_use:N \ReadonlyShipoutCounter }
+          { \int_use:N \c@page }
+      }
+  }
+\cs_generate_variant:Nn \__reviewable_note_point:nnn { xxx }
+% Left margin?  \reversemarginpar, or with \@mparswitch an even page (the
+% page the note was on in the previous run).
+\prg_new_conditional:Npnn \__reviewable_cmt_left:n #1 { TF }
+  {
+    \bool_if:nTF
+      {
+        \bool_xor_p:nn
+          { \legacy_if_p:n { @reversemargin } }
+          {
+            \legacy_if_p:n { @mparswitch }
+            && \prop_if_in_p:Nn \g__reviewable_notepage_prop {#1}
+            && \int_if_even_p:n { 0 \prop_item:Nn \g__reviewable_notepage_prop {#1} }
+          }
+      }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+% #1 (vbox) = text #5 in font #4 as one paragraph of width #2, ragged
+% right, at most #3 lines; when it is longer the last line ends with an
+% ellipsis.  (Line #3 is set shorter by the width of the ellipsis
+% (\parshape), the lines after it are removed.)
+\cs_new_protected:Npn \__reviewable_trunc:Nnnnn #1#2#3#4#5
+  {
+    \dim_set:Nn \l__reviewable_tw_dim {#2}
+    \hbox_set:Nn \l__reviewable_ell_box { #4 \textellipsis }
+    \vbox_set:Nn #1
+      {
+        \__reviewable_par_reset:
+        #4
+        \tex_parshape:D \int_eval:n {#3} ~
+          \prg_replicate:nn { #3 - 1 } { \c_zero_dim \l__reviewable_tw_dim }
+          \c_zero_dim \dim_eval:n { \l__reviewable_tw_dim - \box_wd:N \l__reviewable_ell_box }
+          \scan_stop:
+        \mode_leave_vertical:
+        #5
+        % the kernel's paragraph end (also in a list, where \par may be
+        % redefined to do nothing before the first \item)
+        \cs_if_exist_use:NF \para_end: { \tex_par:D }
+        \int_gset:Nn \g__reviewable_lines_int { \tex_prevgraf:D }
+      }
+    \int_compare:nNnT \g__reviewable_lines_int > {#3}
+      {
+        \vbox_set:Nn #1
+          {
+            \vbox_unpack:N #1
+            \prg_replicate:nn { \g__reviewable_lines_int - (#3) }
+              {
+                \box_set_to_last:N \l__reviewable_line_box
+                \tex_unskip:D
+                \tex_unpenalty:D
+              }
+            \box_set_to_last:N \l__reviewable_line_box
+            \hbox_to_wd:nn { \l__reviewable_tw_dim }
+              {
+                \hbox_unpack_drop:N \l__reviewable_line_box
+                \tex_unskip:D
+                \box_use_drop:N \l__reviewable_ell_box
+                \tex_hfil:D
+              }
+          }
+      }
+  }
+% Paragraph settings for comment text in a box (also inside lists: the
+% list's \everypar and \par are not used).
+\cs_new_protected:Npn \__reviewable_par_reset:
+  {
+    \dim_set_eq:NN \tex_hsize:D \l__reviewable_tw_dim
+    \dim_set_eq:NN \linewidth \l__reviewable_tw_dim
+    \dim_zero:N \parindent
+    \skip_zero:N \parskip
+    \skip_zero:N \tex_leftskip:D
+    \skip_set:Nn \tex_rightskip:D { 0pt plus 1fil }
+    \skip_set:Nn \tex_parfillskip:D { 0pt plus 1fil }
+    \int_set:Nn \tex_hbadness:D { 10000 }
+    \dim_set:Nn \tex_emergencystretch:D { 1em }
+    \everypar { }
+  }
+%
+% ---- The list at the end --------------------------------------------------
+\cs_new_protected:Npn \__reviewable_cmt_list:
+  {
+    \par
+    \group_begin:
+      \bool_set_true:N \l__reviewable_inoutput_bool
+      \__reviewable_cmt_safe:
+      \bool_if:NTF \g__reviewable_beamer_bool
+        {
+          \begin { frame } [ allowframebreaks ] { Review~ comments }
+            \small
+            \__reviewable_cmt_items:
+          \end { frame }
+        }
+        {
+          \cs_if_exist:NTF \chapter
+            { \chapter* { Review~ comments } }
+            {
+              \cs_if_exist:NTF \section
+                { \section* { Review~ comments } }
+                { \par \noindent \textbf { Review~ comments } \par }
+            }
+          \__reviewable_cmt_items:
+        }
+    \group_end:
+  }
+\cs_new_protected:Npn \__reviewable_cmt_items:
+  {
+    \dim_set:Nn \l__reviewable_ind_dim { 3em }
+    \bool_lazy_and:nnF
+      { \tl_if_empty_p:N \g__reviewable_cmt_pdf_tl }
+      { \tl_if_empty_p:N \g__reviewable_cmt_authors_tl }
+      {
+        \par \noindent
+        {
+          \small
+          \g__reviewable_cmt_pdf_tl
+          \bool_lazy_or:nnF
+            { \tl_if_empty_p:N \g__reviewable_cmt_pdf_tl }
+            { \tl_if_empty_p:N \g__reviewable_cmt_authors_tl }
+            { ,~ }
+          \g__reviewable_cmt_authors_tl
+        }
+        \par
+      }
+    \int_step_inline:nn { \g__reviewable_cmt_int }
+      {
+        \exp_last_unbraced:Nv \__reviewable_cmt_item:nnnnnn
+          { g__reviewable_cmt_##1_tl } {##1}
+      }
+  }
+% #1 label, #2 file, #3 line0, #4 line1, #5 page, #6 idx
+\cs_new_protected:Npn \__reviewable_cmt_item:nnnnnn #1#2#3#4#5#6
+  {
+    \par
+    \addvspace { 0.5 \baselineskip }
+    \__reviewable_text_set:Nn \l__reviewable_tmpc_tl {#2}
+    \group_begin:
+      \dim_zero:N \parindent
+      \skip_zero:N \parskip
+      \skip_set:Nn \tex_leftskip:D { \l__reviewable_ind_dim }
+      \dim_set:Nn \tex_emergencystretch:D { 2em }
+      \noindent
+      \tex_hskip:D - \l__reviewable_ind_dim
+      \hbox_to_wd:nn { \l__reviewable_ind_dim }
+        {
+          \bool_if:NT \g__reviewable_cmt_links_bool
+            { \hypertarget { reviewable.l.#6 } { } }
+          \sffamily \bfseries
+          \bool_lazy_and:nnTF
+            { \g__reviewable_cmt_links_bool }
+            { \prop_if_in_p:Nn \g__reviewable_drawn_prop {#6} }
+            { \hyperlink { reviewable.a.#6 } { \tl_use:c { g__reviewable_cmtl_#6_tl } } }
+            { \tl_use:c { g__reviewable_cmtl_#6_tl } }
+          \tex_hfil:D
+        }
+      \group_begin:
+        \small
+        \tl_if_empty:nF {#2}
+          {
+            \l__reviewable_tmpc_tl : #3
+            \int_compare:nNnT {#4} > {#3} { \textendash #4 }
+          }
+        \bool_lazy_or:nnF { \tl_if_empty_p:n {#2} } { \tl_if_empty_p:n {#5} } { ,~ }
+        \tl_if_empty:nF {#5} { p. \nobreakspace #5 }
+      \group_end:
+      \par
+      \tl_if_empty:cF { g__reviewable_cmtq_#6_tl }
+        {
+          \__reviewable_trunc:Nnnnn \l__reviewable_note_box
+            { \linewidth - \l__reviewable_ind_dim } { 2 } { }
+            {
+              \textquotedblleft
+              \tl_use:c { g__reviewable_cmtq_#6_tl }
+              \textquotedblright
+            }
+          \tex_moveright:D \l__reviewable_ind_dim
+            \box_use_drop:N \l__reviewable_note_box
+        }
+      \tl_if_empty:cF { g__reviewable_cmtb_#6_tl }
+        {
+          \noindent
+          \tl_use:c { g__reviewable_cmtb_#6_tl }
+          \par
+        }
+    \group_end:
+  }
+%
+% ---------------------------------------------------------------------------
 % Wiring.
 % ---------------------------------------------------------------------------
 \hook_gput_code:nnn { para/begin }  { reviewable } { \__reviewable_para_begin: }
@@ -2290,6 +3738,9 @@ function M.get(i) tex.sprint(-2, M.out[i]) end
 %
 \hook_gput_code:nnn { begindocument/end } { reviewable }
   {
+    % review comments: read them (before recording starts) and place them
+    % with the previous run's records
+    \bool_if:NT \g__reviewable_cmt_bool { \__reviewable_cmt_setup: }
     \legacy_if:nTF { @filesw }
       {
         % The previous run's records have been read: build the map and
