@@ -174,7 +174,7 @@ html[data-device="tablet"] .menubar { height: calc(var(--menubar-h) + env(safe-a
   background: var(--menubar-bg-solid, var(--menubar-bg));
 }
 .menubar--phone.is-open { z-index: var(--z-menu); }
-.menubar--phone ~ .app { margin-top: calc(var(--menubar-h) + env(safe-area-inset-top, 0px)); }
+.menubar--phone ~ .app, .menubar--phone ~ .app-row { margin-top: calc(var(--menubar-h) + env(safe-area-inset-top, 0px)); }
 .menubar--phone .menubar-item { height: calc(var(--menubar-h) - 2px); min-width: calc(var(--menubar-h) + 6px); justify-content: center; }
 .menu-sheet-backdrop { position: fixed; inset: 0; z-index: var(--z-menu); }
 .menu.menu-sheet {
@@ -211,7 +211,7 @@ html[data-device="tablet"] .menubar { height: calc(var(--menubar-h) + env(safe-a
     app-region: no-drag;
   }
   .menubar--phone { height: var(--menubar-wco-h); padding-top: 0; }
-  .menubar--phone ~ .app { margin-top: max(var(--menubar-h), env(titlebar-area-height, 0px)); }
+  .menubar--phone ~ .app, .menubar--phone ~ .app-row { margin-top: max(var(--menubar-h), env(titlebar-area-height, 0px)); }
   .menu.menu-sheet {
     top: calc(max(var(--menubar-h), env(titlebar-area-height, 0px)) + 4px);
     max-height: calc(100dvh - max(var(--menubar-h), env(titlebar-area-height, 0px)) - env(safe-area-inset-bottom, 0px) - 16px);

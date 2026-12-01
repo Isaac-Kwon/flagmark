@@ -5,3 +5,9 @@
 .kd-bar { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 .kd-edit { width: 100%; box-sizing: border-box; resize: vertical; }
 .kd-err { margin: 0; }
+.kd-moved { margin: 0; font-size: var(--fs-xs); }
+/* Quotes found on no page: set apart so they read as "the AI's words", not as the PDF's text. */
+.kd-unplaced { display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px dashed var(--border); }
+.kd-unplaced .ai-label, .kd-unplaced .ai-note { margin: 0; }
+.kd-unplaced__quote { font-style: italic; }
+.kd-lost-quote { white-space: pre-wrap; font-style: italic; }

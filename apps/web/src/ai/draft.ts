@@ -105,6 +105,53 @@ export interface Suggestion {
   quote: string;
   comment: string;
   aspect: Aspect;
+  /** The page the model named, when the quote was found on another page instead. */
+  claimedPage?: number | null;
+}
+
+/**
+ * A suggestion whose quote is not on the page the model named. It is not thrown away: the runner looks for the
+ * quote on the other pages (findQuoteInPages); what is found nowhere is shown to the user with the model's text.
+ */
+export interface UnplacedSuggestion {
+  key: string;
+  /** Page the model named (null: none / not a number). */
+  page: number | null;
+  /** The quote as the model wrote it. */
+  quote: string;
+  comment: string;
+  aspect: Aspect;
+}
+
+/**
+ * Where `quote` occurs in the given pages: pages nearest to `near` are tried first (a model that names the wrong
+ * page is usually off by one or two). Null when it is on none of them.
+ */
+export function findQuoteInPages(
+  pages: ReadonlyArray<{ page: number; lines: readonly string[] }>,
+  quote: string,
+  near: number | null,
+): { page: number; lines: LineRange; text: string } | null {
+  const bare = unquote(quote);
+  const order = [...pages].sort((a, b) => (near === null ? a.page - b.page : Math.abs(a.page - near) - Math.abs(b.page - near) || a.page - b.page));
+  for (const p of order) {
+    const loc = locateExcerpt(p.lines, quote) ?? (bare ? locateExcerpt(p.lines, bare) : null);
+    if (loc) return { page: p.page, lines: loc.lines, text: loc.text };
+  }
+  return null;
+}
+
+/** The suggestion for an unplaced one whose quote was found on `hit.page`. */
+export function placeSuggestion(u: UnplacedSuggestion, hit: { page: number; lines: LineRange; text: string }): Suggestion {
+  return {
+    key: suggestionKey(hit.page, hit.lines, u.comment),
+    page: hit.page,
+    lines: hit.lines,
+    quote: hit.text,
+    comment: u.comment,
+    aspect: u.aspect,
+    claimedPage: u.page,
+  };
 }
 
 /** Remove "12| " line prefixes a model may copy into a quote. */
@@ -162,7 +209,7 @@ export function validateSuggestions(
   raw: unknown,
   pages: ReadonlyMap<number, readonly string[]>,
   aspects: readonly Aspect[],
-): { suggestions: Suggestion[]; dropped: number; invalid: number } {
+): { suggestions: Suggestion[]; dropped: number; invalid: number; unplaced: UnplacedSuggestion[] } {
   const list: unknown[] = Array.isArray(raw)
     ? raw
     : raw && typeof raw === "object" && Array.isArray((raw as { comments?: unknown }).comments)
@@ -171,6 +218,7 @@ export function validateSuggestions(
   const allowed = new Set(normalizeAspects(aspects));
   const out: Suggestion[] = [];
   const seen = new Set<string>();
+  const unplaced: UnplacedSuggestion[] = [];
   let dropped = 0;
   let invalid = 0;
   for (const r of list) {
@@ -184,14 +232,21 @@ export function validateSuggestions(
     const comment = typeof o.comment === "string" ? o.comment.trim() : "";
     const quote = typeof o.quote === "string" ? cleanQuote(o.quote) : "";
     const lines = Number.isInteger(page) ? pages.get(page) : undefined;
-    if (!lines || !aspect || !allowed.has(aspect) || !comment || !quote) {
+    if (!aspect || !allowed.has(aspect) || !comment || !quote) {
       invalid++;
+      continue;
+    }
+    if (!lines) {
+      // A page outside this request (or none): kept so the runner can look for the quote elsewhere.
+      dropped++;
+      unplaced.push({ key: `u:${Number.isInteger(page) ? page : "?"}:${quote}:${comment}`, page: Number.isInteger(page) ? page : null, quote, comment, aspect });
       continue;
     }
     const bare = unquote(quote);
     const loc = locateExcerpt(lines, quote) ?? (bare ? locateExcerpt(lines, bare) : null);
     if (!loc) {
       dropped++;
+      unplaced.push({ key: `u:${page}:${quote}:${comment}`, page, quote, comment, aspect });
       continue;
     }
     const key = suggestionKey(page, loc.lines, comment);
@@ -199,7 +254,7 @@ export function validateSuggestions(
     seen.add(key);
     out.push({ key, page, lines: loc.lines, quote: loc.text, comment, aspect });
   }
-  return { suggestions: out.slice(0, MAX_PER_CHUNK), dropped, invalid };
+  return { suggestions: out.slice(0, MAX_PER_CHUNK), dropped, invalid, unplaced: unplaced.slice(0, MAX_PER_CHUNK) };
 }
 
 /** Merge new suggestions into a list: skip duplicates, keep page / line order. */

@@ -43,6 +43,11 @@ export interface CheckItem extends QuotedComment {
   found: boolean;
   /** Where it was found (lines of this PDF), or null. */
   foundLines: LineRange | null;
+  /**
+   * The quote is not on its own page but on this other page of the PDF (it moved in the new edition): foundLines
+   * and the context are from that page. Null otherwise.
+   */
+  foundPage: number | null;
   /** Line-numbered current text around the quote ("" when the page does not exist in this PDF). */
   context: string;
 }
@@ -56,13 +61,19 @@ export const CONTEXT_PAD_NOT_FOUND = 20;
  * Context: the found range ± 12 lines; not found → the head's range ± 20 lines; no range → the whole page.
  */
 export function buildCheckItem(c: QuotedComment, pageLines: readonly string[] | null): CheckItem {
-  if (!pageLines) return { ...c, found: false, foundLines: null, context: "" };
+  if (!pageLines) return { ...c, found: false, foundLines: null, foundPage: null, context: "" };
   const loc = c.quote.trim() ? locateQuote(pageLines, c.quote) : null;
   let context: string;
   if (loc) context = formatPageText(c.page, pageLines, loc.lines.start - CONTEXT_PAD, loc.lines.end + CONTEXT_PAD);
   else if (c.lines) context = formatPageText(c.page, pageLines, c.lines.start - CONTEXT_PAD_NOT_FOUND, c.lines.end + CONTEXT_PAD_NOT_FOUND);
   else context = formatPageText(c.page, pageLines);
-  return { ...c, found: !!loc, foundLines: loc?.lines ?? null, context };
+  return { ...c, found: !!loc, foundLines: loc?.lines ?? null, foundPage: null, context };
+}
+
+/** The check item for a comment whose quote was found on another page (`page`, its lines, where in them). */
+export function buildMovedCheckItem(c: QuotedComment, page: number, pageLines: readonly string[], at: LineRange): CheckItem {
+  const context = formatPageText(page, pageLines, at.start - CONTEXT_PAD, at.end + CONTEXT_PAD);
+  return { ...c, found: true, foundLines: at, foundPage: page, context };
 }
 
 // ---------------------------------------------------------------------------
@@ -75,6 +86,7 @@ export const CHECK_SYSTEM = [
   "- <quote>: the passage the comment was attached to (text of the earlier edition).",
   "- <comment>: the reviewer's comment (may be empty: then the quote itself is the point, e.g. a typo or a passage to reconsider).",
   "- quote_found_verbatim: whether that exact passage still occurs on that page of the NEW edition (whitespace ignored).",
+  "- found_on_page (only when present): the passage was not on its old page but occurs verbatim on this page of the new edition; the context is from that page.",
   '- <context>: the CURRENT text of the new edition around where the passage is or was. It starts with "p.N" (the page number) and every line is prefixed with its line number and "| ".',
   "Decide for each item:",
   "- addressed: the current text resolves what the comment asks for.",
@@ -116,7 +128,7 @@ export const CHECK_SCHEMA: Record<string, unknown> = {
 /** Text of one item in the request. `context` may be shortened to fit a batch. */
 export function formatCheckItem(it: CheckItem, context: string = it.context): string {
   return [
-    `<item id="${it.id}" page="${it.page}" quote_found_verbatim="${it.found}">`,
+    `<item id="${it.id}" page="${it.page}" quote_found_verbatim="${it.found}"${it.foundPage !== null && it.foundPage !== undefined ? ` found_on_page="${it.foundPage}"` : ""}>`,
     `<quote>\n${it.quote}\n</quote>`,
     `<comment>\n${it.body}\n</comment>`,
     context ? `<context>\n${context}\n</context>` : `<context>\n(page ${it.page} does not exist in the new edition)\n</context>`,

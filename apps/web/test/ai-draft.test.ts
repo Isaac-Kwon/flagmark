@@ -18,6 +18,8 @@ import {
   suggestionBlock,
   unquote,
   validateSuggestions,
+  findQuoteInPages,
+  placeSuggestion,
   type Suggestion,
 } from "../src/ai/draft";
 
@@ -138,16 +140,35 @@ describe("validateSuggestions", () => {
     );
     expect(r.dropped).toBe(2);
     expect(r.suggestions.map((s) => s.comment)).toEqual(["ok"]);
+    // Not thrown away: kept with the model's text and page for the runner to look elsewhere / show.
+    expect(r.unplaced.map((u) => [u.page, u.quote, u.comment])).toEqual([
+      [1, "Out of 12O patients", "wrong page"],
+      [1, "We measure the effect", "paraphrased"],
+    ]);
   });
-  it("counts pages outside the chunk, unselected aspects and malformed entries as invalid", () => {
+  it("keeps quotes on pages outside the chunk (or without a page) as unplaced", () => {
+    const r = validateSuggestions(
+      { comments: [{ page: 9, quote: "We mesure", comment: "c", aspect: "typo" }, { page: 1.5, quote: "We mesure", comment: "c", aspect: "typo" }] },
+      PAGES,
+      DEFAULT_ASPECTS,
+    );
+    expect(r.invalid).toBe(0);
+    expect(r.unplaced.map((u) => u.page)).toEqual([9, null]);
+  });
+  it("finds a quote on another page, nearest pages first", () => {
+    const pages = [...PAGES].map(([page, lines]) => ({ page, lines }));
+    expect(findQuoteInPages(pages, "Out of 12O patients", 1)).toMatchObject({ page: 2, lines: { start: 2, end: 2 } });
+    expect(findQuoteInPages(pages, "not in the document", 1)).toBeNull();
+    const u = { key: "u", page: 1, quote: "Out of 12O patients", comment: "typo", aspect: "typo" as const };
+    expect(placeSuggestion(u, findQuoteInPages(pages, u.quote, 1)!)).toMatchObject({ page: 2, claimedPage: 1, quote: "Out of 12O patients", comment: "typo" });
+  });
+  it("counts unselected aspects and malformed entries as invalid", () => {
     const r = validateSuggestions(
       {
         comments: [
-          { page: 9, quote: "We mesure", comment: "c", aspect: "typo" },
           { page: 1, quote: "We mesure", comment: "c", aspect: "clarity" },
           { page: 1, quote: "We mesure", comment: "  ", aspect: "typo" },
           { page: 1, quote: "", comment: "c", aspect: "typo" },
-          { page: 1.5, quote: "We mesure", comment: "c", aspect: "typo" },
           null,
           "x",
         ],
@@ -155,7 +176,7 @@ describe("validateSuggestions", () => {
       PAGES,
       DEFAULT_ASPECTS,
     );
-    expect(r.invalid).toBe(7);
+    expect(r.invalid).toBe(5);
     expect(r.suggestions).toEqual([]);
   });
   it("tries the quote without added quotation marks", () => {
@@ -174,7 +195,7 @@ describe("validateSuggestions", () => {
     expect(validateSuggestions({ comments: many }, PAGES, DEFAULT_ASPECTS).suggestions).toHaveLength(MAX_PER_CHUNK);
   });
   it("returns nothing for garbage", () => {
-    expect(validateSuggestions(null, PAGES, DEFAULT_ASPECTS)).toEqual({ suggestions: [], dropped: 0, invalid: 0 });
+    expect(validateSuggestions(null, PAGES, DEFAULT_ASPECTS)).toEqual({ suggestions: [], dropped: 0, invalid: 0, unplaced: [] });
     expect(validateSuggestions({ comments: {} }, PAGES, DEFAULT_ASPECTS).suggestions).toEqual([]);
   });
 });

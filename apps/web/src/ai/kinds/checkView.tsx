@@ -92,15 +92,27 @@ function CheckView({ job, act }: JobViewProps<CheckData>) {
             {visible.map((it) => {
               const r = d.results[it.id];
               const st = d.rows[it.id];
-              const where = it.foundLines ?? it.lines;
+              const moved = it.foundPage !== null && it.foundPage !== undefined;
+              const lost = !it.found && !!it.quote.trim();
+              const where = moved ? it.lines : (it.foundLines ?? it.lines);
               return (
                 <li key={it.id} class={st?.kind === "added" ? "ai-item ai-item--done" : "ai-item"} data-testid="ai-check-item" data-verdict={r?.verdict ?? "failed"}>
                   <div class="ai-item__head">
                     <span class="ai-item__where">{where ? `${it.page}p l${rangeStr(where)}` : `${it.page}p`}</span>
                     {r ? <span class={BADGE[r.verdict]}>{verdictLabel(r.verdict)}</span> : <span class="ai-badge">{t("ai.check.notChecked", "Not checked")}</span>}
-                    {!it.found && it.quote.trim() && <span class="ai-badge">{t("ai.check.quoteChanged", "Quote changed")}</span>}
+                    {moved && (
+                      <span class="ai-badge ai-badge--warn" data-testid="ai-check-moved">
+                        {t("ai.check.movedTo", "Now on p. {page} l{lines}", { page: it.foundPage as number, lines: rangeStr(it.foundLines!) })}
+                      </span>
+                    )}
+                    {lost && (
+                      <span class="ai-badge" data-testid="ai-check-lost">
+                        {t("ai.check.notInPdf", "Not found in this PDF")}
+                      </span>
+                    )}
                   </div>
-                  {it.quote.trim() && <div class="ai-item__quote">“{excerpt(it.quote)}”</div>}
+                  {/* A quote found nowhere is shown in full: it is the only trace of where the comment was. */}
+                  {it.quote.trim() && <div class={lost ? "ai-item__quote kd-lost-quote" : "ai-item__quote"}>“{lost ? it.quote : excerpt(it.quote)}”</div>}
                   {it.body.trim() && <div class="ai-item__text">{excerpt(it.body, 240)}</div>}
                   {r && r.missing && <div class="ai-item__reason ai-note">{t("ai.check.missing", "The model returned no result for this comment.")}</div>}
                   {r && !r.missing && r.reason && <div class="ai-item__reason">{r.reason}</div>}
@@ -112,6 +124,11 @@ function CheckView({ job, act }: JobViewProps<CheckData>) {
                       </button>
                     )}
                     {st?.kind === "added" && <span class="ai-ok">{t("ai.check.added", "Added")}</span>}
+                    {moved && (
+                      <button type="button" class="btn btn--link" data-testid="ai-check-goto-moved" onClick={() => act({ type: "goto", page: it.foundPage as number })}>
+                        {t("ai.check.goToMoved", "Go to page {page} (where it is now)", { page: it.foundPage as number })}
+                      </button>
+                    )}
                     <button type="button" class="btn btn--link" onClick={() => act({ type: "goto", page: it.page })}>
                       {t("ai.check.goToPage", "Go to page {page}", { page: it.page })}
                     </button>

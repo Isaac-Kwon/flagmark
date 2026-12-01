@@ -2,12 +2,13 @@
 // sends the line-numbered text of the chosen pages chunk by chunk and keeps the validated suggestions in the job.
 // A suggestion reaches the notes only via the job's "add" / "addAll" actions (quote block + comment).
 import { useEffect, useState } from "preact/hooks";
-import { currentPage, doc } from "../../app/state";
+import { currentPage, doc, notes } from "../../app/state";
 import { t } from "../../app/i18n";
 import { openDialog } from "../../notes/dialog";
 import { AiError, chat, isAbort } from "../client";
-import { allPageLines, appendToNote, notesWritable, numPages, pageLines, pdfTextAvailable } from "../docText";
-import { chunkPages, parseJsonLoose } from "../tasks";
+import { allPageLines, appendToNote, insertInNote, notesWritable, numPages, pageLines, pdfTextAvailable } from "../docText";
+import { getEditor } from "../../notes/controller";
+import { chunkPages, commentAt, parseJsonLoose } from "../tasks";
 import { isFatalAiErrorKind } from "../check";
 import {
   ASPECTS,
@@ -16,12 +17,16 @@ import {
   draftChunkBudget,
   draftPrompt,
   draftSchema,
+  findQuoteInPages,
   mergeSuggestions,
+  placeSuggestion,
   normalizeAspects,
   pageRange,
   suggestionBlock,
   validateSuggestions,
   type Aspect,
+  type Suggestion,
+  type UnplacedSuggestion,
 } from "../draft";
 import { enqueue, registerJobKind, type JobKindDef } from "../jobs";
 import { chooseProvider, NeedsProvider, ProviderSelect, SentPreview, useProviderChoice } from "../ui";
@@ -85,6 +90,14 @@ const draftKind: JobKindDef<DraftData> = {
       return;
     }
     const byPage = new Map(withText.map((x) => [x.page, x.lines] as const));
+    // Quotes not on the page the model named: look on the pages read, then (once) on every other page.
+    let everyPage: { page: number; lines: string[] }[] | null = whole ? withText : null;
+    const locate = async (u: UnplacedSuggestion) => {
+      const hit = findQuoteInPages(withText, u.quote, u.page);
+      if (hit || whole) return hit;
+      everyPage ??= (await allPageLines(undefined, ctl.signal)) ?? withText;
+      return findQuoteInPages(everyPage, u.quote, u.page);
+    };
     const chunks = chunkPages(withText, draftChunkBudget(p.maxInputChars, sel));
     // 2. One request per chunk; results are kept when a later chunk fails.
     for (let i = 0; i < chunks.length; i++) {
@@ -111,7 +124,23 @@ const draftKind: JobKindDef<DraftData> = {
           if (l) chunkPagesMap.set(n, l);
         }
         const v = validateSuggestions(parsed, chunkPagesMap, sel);
-        ctl.patchData((d) => ({ ...d, suggestions: mergeSuggestions(d.suggestions, v.suggestions), dropped: d.dropped + v.dropped, invalid: d.invalid + v.invalid }));
+        const moved: Suggestion[] = [];
+        const nowhere: UnplacedSuggestion[] = [];
+        for (const u of v.unplaced) {
+          const hit = await locate(u);
+          if (hit) moved.push(placeSuggestion(u, hit));
+          else nowhere.push(u);
+        }
+        ctl.patchData((d) => {
+          const known = new Set((d.unplaced ?? []).map((u) => u.key));
+          return {
+            ...d,
+            suggestions: mergeSuggestions(d.suggestions, [...v.suggestions, ...moved]),
+            unplaced: [...(d.unplaced ?? []), ...nowhere.filter((u) => !known.has(u.key))],
+            dropped: d.dropped + nowhere.length,
+            invalid: d.invalid + v.invalid,
+          };
+        });
       } catch (e) {
         if (isAbort(e)) throw e;
         const err = e instanceof AiError ? e : new AiError("badResponse", String((e as Error)?.message ?? e));
@@ -120,9 +149,24 @@ const draftKind: JobKindDef<DraftData> = {
       }
     }
   },
-  reset: (d) => ({ ...d, suggestions: [], dropped: 0, invalid: 0, partErrors: [], notice: null, rows: {}, rowErrors: {} }),
+  reset: (d) => ({ ...d, suggestions: [], unplaced: [], dropped: 0, invalid: 0, partErrors: [], notice: null, rows: {}, rowErrors: {} }),
   act(ctx, name, args) {
     const d = ctx.job.data;
+    if (name === "addUnplaced") {
+      // A quote found on no page: added as a page comment (text before the first quote) with the model's quote.
+      const a = args as { key: string; comment?: string };
+      const u = (d.unplaced ?? []).find((x) => x.key === a.key);
+      const comment = (a.comment ?? u?.comment ?? "").trim();
+      if (!u || !comment || d.rows[u.key]) return;
+      const page = u.page !== null && u.page >= 1 && u.page <= numPages() ? u.page : currentPage.peek().page;
+      if (!notesWritable() || !addPageComment(page, `“${u.quote.replace(/\s+/g, " ").trim()}”${NL}${comment}`)) {
+        ctx.patchData((x) => ({ ...x, rowErrors: { ...x.rowErrors, [u.key]: t("ai.draft.readOnly", "Notes are read-only in this tab.") } }));
+        return;
+      }
+      ctx.patchData((x) => ({ ...x, rows: { ...x.rows, [u.key]: "added" } }));
+      ctx.setNote({ kind: "info", text: t("ai.draft.addedPageComment", "Added as a page comment on page {page}.", { page }) });
+      return;
+    }
     const items: Array<{ key: string; comment?: string }> =
       name === "add" ? [args as { key: string; comment?: string }] : name === "addAll" ? ((args as { items: Array<{ key: string; comment?: string }> }).items ?? []) : [];
     if (name === "dismiss") {
@@ -168,8 +212,23 @@ export async function draftPage(page: number): Promise<void> {
 }
 
 function emptyData(pages: number[], whole: boolean, aspects: Aspect[]): DraftData {
-  return { pages, whole, aspects, suggestions: [], dropped: 0, invalid: 0, partErrors: [], notice: null, rows: {}, rowErrors: {} };
+  return { pages, whole, aspects, suggestions: [], unplaced: [], dropped: 0, invalid: 0, partErrors: [], notice: null, rows: {}, rowErrors: {} };
 }
+
+/** Add `text` at the end of a page's page comment (the text before its first quote), as its own paragraph. */
+function addPageComment(page: number, text: string): boolean {
+  const ed = getEditor();
+  const note = ed && currentPage.peek().page === page ? ed.getValue() : (notes.peek().get(page) ?? "");
+  // The note may start with a quote right away: its page comment is then empty, at offset 0.
+  const pc = commentAt(note, 0);
+  const at = pc.kind === "page" ? pc.bodyTo : 0;
+  const before = note.slice(0, at);
+  const sep = before.trim() === "" ? "" : before.endsWith(NL + NL) ? "" : before.endsWith(NL) ? NL : NL + NL;
+  const tail = note.slice(at).trim() === "" ? NL : NL + NL;
+  return insertInNote(page, at, `${sep}${text}${tail}`);
+}
+
+const NL = "\n";
 
 export function openDraftDialog(): Promise<null> {
   return openDialog<null>(t("ai.draft.title", "Suggest review comments"), (close) => <DraftBody close={() => close(null)} />, { medium: true });

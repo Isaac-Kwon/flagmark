@@ -2,7 +2,8 @@
 // footer. Collapsed it is one thin status bar ("AI · 1 running · 2 queued"); expanded it shows this window's jobs
 // in a resizable area (drag the top edge, or arrow keys on it). Open state and height: panelState.ts.
 // Hidden when AI is not set up and there are no jobs; while the panel has its own window, only a one-line
-// notice remains.
+// notice remains. With the panel placed at the right (AiSidebar.tsx) only the result strip is left here, while
+// the sidebar is hidden.
 import { useEffect, useRef } from "preact/hooks";
 import { t } from "../../app/i18n";
 import { Icon } from "../../app/Icon";
@@ -13,7 +14,17 @@ import { clearFinished, dispatchLocal, isActive, jobCounts, jobs, type AiJob, ty
 import { aiConfigured } from "../store";
 import { AiPanel, ensureViews, summaryText } from "./AiPanel";
 import { ResultStrip } from "./ResultStrip";
-import { DOCK_MIN_HEIGHT, EDITOR_MIN_HEIGHT, dockHeight, dockOpen, setDockHeight, setDockOpen } from "./panelState";
+import {
+  DOCK_MIN_HEIGHT,
+  EDITOR_MIN_HEIGHT,
+  dockHeight,
+  dockOpen,
+  panelPlace,
+  setDockHeight,
+  setDockOpen,
+  setPanelPlace,
+  sideAllowed,
+} from "./panelState";
 
 const KEY_STEP = 16;
 const KEY_PAGE = 64;
@@ -49,6 +60,15 @@ export function AiDock() {
           </button>
         </div>
       </section>
+    );
+  }
+
+  // The panel is a sidebar at the right of the window: results wait here under the editor while it is hidden.
+  if (panelPlace.value === "side") {
+    return open ? null : (
+      <div class="aip-side-strip" data-testid="ai-dock-strip">
+        <ResultStrip jobs={list} act={localAct} />
+      </div>
     );
   }
 
@@ -156,6 +176,15 @@ export function AiDock() {
                 data-testid="ai-panel-popout"
                 label={t("ai.panel.popout", "Open in a separate window")}
                 onClick={openAiPanelWindow}
+              />
+            )}
+            {sideAllowed.value && (
+              <IconButton
+                icon="panel-right"
+                size="sm"
+                data-testid="ai-panel-place-side"
+                label={t("ai.panel.placeSide", "Move the AI panel to the right")}
+                onClick={() => setPanelPlace("side")}
               />
             )}
           </span>

@@ -1,6 +1,7 @@
 // Body of the AI settings modal (docs/LLM.md A.1–A.3): providers, default AI, quick access, add/edit form.
 import { useState } from "preact/hooks";
 import { t } from "../app/i18n";
+import { Icon } from "../app/Icon";
 import { choiceDialog } from "../notes/dialog";
 import { AiError, listModels } from "./client";
 import {
@@ -17,6 +18,7 @@ import {
 } from "./config";
 import { aiConfig, hasKey, removeProvider, saveProvider, setDefaultProvider, setQuickAccess, shellAi, usableProviders } from "./store";
 import { AiTaskSettings } from "./AiTaskSettings";
+import { dockPlace, setPanelPlace, sideAllowed, type AiPanelPlace } from "./panel/panelState";
 import { AiErrorView } from "./ui";
 import "./ai.css";
 
@@ -211,6 +213,31 @@ export function AiSettingsBody() {
       )}
 
       <AiTaskSettings />
+
+      {/* Where the AI panel sits (docs/LLM.md A.6); phones and the iPad portrait layout always use the dock. */}
+      {sideAllowed.value && (
+        <div class="ai-set-place">
+          <p class="set-label" id="ai-set-place-label">
+            {t("ai.set.placeHeading", "AI panel position")}
+          </p>
+          <div class="seg" role="radiogroup" aria-labelledby="ai-set-place-label" data-testid="ai-set-place">
+            {(["bottom", "side"] as AiPanelPlace[]).map((place) => (
+              <label class="seg-opt" key={place}>
+                <input
+                  type="radio"
+                  name="ai-panel-place"
+                  value={place}
+                  data-testid={`ai-settings-place-${place}`}
+                  checked={dockPlace.value === place}
+                  onChange={() => setPanelPlace(place)}
+                />
+                <Icon name={place === "side" ? "panel-right" : "panel-bottom"} size="sm" />
+                {place === "side" ? t("ai.set.placeSide", "On the right") : t("ai.set.placeBottom", "Under the notes")}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!draft && (
         <div>

@@ -9,7 +9,7 @@ import { isPhone } from "../mobile/device";
 import { windowRole } from "../session/role";
 import { openAiPanelWindow, panelWindowOpen } from "./bridge";
 import { can, hasDoc, startAsk, startCheck, startDraft, startPolish, startTranslate, startTranslateTo, translateToLabel } from "./entry";
-import { aiPanelShown, toggleAiPanel } from "./panel/panelState";
+import { aiPanelShown, dockPlace, setPanelPlace, sideAllowed, toggleAiPanel } from "./panel/panelState";
 import { aiConfigured, translateTargets } from "./store";
 import { openAiSettings } from "./ui";
 
@@ -101,6 +101,24 @@ export function registerAiMenu(): void {
     enabled: canToggleAiPanel,
     run: toggleAiPanel,
   });
+  // Where the panel sits in pane windows (docs/LLM.md A.6). Phones and the iPad portrait layout always use the
+  // dock, so the choice is not offered there.
+  registerCommand({
+    id: "ai.panelPlace.bottom",
+    label: () => t("ai.menu.placeBottom", "AI panel at the bottom"),
+    kind: "radio",
+    checked: () => dockPlace.value === "bottom",
+    visible: () => configured() && sideAllowed.value,
+    run: () => setPanelPlace("bottom"),
+  });
+  registerCommand({
+    id: "ai.panelPlace.side",
+    label: () => t("ai.menu.placeSide", "AI panel on the right"),
+    kind: "radio",
+    checked: () => dockPlace.value === "side",
+    visible: () => configured() && sideAllowed.value,
+    run: () => setPanelPlace("side"),
+  });
   registerCommand({
     id: "ai.panelWindow",
     label: () => t("ai.menu.panelWindow", "Open AI panel in a separate window"),
@@ -116,7 +134,7 @@ export function registerAiMenu(): void {
   registerMenuItems(AI_MENU, ["ai.setup"], { group: "setup", order: 1 });
   registerMenuItems(AI_MENU, ["ai.polish", "ai.ask", "ai.translateTo1", "ai.translateTo2", "ai.translate"], { group: "comment", order: 10 });
   registerMenuItems(AI_MENU, ["ai.check", "ai.draft"], { group: "document", order: 20 });
-  registerMenuItems(AI_MENU, ["ai.panel", "ai.panelWindow"], { group: "panel", order: 30 });
+  registerMenuItems(AI_MENU, ["ai.panel", "ai.panelPlace.bottom", "ai.panelPlace.side", "ai.panelWindow"], { group: "panel", order: 30 });
   registerMenuItems(AI_MENU, ["ai.settings"], { group: "settings", order: 90 });
 }
 

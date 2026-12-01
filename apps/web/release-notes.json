@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.8.0",
+    "date": "2026-12-02",
+    "en": "The AI panel can sit on the right as a sidebar (AI menu, AI settings, or the panel's own button) as well as under the notes. AI results whose quote is not on the page they name are no longer dropped: Suggest moves them to the page where the quote is (and says so) or lists them with the AI's own text to add as a page comment; Check finds quotes that moved to another page in a new edition and checks them there.",
+    "ko": "AI 패널을 메모 아래뿐 아니라 오른쪽 사이드바에도 둘 수 있습니다(AI 메뉴, AI 설정, 패널의 버튼). 인용이 말한 페이지에 없는 AI 결과를 더 이상 버리지 않습니다: 제안은 인용이 실제로 있는 페이지로 옮기고 그 사실을 알려 주며, 어디에도 없으면 AI가 쓴 글 그대로 보여 주어 페이지 코멘트로 넣을 수 있습니다. 검토는 새 판에서 다른 페이지로 옮겨 간 인용을 찾아 그 자리에서 검토합니다."
+  },
+  {
     "version": "0.7.0",
     "date": "2026-12-02",
     "en": "Translate: set up to two languages in AI settings (AI per task ▸ Translation languages) to translate into with one click: “Translate → 한국어” in the AI menu and the right-click menus, no window. Other languages are under “Translate (other)…”, and the Translate window lists your languages first and the rest under “(Other)”.",

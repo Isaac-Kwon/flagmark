@@ -2,6 +2,9 @@
    Tokens: tokens.css. */
 .app-shell { height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
 .app-shell > .app { flex: 1; min-height: 0; height: auto; }
+/* Below the menubar: the panes, and (AI panel placed at the right, ai/panel/AiSidebar.tsx) the AI sidebar. */
+.app-row { flex: 1; min-height: 0; display: flex; }
+.app-row > .app { flex: 1; min-width: 0; height: auto; }
 .app {
   height: 100%;
   display: grid;
@@ -92,6 +95,9 @@
 .app--single .offline-badge, .app--stacked .offline-badge { left: auto; right: 22px; transform: none; }
 .offline-badge.offline-badge--inline { position: static; left: auto; right: auto; bottom: auto; transform: none; flex: none; box-shadow: none; }
 .app--stacked .offline-badge { bottom: calc(100% - var(--left, 55%) + 8px); }
+/* With the AI sidebar the panes no longer span the window (--left is a share of the panes, the badge is fixed to the
+   viewport): bottom-left of the PDF pane instead. */
+.app-row.has-aside .offline-badge:not(.offline-badge--inline) { left: 22px; right: auto; transform: none; }
 
 /* ---- Empty-pane shell (tool-style) ------------------------------------------------------------
    Shown by index.html before JS runs and while no PDF is open. The bars match the PDF toolbar / notes

@@ -1,7 +1,9 @@
-// State of the AI dock under the notes editor (docs/LLM.md A.6): open/collapsed and its height, kept in
+// State of the AI panel in a pane window (docs/LLM.md A.6): where it sits (a dock under the notes editor, or a
+// sidebar at the far right of the window), shown/hidden, the dock's height and the sidebar's width, kept in
 // localStorage `pdf-reviewer:ai-dock`; plus which job cards are expanded (this page load only).
 // DOM-light and loaded eagerly (ai/menu.ts imports it for "Show AI panel" and Alt+I).
-import { signal } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
+import { isPhone, isPortrait, isTablet } from "../../mobile/device";
 import { openAiPanelWindow, panelWindowOpen } from "../bridge";
 import type { AiJob } from "../jobs";
 
@@ -11,34 +13,64 @@ export const DOCK_MIN_HEIGHT = 96;
 export const DOCK_DEFAULT_HEIGHT = 260;
 /** Room the notes editor keeps above an expanded dock. */
 export const EDITOR_MIN_HEIGHT = 120;
+/** Width of the right sidebar in CSS px (resize handle included); at most SIDE_MAX_SHARE of the window. */
+export const SIDE_MIN_WIDTH = 260;
+export const SIDE_DEFAULT_WIDTH = 360;
+export const SIDE_MAX_SHARE = 0.5;
 
-interface Stored {
+/** Where the AI panel sits in a pane window: under the notes editor, or a sidebar at the right of the window. */
+export type AiPanelPlace = "bottom" | "side";
+
+export interface DockState {
+  /** The panel is showing (expanded dock, or visible sidebar). */
   open: boolean;
   height: number;
+  place: AiPanelPlace;
+  width: number;
 }
 
-function read(): Stored {
-  const d: Stored = { open: false, height: DOCK_DEFAULT_HEIGHT };
+const DEFAULTS: DockState = { open: false, height: DOCK_DEFAULT_HEIGHT, place: "bottom", width: SIDE_DEFAULT_WIDTH };
+
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Parse the stored state; older entries ({open, height}) and junk fall back to the defaults field by field. */
+export function parseDockState(raw: string | null): DockState {
+  if (!raw) return { ...DEFAULTS };
   try {
-    const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(DOCK_STORAGE_KEY);
-    if (!raw) return d;
-    const v = JSON.parse(raw) as Partial<Stored>;
+    const v = JSON.parse(raw) as Partial<Record<keyof DockState, unknown>> | null;
+    if (!v || typeof v !== "object") return { ...DEFAULTS };
     return {
-      open: typeof v.open === "boolean" ? v.open : d.open,
-      height: typeof v.height === "number" && Number.isFinite(v.height) ? Math.max(DOCK_MIN_HEIGHT, Math.round(v.height)) : d.height,
+      open: typeof v.open === "boolean" ? v.open : DEFAULTS.open,
+      height: finite(v.height) ? Math.max(DOCK_MIN_HEIGHT, Math.round(v.height)) : DEFAULTS.height,
+      place: v.place === "side" ? "side" : "bottom",
+      width: finite(v.width) ? Math.max(SIDE_MIN_WIDTH, Math.round(v.width)) : DEFAULTS.width,
     };
   } catch {
-    return d;
+    return { ...DEFAULTS };
+  }
+}
+
+function read(): DockState {
+  try {
+    return parseDockState(typeof localStorage === "undefined" ? null : localStorage.getItem(DOCK_STORAGE_KEY));
+  } catch {
+    return { ...DEFAULTS };
   }
 }
 
 const initial = read();
 export const dockOpen = signal<boolean>(initial.open);
 export const dockHeight = signal<number>(initial.height);
+/** The chosen placement (kept even where it cannot apply; see panelPlace). */
+export const dockPlace = signal<AiPanelPlace>(initial.place);
+export const sideWidth = signal<number>(initial.width);
 
 function persist(): void {
   try {
-    localStorage.setItem(DOCK_STORAGE_KEY, JSON.stringify({ open: dockOpen.peek(), height: dockHeight.peek() }));
+    localStorage.setItem(
+      DOCK_STORAGE_KEY,
+      JSON.stringify({ open: dockOpen.peek(), height: dockHeight.peek(), place: dockPlace.peek(), width: sideWidth.peek() }),
+    );
   } catch {
     /* storage unavailable: this page only */
   }
@@ -56,14 +88,39 @@ export function setDockHeight(h: number): void {
   persist();
 }
 
-/** The AI panel is showing in this window (expanded dock) or in its own window. */
+/** A right sidebar fits here: not on phones, not in the iPad portrait stacked layout (the dock is used there). */
+export const sideAllowed = computed(() => !isPhone.value && !(isTablet.value && isPortrait.value));
+
+/** Where the panel actually sits in this window. */
+export const panelPlace = computed<AiPanelPlace>(() => (dockPlace.value === "side" && sideAllowed.value ? "side" : "bottom"));
+
+/** Move the AI panel (AI menu, AI settings, the panel's own header) and show it there. */
+export function setPanelPlace(place: AiPanelPlace): void {
+  dockPlace.value = place;
+  dockOpen.value = true;
+  persist();
+}
+
+/** Widest the sidebar may be in this window. */
+export function sideMaxWidth(): number {
+  const w = typeof window === "undefined" ? 1280 : window.innerWidth;
+  return Math.max(SIDE_MIN_WIDTH, Math.round(w * SIDE_MAX_SHARE));
+}
+
+/** Set and store the sidebar width (a drag previews through sideWidth.value and stores once at the end). */
+export function setSideWidth(w: number): void {
+  sideWidth.value = Math.max(SIDE_MIN_WIDTH, Math.round(w));
+  persist();
+}
+
+/** The AI panel is showing in this window (expanded dock or sidebar) or in its own window. */
 export function aiPanelShown(): boolean {
   return panelWindowOpen.value || dockOpen.value;
 }
 
 /**
- * "Show AI panel" (AI menu, Alt+I): toggles the dock. While the panel has its own window, that window is
- * brought to the front instead (window.open by name; the browser may reload it, which loses nothing).
+ * "Show AI panel" (AI menu, Alt+I): toggles the dock or the sidebar. While the panel has its own window, that
+ * window is brought to the front instead (window.open by name; the browser may reload it, which loses nothing).
  */
 export function toggleAiPanel(): void {
   if (panelWindowOpen.peek()) return openAiPanelWindow();
@@ -86,10 +143,10 @@ export function setCardExpanded(id: string, expanded: boolean): void {
   expandedChoice.value = next;
 }
 
-/** Job whose card the dock should scroll to (set by openJobCard). */
+/** Job whose card the panel should scroll to (set by openJobCard). */
 export const focusedJob = signal<string | null>(null);
 
-/** Open the dock (or the panel window) with this job's card expanded and in view. */
+/** Open the dock or sidebar (or the panel window) with this job's card expanded and in view. */
 export function openJobCard(id: string): void {
   setCardExpanded(id, true);
   focusedJob.value = id;

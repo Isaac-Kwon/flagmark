@@ -1,5 +1,5 @@
 // Top-level layout (§2.1): the menubar across the top, below it PDF pane (left) | resizer | Notes pane (right),
-// or optionally three panes: PDF | page notes | full view.
+// or optionally three panes: PDF | page notes | full view; optionally the AI sidebar right of all panes.
 // Feature agents fill in PdfPane (src/pdf) and NotesPane (src/notes) and OpenScreen (src/notes/lifecycle).
 import type { ComponentType } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -19,6 +19,7 @@ import { isPhone, isPortrait, isTablet } from "../mobile/device";
 import { MobileSheet } from "../mobile/MobileSheet";
 import { MenuBar } from "../menu/MenuBar";
 import { AiDock } from "../ai/panel/AiDock";
+import { AiSidebar, aiSidebarShown } from "../ai/panel/AiSidebar";
 import "../mobile/lineOverlayDefault";
 
 export function App() {
@@ -40,10 +41,16 @@ export function App() {
   }
   // One-pane windows (detached pane, or the main window while the other pane is detached) get a compact bar.
   const compact = windowRole.kind === "detached" || detachedPane.value !== null;
+  // AI panel placed at the right (docs/LLM.md A.6): a sidebar beside the panes of every pane window with a document.
+  // The row is always there so switching the placement never remounts the panes.
+  const aside = !!doc.value && aiSidebarShown();
   return (
     <div class="app-shell">
       <MenuBar compact={compact} />
-      <AppBody />
+      <div class={aside ? "app-row has-aside" : "app-row"}>
+        <AppBody />
+        {aside && <AiSidebar />}
+      </div>
     </div>
   );
 }

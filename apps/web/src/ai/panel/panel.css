@@ -155,3 +155,19 @@
 .aip-strip__err { flex: 0 1 auto; min-width: 0; color: var(--danger-text); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aip-strip__more { padding: 0 var(--space-2) 2px; font-size: var(--fs-xs); }
 .aip-card__primary { flex: none; }
+
+/* ---- Sidebar (AiSidebar.tsx): the panel at the far right of a pane window, right of every pane ---- */
+.aip-side { flex: none; display: flex; min-width: 0; min-height: 0; max-width: 50%; background: var(--surface-2); }
+/* The left edge is the drag handle; .resizer (app.css) gives it the pane divider's look and toolbar top. */
+.aip-side__resize { flex: none; width: 5px; }
+.aip-side__main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.aip-side__head { flex: none; flex-wrap: nowrap; }
+.aip-side__title { margin: 0 var(--space-1); font-size: var(--fs-md); font-weight: var(--fw-semibold); white-space: nowrap; }
+.aip-side__summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.aip-side__head .btn--ghost { color: var(--toolbar-fg); }
+.aip-side__head .btn--ghost:hover:not(:disabled) { background: var(--toolbar-hover); }
+.aip-side__head .btn { flex: none; }
+.aip-side__body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--surface); }
+/* Sidebar hidden: the result strip stays under the notes editor (or the PDF). */
+.aip-side-strip { flex: none; border-top: 1px solid var(--border); }
+.aip-side-strip:empty { display: none; }

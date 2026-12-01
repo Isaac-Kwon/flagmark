@@ -7,13 +7,15 @@ import { t } from "../../app/i18n";
 import { openDialog } from "../../notes/dialog";
 import { getEditor } from "../../notes/controller";
 import { AiError, chat, isAbort } from "../client";
-import { insertInNote, notesWritable, pageLines, pdfTextAvailable } from "../docText";
+import { allPageLines, insertInNote, notesWritable, pageLines, pdfTextAvailable } from "../docText";
+import { findQuoteInPages } from "../draft";
 import { parseJsonLoose } from "../tasks";
 import {
   CHECK_SCHEMA,
   CHECK_SYSTEM,
   batchCheckItems,
   buildCheckItem,
+  buildMovedCheckItem,
   checkPrompt,
   checkUserMessage,
   collectQuotedComments,
@@ -133,6 +135,19 @@ function CheckBody(props: { close: () => void }) {
         if (cancelled) return;
         out.push(buildCheckItem(c, cache.get(c.page) ?? null));
       }
+      // Quotes not on their page: look on the other pages (an edition may have moved them) and check there.
+      if (out.some((it) => !it.found && it.quote.trim())) {
+        const all = (await allPageLines()) ?? [];
+        if (cancelled) return;
+        for (let i = 0; i < out.length; i++) {
+          const it = out[i];
+          if (it.found || !it.quote.trim()) continue;
+          const others = all.filter((p) => p.page !== it.page);
+          const hit = findQuoteInPages(others, it.quote, it.page);
+          const lines = hit && others.find((p) => p.page === hit.page)?.lines;
+          if (hit && lines) out[i] = buildMovedCheckItem(comments[i], hit.page, lines, hit.lines);
+        }
+      }
       if (!cancelled) setItems(out);
     })();
     return () => {
@@ -163,6 +178,7 @@ function CheckBody(props: { close: () => void }) {
   }
 
   const notFound = items ? items.filter((it) => !it.found && it.quote.trim()).length : 0;
+  const moved = items ? items.filter((it) => it.foundPage !== null).length : 0;
   const preview = batches[0] ? `${CHECK_SYSTEM}\n\n---\n\n${checkUserMessage(batches[0].texts)}` : "";
   const run = () => {
     if (!provider || !items || !batches.length) return;
@@ -188,7 +204,9 @@ function CheckBody(props: { close: () => void }) {
         </p>
         <p class="dlg-note" data-testid="ai-check-count">
           {items
-            ? t("ai.check.count", "{n} comments with quotes · {notFound} quotes not found unchanged on their page", { n: items.length, notFound })
+            ? moved
+              ? t("ai.check.countMoved", "{n} comments with quotes · {moved} found on another page · {notFound} not found anywhere in this PDF", { n: items.length, moved, notFound })
+              : t("ai.check.count", "{n} comments with quotes · {notFound} quotes not found unchanged on their page", { n: items.length, notFound })
             : t("ai.check.reading", "Reading the PDF text…")}
         </p>
         <NeedsProvider />

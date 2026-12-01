@@ -6,6 +6,7 @@ import {
   VERDICTS,
   batchCheckItems,
   buildCheckItem,
+  buildMovedCheckItem,
   checkPrompt,
   collectQuotedComments,
   formatCheckItem,
@@ -75,6 +76,14 @@ describe("buildCheckItem", () => {
     expect(it.foundLines).toBeNull();
     expect(it.context).toContain("3| jumped over");
   });
+  it("a quote that moved to another page is checked there (found_on_page)", () => {
+    const page5 = ["Intro", "Some text", "The quick brown fox", "more"];
+    const it = buildMovedCheckItem(c0, 5, page5, { start: 3, end: 3 });
+    expect(it).toMatchObject({ page: 3, found: true, foundPage: 5, foundLines: { start: 3, end: 3 } });
+    expect(it.context.split("\n")[0]).toBe("p.5");
+    expect(formatCheckItem(it)).toContain('found_on_page="5"');
+    expect(formatCheckItem(buildCheckItem(c0, PAGE3))).not.toContain("found_on_page");
+  });
   it("uses an empty context when the page does not exist", () => {
     const it = buildCheckItem(c0, null);
     expect(it).toMatchObject({ found: false, foundLines: null, context: "" });
@@ -95,7 +104,7 @@ describe("buildCheckItem", () => {
 });
 
 function item(id: string, ctxLen: number): CheckItem {
-  return { id, page: 1, index: 0, quote: "q", body: "b", lines: null, found: true, foundLines: null, context: "p.1\n" + "1| " + "x".repeat(ctxLen) };
+  return { id, page: 1, index: 0, quote: "q", body: "b", lines: null, found: true, foundLines: null, foundPage: null, context: "p.1\n" + "1| " + "x".repeat(ctxLen) };
 }
 
 describe("prompt and batching", () => {
