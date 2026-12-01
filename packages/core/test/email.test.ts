@@ -234,6 +234,16 @@ describe("EmailOptions.lineNumbers", () => {
     );
   });
 
+  test("auto uses the printed range where found and the quote head's own line elsewhere", () => {
+    expect(emailCaseCounts(notes, { printedLines, lineNumbers: "auto" })).toEqual({ quoteLines: 2, quoteNoLines: 1, areaItem: 1, pageItem: 1 });
+    const text = formatEmailReview(notes, { printedLines, lineNumbers: "auto" });
+    expect(text).toContain('2. p. 2, l. 40: "alpha"');
+    expect(text).toContain('3. p. 2, ll. 4–5: "beta"');
+    expect(text).toContain('4. p. 2: "gamma"');
+    // Without a printed lookup (no PDF / no lineno) it is the same as app.
+    expect(formatEmailReview(notes, { lineNumbers: "auto" })).toBe(formatEmailReview(notes, { lineNumbers: "app" }));
+  });
+
   test("none shows no line numbers; area-only and page comments never have any", () => {
     expect(emailCaseCounts(notes, { printedLines, lineNumbers: "none" })).toEqual({ quoteLines: 0, quoteNoLines: 3, areaItem: 1, pageItem: 1 });
     const text = formatEmailReview(notes, { printedLines, lineNumbers: "none" });

@@ -58,8 +58,9 @@ export interface Settings {
   pdfScroll: PdfScrollMode;
   pdfSpread: PdfSpreadMode;
   /**
-   * Email version (notes/emailView.tsx): user-defined format; which line numbers (printed in the PDF by default,
-   * PDF Reviewer's, none; replaces the older boolean `emailPrinted`); long quotes shortened; grouped by page.
+   * Email version (notes/emailView.tsx): user-defined format; which line numbers (auto by default: printed in the
+   * PDF where found, else PDF Reviewer's; or only printed, PDF Reviewer's, none; replaces the older boolean
+   * `emailPrinted`, whose false means none); long quotes shortened; grouped by page.
    */
   emailFormat: EmailFormat;
   emailLines: EmailLineNumbers;
@@ -92,7 +93,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pdfScroll: "continuous",
   pdfSpread: "none",
   emailFormat: DEFAULT_EMAIL_FORMAT,
-  emailLines: "printed",
+  emailLines: "auto",
   emailShorten: true,
   emailGroupByPage: false,
   emailShowParts: false,

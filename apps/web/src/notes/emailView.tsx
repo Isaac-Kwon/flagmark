@@ -661,6 +661,15 @@ function useEmailOutput() {
   if (lineNumbers === "app")
     status = t("email.appLines", "Line numbers as PDF Reviewer counts them on each page (the \"line\" of each quote).");
   else if (lineNumbers === "none") status = t("email.noLines", "No line numbers: comments are located by page and quote.");
+  else if (lineNumbers === "auto" && scan && !scan.pdfAvailable)
+    status = t("email.autoNoPdf", "Printed line numbers need the PDF in this window: using PDF Reviewer's.");
+  else if (lineNumbers === "auto" && scan && scan.found.length === 0)
+    status = t("email.autoNone", "No printed line numbers (LaTeX lineno) found: using PDF Reviewer's.");
+  else if (lineNumbers === "auto" && scan && scan.found.length < scan.scanned.length)
+    status = t("email.autoFound", "Printed line numbers found on {n} of {m} pages with quotes; PDF Reviewer's on the others.", {
+      n: scan.found.length,
+      m: scan.scanned.length,
+    });
   else if (!scan) status = t("email.scanning", "Looking for printed line numbers…");
   else if (!scan.pdfAvailable) status = t("email.noPdf", "Printed line numbers need the PDF in this window. Comments are located by page and quote.");
   else if (scan.found.length === 0)
@@ -776,6 +785,7 @@ function LineNumbersSelect(props: { testId: string }) {
         value={v}
         onChange={(e) => updateSettings({ emailLines: (e.currentTarget as HTMLSelectElement).value as EmailLineNumbers })}
       >
+        <option value="auto">{t("email.lines.auto", "Auto (printed in the PDF, else PDF Reviewer's)")}</option>
         <option value="printed">{t("email.lines.printed", "Printed in the PDF (LaTeX lineno)")}</option>
         <option value="app">{t("email.lines.app", "PDF Reviewer's")}</option>
         <option value="none">{t("email.lines.none", "None")}</option>

@@ -115,7 +115,7 @@ test("three-pane full view: Email toggle shows the email version in place of the
   await expect(body).toContainText("Page 1\n\n1. Figures are hard to read.");
   await expect(body).toContainText("Page 2\n\n2. ");
   await fv.getByTestId("fullview-email-group").uncheck();
-  await expect(fv.getByTestId("fullview-email-lines")).toHaveValue("printed");
+  await expect(fv.getByTestId("fullview-email-lines")).toHaveValue("auto");
   // Format… opens the email dialog with the format editor.
   await fv.getByTestId("fullview-email-format").click();
   await expect(page.getByTestId("email-view")).toBeVisible();

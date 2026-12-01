@@ -211,10 +211,11 @@ export function printedRangeForQuote(
 
 /**
  * Which line numbers the locations show: those printed in the PDF (LaTeX lineno, found through `printedLines`),
- * PDF Reviewer's own (the quote head's `line`, as in the notes), or none.
+ * PDF Reviewer's own (the quote head's `line`, as in the notes), "auto" (per quote: the printed ones where found,
+ * PDF Reviewer's otherwise, e.g. on pages without lineno), or none.
  */
-export type EmailLineNumbers = "printed" | "app" | "none";
-export const EMAIL_LINE_NUMBERS: readonly EmailLineNumbers[] = ["printed", "app", "none"];
+export type EmailLineNumbers = "auto" | "printed" | "app" | "none";
+export const EMAIL_LINE_NUMBERS: readonly EmailLineNumbers[] = ["auto", "printed", "app", "none"];
 
 export interface EmailOptions {
   /** Printed line range for a quote on `page` (null = none, quote only). */
@@ -449,7 +450,15 @@ export function collectEmailItems(notes: PageNotes, opts: EmailOptions = {}): Em
       const text = c.quote.fence.content;
       const printed = head.line && text.trim() ? opts.printedLines?.(page, head, text) ?? null : null;
       const quote = shortenQuote(flattenQuote(printed ? stripPrintedNumbers(text, printed) : text), maxQuote);
-      const shown = !quote ? null : source === "printed" ? printed : source === "app" ? (head.line ?? null) : null;
+      const shown = !quote
+        ? null
+        : source === "printed"
+          ? printed
+          : source === "app"
+            ? (head.line ?? null)
+            : source === "auto"
+              ? (printed ?? head.line ?? null)
+              : null;
       const start = shown ? String(shown.start) : "";
       const end = shown ? String(shown.end) : "";
       const lines = shown

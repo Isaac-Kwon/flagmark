@@ -124,18 +124,24 @@ test("email version uses printed lineno numbers, and copying it is not an export
   expect(historyLines(await fullViewText(page))).toBe(historyBefore);
 });
 
-test("email version of a PDF without line numbers locates comments by quote", async ({ page }) => {
+test("email version of a PDF without line numbers: auto uses PDF Reviewer's, printed-only locates by quote", async ({ page }) => {
   await openFixture(page, "en-twocol.pdf");
   await quote(page, "We present a fixture paper");
   await appendComment(page, "Too vague.");
   await page.getByRole("button", { name: "Full view", exact: true }).click();
   await page.getByTestId("full-email").click();
   const dlg = page.getByTestId("email-view");
+  // Auto (the default): no printed numbers in this PDF, so PDF Reviewer's own.
+  await expect(dlg.getByTestId("email-lines")).toHaveValue("auto");
+  await expect(dlg.getByTestId("email-status")).toHaveText(/No printed line numbers .* using PDF Reviewer's/);
+  const own = /^1\. p\. 1, ll?\. \d+(–\d+)?: "We present a fixture paper"\n {3}Too vague\.\n$/;
+  await expect(dlg.getByTestId("email-text")).toHaveValue(own);
+  await dlg.getByTestId("email-lines").selectOption("app");
+  await expect(dlg.getByTestId("email-text")).toHaveValue(own);
+  // Printed only: none here, so the quote alone locates the comment.
+  await dlg.getByTestId("email-lines").selectOption("printed");
   await expect(dlg.getByTestId("email-status")).toHaveText(/No printed line numbers/);
   await expect(dlg.getByTestId("email-text")).toHaveValue('1. p. 1: "We present a fixture paper"\n   Too vague.\n');
-  // PDF Reviewer's own line numbers work without printed ones.
-  await dlg.getByTestId("email-lines").selectOption("app");
-  await expect(dlg.getByTestId("email-text")).toHaveValue(/^1\. p\. 1, ll?\. \d+(–\d+)?: "We present a fixture paper"\n {3}Too vague\.\n$/);
 });
 
 test("email format: presets, a template per case, blocks (click, drag, text around a field), JSON, kept after reload", async ({ page, browserName }) => {
