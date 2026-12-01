@@ -10,11 +10,12 @@
 // - the answer is the text of the final turn; text the model wrote before its calls goes to the reasoning stream;
 // - a refusal, a cut-off tool call or a turn with neither text nor calls ends the run with an AiError.
 import { AiError } from "../client";
+import { DEFAULT_BUDGETS } from "./harnessConfig";
 import type { AgentStep, AgentTool, Budget, Conversation, Shown, ToolCall, ToolOutput, ToolResult, TurnUsage } from "./types";
 
-export const DEFAULT_BUDGET: Budget = { maxToolTurns: 8, maxLines: 1200, maxCallsPerTurn: 6 };
-/** Local models: short context windows (Ollama's default silently truncates) and weaker tool use. */
-export const LOCAL_BUDGET: Budget = { maxToolTurns: 5, maxLines: 300, maxCallsPerTurn: 4 };
+/** Built-in budgets (the reviewer may change them: harnessConfig.ts). */
+export const DEFAULT_BUDGET: Budget = DEFAULT_BUDGETS.anthropic;
+export const LOCAL_BUDGET: Budget = DEFAULT_BUDGETS.openai;
 
 /** Told to the model with the last tool results when a budget ran out. English, part of the prompt. */
 export const BUDGET_NOTE =

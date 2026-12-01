@@ -7,18 +7,18 @@ import { lang, t } from "../../app/i18n";
 import { openDialog } from "../../notes/dialog";
 import { getEditor, goToPage } from "../../notes/controller";
 import { chat } from "../client";
-import type { AiProvider } from "../config";
 import { appendToNote, contextAround, insertInNote, numPages, pageLines, pdfTextAvailable } from "../docText";
 import { suggestionBlock } from "../draft";
 import type { QuoteTarget } from "../entry";
 import { enqueue, registerJobKind, type JobKindDef, type RunCtl } from "../jobs";
-import { DEFAULT_BUDGET, LOCAL_BUDGET, openConversation, runAgent } from "../agent";
+import { openConversation, runAgent } from "../agent";
 import { browserDocSource } from "../agent/browserSource";
 import { docTools } from "../agent/docTools";
 import { toolsUnsupported } from "../agent/openai";
-import { contextEvidence, exploreInstructions } from "../agent/prompt";
+import { applyToolSettings, budgetFor, exploreText } from "../agent/harnessConfig";
+import { contextEvidence } from "../agent/prompt";
 import type { AgentStep, Shown } from "../agent/types";
-import { exploreEnabled } from "../store";
+import { exploreEnabled, harnessSettings } from "../store";
 import { LANGUAGE_NAMES_EN, askPrompt, cleanPlainAnswer, commentAt, quoteBlockAt, type AskPreset } from "../tasks";
 import { ProviderSelect, SentPreview, chooseProvider, useProviderChoice } from "../ui";
 import { excerpt } from "./polish";
@@ -79,10 +79,11 @@ const CONTEXT_PAD = 20;
 async function promptFor(d: Pick<AskData, "page" | "quote" | "lines" | "question">) {
   // The quoted lines with some room around them, or the whole page for a page question.
   const context = await contextAround(d.page, d.lines, CONTEXT_PAD);
-  return askPrompt({ quote: d.quote, context, question: d.question.trim() || "…", uiLanguage: LANGUAGE_NAMES_EN[lang.value] ?? "English" });
+  return askPrompt(
+    { quote: d.quote, context, question: d.question.trim() || "…", uiLanguage: LANGUAGE_NAMES_EN[lang.value] ?? "English" },
+    harnessSettings.peek().askSystem ?? undefined,
+  );
 }
-
-const budgetFor = (p: AiProvider) => (p.adapter === "anthropic" ? DEFAULT_BUDGET : LOCAL_BUDGET);
 
 /** One request with the page around the quote (no tools). */
 async function answerOnce(ctl: RunCtl<AskData>, prompt: { system: string; user: string }): Promise<string> {
@@ -103,13 +104,15 @@ async function answerOnce(ctl: RunCtl<AskData>, prompt: { system: string; user: 
 /** The AI looks through the document with tools before answering (docs/LLM.md A.7). */
 async function answerExploring(ctl: RunCtl<AskData>, d: AskData, prompt: { system: string; user: string }): Promise<string> {
   const n = numPages();
-  const budget = budgetFor(ctl.provider);
-  const tools = docTools(browserDocSource);
+  // The reviewer's harness settings as they are now (docs/LLM.md A.8).
+  const h = harnessSettings.peek();
+  const budget = budgetFor(h, ctl.provider.adapter);
+  const tools = applyToolSettings(docTools(browserDocSource), h);
   const given = contextEvidence(d.page, (await pageLines(d.page))?.length ?? 0, d.lines, CONTEXT_PAD);
   ctl.patchData((x) => ({ ...x, steps: [], evidence: given, numPages: n, budgetHit: false, exploreFallback: false }));
   const conv = openConversation({
     provider: ctl.provider,
-    system: prompt.system + "\n" + exploreInstructions(n, budget.maxLines),
+    system: `${prompt.system}\n\n${exploreText(h, { pages: n, maxLines: budget.maxLines, tools: tools.map((x) => x.spec.name) })}`,
     user: prompt.user,
     tools: tools.map((x) => x.spec),
   });
@@ -164,7 +167,9 @@ const def: JobKindDef<AskData> = {
     const d = ctl.data();
     const prompt = await promptFor(d);
     // Exploring needs the PDF text in this window (a detached Notes window has none).
-    const out = d.explore && pdfTextAvailable() ? await answerExploring(ctl, d, prompt) : await answerOnce(ctl, prompt);
+    // Exploring also needs at least one tool the reviewer left on.
+    const explore = d.explore && pdfTextAvailable() && applyToolSettings(docTools(browserDocSource), harnessSettings.peek()).length > 0;
+    const out = explore ? await answerExploring(ctl, d, prompt) : await answerOnce(ctl, prompt);
     ctl.setText(out);
     ctl.patchData((x) => ({ ...x, result: out }));
   },
@@ -250,7 +255,10 @@ function AskCompose(props: { target: Target; close: () => void }) {
     };
   }, []);
 
-  const prompt = askPrompt({ quote: target.quote, context, question: question.trim() || "…", uiLanguage: LANGUAGE_NAMES_EN[lang.value] ?? "English" });
+  const prompt = askPrompt(
+    { quote: target.quote, context, question: question.trim() || "…", uiLanguage: LANGUAGE_NAMES_EN[lang.value] ?? "English" },
+    harnessSettings.value.askSystem ?? undefined,
+  );
   const canAsk = !!provider && !!question.trim();
   const send = () => {
     if (!provider || !question.trim()) return;

@@ -1,3 +1,4 @@
+import { emptyHarness } from "../src/ai/agent/harnessConfig";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AiError, splitThink } from "../src/ai/client";
 import { providerFromPreset, AI_PRESETS } from "../src/ai/config";
@@ -42,7 +43,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 describe("AI job queue", () => {
   beforeEach(() => {
     _resetJobsForTests();
-    aiConfig.value = { providers: [provA, provB], defaultId: null, quickAccess: { contextMenu: false, selection: false }, tasks: {}, translateTargets: [], explore: false };
+    aiConfig.value = { providers: [provA, provB], defaultId: null, quickAccess: { contextMenu: false, selection: false }, tasks: {}, translateTargets: [], explore: false, harness: emptyHarness() };
     jobHost.docSha = () => "sha1";
   });
   afterEach(() => _resetJobsForTests());
@@ -134,7 +135,7 @@ describe("relocateRange", () => {
 describe("per-task AI", () => {
   it("resolves a task's own provider and model, else the default, else asks", async () => {
     const { taskProvider } = await import("../src/ai/store");
-    const base = { providers: [provA, provB], quickAccess: { contextMenu: false, selection: false }, translateTargets: [], explore: false };
+    const base = { providers: [provA, provB], quickAccess: { contextMenu: false, selection: false }, translateTargets: [], explore: false, harness: emptyHarness() };
     aiConfig.value = { ...base, defaultId: "pa", tasks: { polish: { use: "pb", model: "tiny" }, check: { use: "ask", model: "" } } };
     expect(taskProvider("polish")).toMatchObject({ id: "pb", model: "tiny" });
     expect(taskProvider("ask")).toMatchObject({ id: "pa", model: "m-a" });
@@ -145,7 +146,7 @@ describe("per-task AI", () => {
 
   it("a job runs on its own model, not the provider's", async () => {
     _resetJobsForTests();
-    aiConfig.value = { providers: [provA], defaultId: "pa", quickAccess: { contextMenu: false, selection: false }, tasks: {}, translateTargets: [], explore: false };
+    aiConfig.value = { providers: [provA], defaultId: "pa", quickAccess: { contextMenu: false, selection: false }, tasks: {}, translateTargets: [], explore: false, harness: emptyHarness() };
     let seen = "";
     registerJobKind<{ n: number }>({ kind: "polish", run: async (ctl) => void (seen = ctl.provider.model) });
     const id = enqueue({ kind: "polish", title: "t", subtitle: "", page: null, provider: { ...provA, model: "override" }, data: { n: 1 } });

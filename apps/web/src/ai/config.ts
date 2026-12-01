@@ -1,5 +1,6 @@
 // AI provider configuration (docs/LLM.md A.1–A.2): types, presets and the localStorage JSON (`pdf-reviewer:ai`).
 // Pure (no DOM): unit tested in test/ai-config.test.ts.
+import { emptyHarness, parseHarness, type HarnessSettings } from "./agent/harnessConfig";
 import { translateLanguage } from "./languages";
 
 export const AI_STORAGE_KEY = "pdf-reviewer:ai";
@@ -70,6 +71,8 @@ export interface AiConfig {
    * Off by default: what the AI reads is then decided by the model, not shown before sending.
    */
   explore: boolean;
+  /** The reviewer's changes to the Ask / exploration instructions, tools and budgets (docs/LLM.md A.8). */
+  harness: HarnessSettings;
 }
 
 export const MAX_TRANSLATE_TARGETS = 2;
@@ -87,7 +90,7 @@ export function cleanTranslateTargets(v: unknown): string[] {
 export const NO_QUICK_ACCESS: AiQuickAccess = { contextMenu: false, selection: false };
 
 export function emptyAiConfig(): AiConfig {
-  return { providers: [], defaultId: null, quickAccess: { ...NO_QUICK_ACCESS }, tasks: {}, translateTargets: [], explore: false };
+  return { providers: [], defaultId: null, quickAccess: { ...NO_QUICK_ACCESS }, tasks: {}, translateTargets: [], explore: false, harness: emptyHarness() };
 }
 
 export interface AiPreset {
@@ -219,7 +222,7 @@ export function parseAiConfig(json: string | null): AiConfig {
     const model = typeof v.model === "string" && use !== "default" && use !== "ask" ? v.model.trim() : "";
     if (use !== "default") tasks[k] = { use, model };
   }
-  return { providers, defaultId, quickAccess, tasks, translateTargets: cleanTranslateTargets(raw.translateTargets), explore: raw.explore === true };
+  return { providers, defaultId, quickAccess, tasks, translateTargets: cleanTranslateTargets(raw.translateTargets), explore: raw.explore === true, harness: parseHarness(raw.harness) };
 }
 
 /**
@@ -234,6 +237,7 @@ export function serializeAiConfig(cfg: AiConfig, keysElsewhere = false): string 
     tasks: cfg.tasks,
     translateTargets: cfg.translateTargets,
     explore: cfg.explore,
+    harness: cfg.harness,
   });
 }
 

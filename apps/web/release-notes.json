@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.11.0",
+    "date": "2026-12-02",
+    "en": "You can see and change what the AI gets for Ask and Explain: AI settings ▸ AI per task ▸ “Instructions and harness”. Edit the Ask instructions and the document-exploration instructions, switch exploration tools on or off and rewrite how each is described to the AI, and set the limits (tool turns, lines read, calls per turn) separately for Claude and for local AIs. A preview shows the instructions as sent, and the task card’s “What was sent” now lists the tool definitions too. Only what you change is saved; Reset puts a field back to the app’s default.",
+    "ko": "질문과 설명에서 AI가 받는 내용을 직접 보고 바꿀 수 있습니다: AI 설정 ▸ AI per task ▸ “지침 및 하네스”. 질문 지침과 문서 살펴보기 지침을 고치고, 살펴보기 도구를 켜고 끄거나 AI에게 하는 도구 설명을 바꾸고, 한도(도구 턴 수, 읽는 줄 수, 턴당 호출 수)를 Claude와 로컬 AI에 따로 정할 수 있습니다. 미리 보기로 실제 보내는 지침을 확인할 수 있고, 작업 카드의 “보낼 내용 보기”에도 도구 정의가 나옵니다. 바꾼 항목만 저장되고, 초기화하면 앱의 기본값으로 돌아갑니다."
+  },
+  {
     "version": "0.10.0",
     "date": "2026-12-02",
     "en": "Ask and Explain can look through the whole document (AI settings ▸ AI per task ▸ “Let Ask and Explain look through the document”, off by default). The AI then searches the PDF text and reads other pages — definitions, equations, figures, earlier sections — before it answers. The task card lists what it searched and read, its citations like [p.5 L12] go to that page, and citations of lines it never read are marked so you can check them. AIs that cannot use tools answer from the page around the quote as before.",

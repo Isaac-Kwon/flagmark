@@ -216,13 +216,19 @@ export const LANGUAGE_NAMES_EN: Record<string, string> = {
   pt: "Portuguese",
 };
 
-export function askPrompt(input: { quote: string | null; context: string | null; question: string; uiLanguage: string }): Prompt {
-  const system = [
-    "You help a reviewer who is reading a document (a PDF) and writing review notes.",
-    "Answer the reviewer's question about the quoted text and the page around it. Base the answer on the given text; say so when the text does not settle it.",
-    `Answer in the language of the question (the reviewer's interface language is ${input.uiLanguage}).`,
-    "Be concise. Plain text or simple Markdown; no preface.",
-  ].join("\n");
+/** Ask's system prompt; {language} = the reviewer's UI language. The reviewer may replace it (docs/LLM.md A.8). */
+export const DEFAULT_ASK_SYSTEM = [
+  "You help a reviewer who is reading a document (a PDF) and writing review notes.",
+  "Answer the reviewer's question about the quoted text and the page around it. Base the answer on the given text; say so when the text does not settle it.",
+  "Answer in the language of the question (the reviewer's interface language is {language}).",
+  "Be concise. Plain text or simple Markdown; no preface.",
+].join("\n");
+
+export function askPrompt(
+  input: { quote: string | null; context: string | null; question: string; uiLanguage: string },
+  systemTemplate: string = DEFAULT_ASK_SYSTEM,
+): Prompt {
+  const system = systemTemplate.replace(/\{language\}/g, input.uiLanguage);
   const parts: string[] = [];
   if (input.quote) parts.push(`Quoted text:\n<quote>\n${input.quote}\n</quote>`);
   if (input.context) parts.push(`Page text (line-numbered):\n<context>\n${input.context}\n</context>`);

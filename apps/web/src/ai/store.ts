@@ -3,6 +3,7 @@
 // keys are handed to the main process (safeStorage) and requests go through it (transport.ts).
 import { computed, signal } from "@preact/signals";
 import { electronShell } from "../platform/electron";
+import type { HarnessSettings } from "./agent/harnessConfig";
 import {
   AI_STORAGE_KEY,
   cleanTranslateTargets,
@@ -170,6 +171,14 @@ export const exploreEnabled = computed(() => aiConfig.value.explore);
 
 export function setExplore(on: boolean): void {
   persist({ ...aiConfig.peek(), explore: on });
+}
+
+/** The reviewer's harness settings (instructions, tools, budgets; docs/LLM.md A.8). */
+export const harnessSettings = computed(() => aiConfig.value.harness);
+
+export function setHarness(fn: (h: HarnessSettings) => HarnessSettings): void {
+  const cfg = aiConfig.peek();
+  persist({ ...cfg, harness: fn(cfg.harness) });
 }
 
 export function setQuickAccess(changes: Partial<AiQuickAccess>): void {

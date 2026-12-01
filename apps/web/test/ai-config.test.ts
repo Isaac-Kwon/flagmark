@@ -1,3 +1,4 @@
+import { emptyHarness } from "../src/ai/agent/harnessConfig";
 import { describe, expect, it } from "vitest";
 import {
   MAX_INPUT_CHARS,
@@ -28,7 +29,7 @@ const prov = (over: Partial<AiProvider> = {}): AiProvider => ({
 
 describe("parseAiConfig", () => {
   it("returns an empty config for null, invalid JSON and non-objects", () => {
-    const empty = { providers: [], defaultId: null, quickAccess: { contextMenu: false, selection: false }, tasks: {}, translateTargets: [], explore: false };
+    const empty = { providers: [], defaultId: null, quickAccess: { contextMenu: false, selection: false }, tasks: {}, translateTargets: [], explore: false, harness: emptyHarness() };
     expect(parseAiConfig(null)).toEqual(empty);
     expect(parseAiConfig("{nope")).toEqual(empty);
     expect(parseAiConfig("[1,2]")).toEqual(empty);
@@ -102,6 +103,7 @@ describe("serializeAiConfig", () => {
     tasks: {},
     translateTargets: ["ko"],
     explore: false,
+    harness: emptyHarness(),
   };
   it("keeps keys only of providers that are remembered", () => {
     const out = JSON.parse(serializeAiConfig(cfg));
@@ -126,6 +128,7 @@ describe("serializeAiConfig", () => {
       tasks: { polish: { use: "p1", model: "small-model" }, check: { use: "ask", model: "" } },
       translateTargets: ["ko", "en"],
       explore: true,
+      harness: emptyHarness(),
     };
     expect(parseAiConfig(serializeAiConfig(c))).toEqual(c);
   });

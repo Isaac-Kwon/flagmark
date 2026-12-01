@@ -5,6 +5,7 @@ import { AI_TASK_KINDS, MAX_TRANSLATE_TARGETS, type AiTaskKind } from "./config"
 import { TRANSLATE_LANGUAGES } from "./languages";
 import { listModels } from "./client";
 import { providerLabel } from "./jobs";
+import { AiHarnessSettings } from "./AiHarnessSettings";
 import { aiConfig, defaultProvider, exploreEnabled, providerById, providerUsable, setExplore, setTaskSetting, setTranslateTargets, taskSetting, translateTargets } from "./store";
 import { taskName } from "./ui";
 import "./aiTasks.css";
@@ -177,6 +178,7 @@ export function AiTaskSettings() {
       </ul>
       <TranslateTargets />
       <Explore />
+      <AiHarnessSettings />
     </div>
   );
 }

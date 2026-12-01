@@ -119,7 +119,7 @@ export function openAnthropicConversation(init: ConversationInit): Conversation 
   // Same definitions on every turn: the history refers to them, and they lead the prompt-cache prefix.
   const tools = claudeTools(init.tools, claudeSupportsStrict(p.model));
   const messages: MessageParam[] = [{ role: "user", content: init.user }];
-  const sent = new SentLog(init.system, init.user);
+  const sent = new SentLog(init.system, init.user, init.tools);
   /** Calls of the last turn, waiting for addResults(). */
   let pending: ToolCall[] = [];
 

@@ -53,7 +53,7 @@ export function openOpenAiConversation(init: ConversationInit): Conversation {
     { role: "system", content: init.system },
     { role: "user", content: init.user },
   ];
-  const sent = new SentLog(init.system, init.user);
+  const sent = new SentLog(init.system, init.user, init.tools);
   let turns = 0;
   let pending: ToolCall[] = [];
 
