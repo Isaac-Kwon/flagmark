@@ -142,7 +142,7 @@ The PWA needs HTTPS or `localhost`. `file://` is not supported.
 
 ## UI languages
 
-English, Korean, Japanese, German, French and Italian (`en`, `ko`, `ja`, `de`, `fr`, `it`). The browser language is used by default, and English is used for unsupported languages. The output format is fixed and does not change with the UI language. These documents are written in English and Korean only.
+English, Korean, Japanese, German, French, Italian, Spanish and Portuguese (`en`, `ko`, `ja`, `de`, `fr`, `it`, `es`, `pt`). The browser language is used by default, and English is used for unsupported languages. The output format is fixed and does not change with the UI language. These documents are written in English and Korean only.
 
 ## Repository layout
 

@@ -10,6 +10,8 @@ const LANG_NAMES: Record<Lang, string> = {
   de: "Deutsch",
   fr: "Français",
   it: "Italiano",
+  es: "Español",
+  pt: "Português",
 };
 
 const NOTICES_URL = `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.txt`;

@@ -3,7 +3,7 @@
 import { signal } from "@preact/signals";
 
 // UI languages (spec §1). Docs stay en/ko only; this list is for UI strings only.
-export const LANGS = ["en", "ko", "ja", "de", "fr", "it"] as const;
+export const LANGS = ["en", "ko", "ja", "de", "fr", "it", "es", "pt"] as const;
 export type Lang = (typeof LANGS)[number];
 
 const SETTINGS_KEY = "pdf-reviewer:settings";
@@ -56,6 +56,8 @@ const loaders: Record<Exclude<Lang, "en">, () => Promise<{ default: Record<strin
   de: () => import("../i18n/de.json"),
   fr: () => import("../i18n/fr.json"),
   it: () => import("../i18n/it.json"),
+  es: () => import("../i18n/es.json"),
+  pt: () => import("../i18n/pt.json"),
 };
 
 function applyHtmlLang(l: Lang): void {

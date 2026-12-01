@@ -6,8 +6,10 @@ import ja from "../src/i18n/ja.json";
 import de from "../src/i18n/de.json";
 import fr from "../src/i18n/fr.json";
 import it_ from "../src/i18n/it.json";
+import es from "../src/i18n/es.json";
+import pt from "../src/i18n/pt.json";
 
-const langs: Record<string, Record<string, string>> = { ko, ja, de, fr, it: it_ };
+const langs: Record<string, Record<string, string>> = { ko, ja, de, fr, it: it_, es, pt };
 const placeholders = (s: string): string[] => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 describe("i18n dictionaries", () => {
