@@ -60,7 +60,7 @@ async function startRematch(page: Page, text = review(), phone = false) {
 
 /** The exported review as shown in Full view (no side effects). */
 async function fullView(page: Page): Promise<string> {
-  await page.getByRole("button", { name: /Full view/i }).click();
+  await page.getByRole("button", { name: "Full view", exact: true }).click();
   const v = await fullViewText(page);
   await page.keyboard.press("Escape");
   return v;

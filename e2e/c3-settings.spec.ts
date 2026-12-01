@@ -74,7 +74,7 @@ test("reviewer name appears in the header and saved file name; unnamed export om
   await page.getByTestId("guide-done").click();
   await openFixture(page, PDF, { goto: false });
   await writeNote(page, "hello");
-  await page.getByRole("button", { name: "Full view" }).click();
+  await page.getByRole("button", { name: "Full view", exact: true }).click();
   const header = (await fullViewText(page)).split("\n")[0];
   expect(header).toContain("· J. Doe ·");
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
@@ -89,7 +89,7 @@ test("without a reviewer name the author field and file-name part are omitted", 
   });
   await openFixture(page, PDF);
   await writeNote(page, "hello");
-  await page.getByRole("button", { name: "Full view" }).click();
+  await page.getByRole("button", { name: "Full view", exact: true }).click();
   const header = (await fullViewText(page)).split(String.fromCharCode(10))[0];
   expect(header).toMatch(/^# review: ko-xelatex[.]pdf · sha256:[0-9a-f]{8} · lineAlgo:[0-9]+$/);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();

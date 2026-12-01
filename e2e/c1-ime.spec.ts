@@ -43,7 +43,7 @@ for (const [label, endAfterMs] of [
     await expect(pdfPageInput(page)).toHaveValue("1");
 
     // And it is part of the export exactly once.
-    await page.getByRole("button", { name: /Full view/i }).click();
+    await page.getByRole("button", { name: "Full view", exact: true }).click();
     const full = await fullViewText(page);
     expect(full.split("안녕하세요").length - 1).toBe(1);
   });

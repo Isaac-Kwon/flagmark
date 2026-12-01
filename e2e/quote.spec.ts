@@ -62,7 +62,7 @@ test("quote a sentence, undo with one Ctrl+Z, export contract", async ({ page, b
   }
 
   // Full view shows the §4.1 output without appending history.
-  await page.getByRole("button", { name: /Full view/i }).click();
+  await page.getByRole("button", { name: "Full view", exact: true }).click();
   const full = await fullViewText(page);
   expect(full).toMatch(/^# review: ko-xelatex\.pdf · sha256:b9894c45 · lineAlgo:1\n---\n\[1p\]\nline 5\n```\n/);
   expect(full).toMatch(
