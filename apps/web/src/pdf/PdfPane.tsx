@@ -11,6 +11,8 @@ import { isCoarsePointer, PdfOpenCancelled } from "./pdfjs";
 import { quoteSelection, textLayerSelectionRange } from "./quote";
 import { lineOverlayEnabled, PdfViewerController } from "./viewer";
 import { DetachButton } from "../session/DetachButton";
+import { detachedPane } from "../session";
+import { UpdateButton } from "../pwa/UpdateButton";
 import "./pdf.css";
 
 if (import.meta.env.DEV) void import("./testHooks").then((m) => m.installTestHooks());
@@ -367,6 +369,8 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
           </span>
         )}
         <span class="detach-slot">
+          {/* The update button normally lives in the Notes header; show it here while Notes is detached. */}
+          {detachedPane.value === "notes" && <UpdateButton compact />}
           <DetachButton pane="pdf" />
         </span>
       </div>

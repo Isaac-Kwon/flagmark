@@ -30,7 +30,7 @@ test("typing then reloading immediately does not lose notes (pagehide safety net
   await expect(page.locator("textarea.notes-editor")).toHaveValue("typed just before reload");
 });
 
-test("reopening works offline", async ({ page, context, browserName }) => {
+test("reopening works offline", async ({ page, context, browserName, issues }) => {
   test.skip(browserName !== "chromium", "context.setOffline with service workers is only reliable in Chromium (same as smoke.spec.ts)");
   await page.goto("./");
   await expect(page.locator('.offline-badge[data-state="ready"]')).toBeVisible({ timeout: 60_000 });
@@ -39,6 +39,10 @@ test("reopening works offline", async ({ page, context, browserName }) => {
   await page.locator("textarea.notes-editor").fill("offline note");
   await page.keyboard.press("PageDown");
   await page.keyboard.press("PageUp");
+
+  // The startup update check (release-manifest.json) may race the offline switch; that failure is expected.
+
+  issues.allow.push(/ERR_INTERNET_DISCONNECTED/);
 
   await context.setOffline(true);
   await page.reload();

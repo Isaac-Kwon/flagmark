@@ -39,7 +39,7 @@ test("release manifest lists pdfjs, the app shell and sw.js", async ({ request }
   for (const f of files) expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
 });
 
-test("service worker registers and the app works offline", async ({ page, context, browserName }) => {
+test("service worker registers and the app works offline", async ({ page, context, browserName, issues }) => {
   test.skip(browserName !== "chromium", "context.setOffline is only reliable with service workers in Chromium");
   await page.goto("./");
   await page.waitForFunction(async () => {
@@ -61,6 +61,8 @@ test("service worker registers and the app works offline", async ({ page, contex
   }).toPass({ timeout: 20_000 });
   const { files } = await (await page.request.get("release-manifest.json")).json();
   const worker: string = files.find((f: { path: string }) => /^pdfjs\/[^/]+\/build\/pdf\.worker/.test(f.path)).path;
+  // The startup update check (release-manifest.json) may race the offline switch; that failure is expected.
+  issues.allow.push(/ERR_INTERNET_DISCONNECTED/);
   await context.setOffline(true);
   await page.reload();
   await expect(page).toHaveTitle("PDF Reviewer");
