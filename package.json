@@ -1,0 +1,31 @@
+{
+  "name": "pdf-reviewer-monorepo",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "build": "npm run build -w apps/web",
+    "preview": "npm run preview -w apps/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "typecheck": "tsc -p packages/core && tsc -p apps/web --noEmit",
+    "lint": "npm run typecheck"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^26.6.11",
+    "markdown-it": "^15.0.3",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

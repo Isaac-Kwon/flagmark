@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+.vite/
+apps/web/public/pdfjs/
+*.aux
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.xdv
+.claude/settings.local.json

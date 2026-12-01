@@ -1,0 +1,82 @@
+import { defineConfig, type Plugin } from "vite";
+import preact from "@preact/preset-vite";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+const PDFJS_VERSION: string = JSON.parse(
+  readFileSync(require.resolve("pdfjs-dist/package.json"), "utf8"),
+).version;
+const APP_VERSION: string = JSON.parse(readFileSync(resolve(here, "package.json"), "utf8")).version;
+const BASE_PATH = process.env.BASE_PATH ?? "/pdf-reviewer/";
+
+// Spec §7.2. Injected as <meta> only in production builds (dev server needs ws: for HMR).
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self' blob:",
+  "img-src 'self' blob: data:",
+  "font-src 'self' blob: data:",
+  "style-src 'self' 'unsafe-inline'",
+  "connect-src 'self' https: blob: data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join("; ");
+
+function copyPdfjs(): Plugin {
+  return {
+    name: "pdf-reviewer:copy-pdfjs",
+    buildStart() {
+      execFileSync(process.execPath, [resolve(here, "../../scripts/copy-pdfjs.mjs")], { stdio: "inherit" });
+    },
+  };
+}
+
+function htmlMeta(): Plugin {
+  return {
+    name: "pdf-reviewer:html-meta",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, ctx) {
+        const tags = [
+          // Version lives only in index.html meta + release manifest, never in bundled code (§12.3).
+          { tag: "meta", attrs: { name: "app-version", content: APP_VERSION }, injectTo: "head-prepend" as const },
+        ];
+        if (!ctx.server) {
+          tags.unshift({
+            tag: "meta",
+            attrs: { "http-equiv": "Content-Security-Policy", content: CSP } as never,
+            injectTo: "head-prepend" as const,
+          });
+        }
+        return { html, tags };
+      },
+    },
+  };
+}
+
+export default defineConfig({
+  base: BASE_PATH,
+  plugins: [copyPdfjs(), htmlMeta(), preact()],
+  define: {
+    __PDFJS_VERSION__: JSON.stringify(PDFJS_VERSION),
+  },
+  server: { port: 5173, strictPort: true },
+  preview: { port: 4173, strictPort: true },
+  build: {
+    target: "es2022",
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        entryFileNames: "assets/app-core.[hash].js",
+        chunkFileNames: "assets/[name].[hash].js",
+        assetFileNames: "assets/[name].[hash][extname]",
+      },
+    },
+  },
+});
