@@ -1,0 +1,140 @@
+// AI provider store (docs/LLM.md A.2). PWA: providers and keys in localStorage `pdf-reviewer:ai` (keys of providers
+// with "remember" off stay in memory only). Electron shell with `pdfReviewerShell.ai`: the same JSON without keys;
+// keys are handed to the main process (safeStorage) and requests go through it (transport.ts).
+import { computed, signal } from "@preact/signals";
+import { electronShell } from "../platform/electron";
+import {
+  AI_STORAGE_KEY,
+  normalizeBaseUrl,
+  parseAiConfig,
+  serializeAiConfig,
+  type AiConfig,
+  type AiProvider,
+} from "./config";
+
+/** The shell's AI bridge, or null in a browser / older shell. */
+export const shellAi = electronShell?.ai ?? null;
+
+function readStored(): string | null {
+  try {
+    return localStorage.getItem(AI_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export const aiConfig = signal<AiConfig>(typeof localStorage === "undefined" ? { providers: [], defaultId: null } : parseAiConfig(readStored()));
+
+/** Electron: ids of providers whose key the main process holds. */
+const shellKeyed = signal<ReadonlySet<string>>(new Set());
+
+/** At least one provider is configured: the AI menu shows its commands (A.4). */
+export const aiConfigured = computed(() => aiConfig.value.providers.length > 0);
+
+export function defaultProvider(): AiProvider | null {
+  const cfg = aiConfig.value;
+  return cfg.providers.find((p) => p.id === cfg.defaultId) ?? cfg.providers[0] ?? null;
+}
+
+export function providerById(id: string | null | undefined): AiProvider | null {
+  return aiConfig.value.providers.find((p) => p.id === id) ?? null;
+}
+
+/** The provider has a key available for requests (stored, or typed in this session). */
+export function hasKey(p: AiProvider): boolean {
+  return shellAi ? shellKeyed.value.has(p.id) : p.apiKey.trim() !== "";
+}
+
+function persist(cfg: AiConfig): void {
+  aiConfig.value = cfg;
+  try {
+    localStorage.setItem(AI_STORAGE_KEY, serializeAiConfig(cfg, !!shellAi));
+  } catch {
+    /* storage unavailable: this page only */
+  }
+}
+
+export type SaveOutcome = { ok: true; keyPersisted: boolean } | { ok: false; detail: string };
+
+/**
+ * Add or replace a provider. `key`: string = set, null = forget, undefined = keep.
+ * In the shell the key goes to the main process; in a browser it is stored with the provider.
+ */
+export async function saveProvider(p: AiProvider, key?: string | null): Promise<SaveOutcome> {
+  const clean: AiProvider = { ...p, baseUrl: normalizeBaseUrl(p.baseUrl) };
+  let keyPersisted = true;
+  if (shellAi) {
+    const r = await shellAi.saveProvider({ id: clean.id, baseUrl: clean.baseUrl, key: key === undefined ? undefined : key === null ? null : key.trim() });
+    if (!r.ok) return { ok: false, detail: r.detail };
+    keyPersisted = r.persisted;
+    const next = new Set(shellKeyed.peek());
+    if (r.hasKey) next.add(clean.id);
+    else next.delete(clean.id);
+    shellKeyed.value = next;
+    clean.apiKey = "";
+  } else {
+    const prev = providerById(clean.id);
+    clean.apiKey = key === undefined ? (prev?.apiKey ?? "") : key === null ? "" : key.trim();
+    keyPersisted = clean.rememberKey;
+  }
+  const cfg = aiConfig.peek();
+  const exists = cfg.providers.some((x) => x.id === clean.id);
+  const providers = exists ? cfg.providers.map((x) => (x.id === clean.id ? clean : x)) : [...cfg.providers, clean];
+  persist({ providers, defaultId: cfg.defaultId && providers.some((x) => x.id === cfg.defaultId) ? cfg.defaultId : clean.id });
+  return { ok: true, keyPersisted };
+}
+
+export async function removeProvider(id: string): Promise<void> {
+  if (shellAi) {
+    await shellAi.removeProvider(id);
+    const next = new Set(shellKeyed.peek());
+    next.delete(id);
+    shellKeyed.value = next;
+  }
+  const cfg = aiConfig.peek();
+  const providers = cfg.providers.filter((p) => p.id !== id);
+  persist({ providers, defaultId: cfg.defaultId === id ? (providers[0]?.id ?? null) : cfg.defaultId });
+}
+
+export function setDefaultProvider(id: string): void {
+  const cfg = aiConfig.peek();
+  if (cfg.providers.some((p) => p.id === id)) persist({ ...cfg, defaultId: id });
+}
+
+/** Every key this page knows (to redact them from error messages). */
+export function knownSecrets(): string[] {
+  return aiConfig.peek().providers.map((p) => p.apiKey).filter(Boolean);
+}
+
+if (typeof window !== "undefined") {
+  // Another window changed the providers: take its list, keeping keys typed in this window but not stored.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== AI_STORAGE_KEY && e.key !== null) return;
+    const mine = new Map(aiConfig.peek().providers.map((p) => [p.id, p.apiKey]));
+    const next = parseAiConfig(readStored());
+    aiConfig.value = { ...next, providers: next.providers.map((p) => (p.apiKey ? p : { ...p, apiKey: mine.get(p.id) ?? "" })) };
+    if (shellAi) void refreshShellKeys();
+  });
+  if (shellAi) {
+    // Re-register every endpoint (key kept) so the main process knows them, then learn which have keys.
+    void (async () => {
+      for (const p of aiConfig.peek().providers) {
+        try {
+          await shellAi.saveProvider({ id: p.id, baseUrl: p.baseUrl });
+        } catch {
+          /* ignore: shown as "no key" */
+        }
+      }
+      await refreshShellKeys();
+    })();
+  }
+}
+
+async function refreshShellKeys(): Promise<void> {
+  if (!shellAi) return;
+  try {
+    shellKeyed.value = new Set(await shellAi.keyedProviders());
+  } catch {
+    shellKeyed.value = new Set();
+  }
+}

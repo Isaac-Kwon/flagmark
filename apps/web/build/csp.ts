@@ -9,7 +9,8 @@ export const CSP = [
   "img-src 'self' blob: data:",
   "font-src 'self' blob: data:",
   "style-src 'self' 'unsafe-inline'",
-  "connect-src 'self' https: blob: data:",
+  // https: for #pdf= links and AI providers; plain http only to local AI servers on this machine (docs/LLM.md A.3).
+  "connect-src 'self' https: blob: data: http://localhost:* http://127.0.0.1:*",
   // GitHub star button in the About dialog (an iframe from ghbtns.com, loaded only while About is open).
   "frame-src https://ghbtns.com",
   "object-src 'none'",

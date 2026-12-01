@@ -113,7 +113,13 @@ export default defineConfig({
               priority: 3,
             },
             { name: "vendor-preact", test: /node_modules[\\/](preact|@preact[\\/]signals(-core)?)[\\/]/, priority: 2 },
-            { name: "vendor", test: /node_modules[\\/]/, priority: 1 },
+            // The Claude SDK is left out: only the AI dialogs import it (dynamically), so it becomes a lazy chunk of
+            // its own. (A group would also pull in the shared preload helper and make the entry import it eagerly.)
+            {
+              name: "vendor",
+              test: /node_modules[\\/](?!(@anthropic-ai|@opentelemetry|@babel[\\/]runtime|@stablelib|fast-sha256|json-schema-to-ts|standardwebhooks|ts-algebra)[\\/])/,
+              priority: 1,
+            },
           ],
         },
       },

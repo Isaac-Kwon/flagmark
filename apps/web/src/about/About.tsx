@@ -6,6 +6,7 @@ import { openDialog } from "../notes/dialog";
 import { electronShell } from "../platform/electron";
 import { openGuide } from "../onboarding/Guide";
 import { openSettings } from "../settings/SettingsDialog";
+import { aiConfigured } from "../ai/store";
 import { formatReleased } from "../pwa/manifest";
 import ossList from "virtual:oss-list";
 
@@ -173,6 +174,7 @@ export function openAbout(): Promise<null | true> {
           <div class="about-privacy">
             <Icon name="shield" size="sm" />
             <p>{t("open.privacy", "Your PDFs and notes never leave this device.")}</p>
+            {aiConfigured.value && <p>{t("open.privacyAi", "AI features send only the text you choose, directly to the AI provider you set up.")}</p>}
           </div>
           <p class="dlg-note">
             {t(

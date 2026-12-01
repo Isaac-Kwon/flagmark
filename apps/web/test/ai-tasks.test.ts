@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import { chunkPages, cleanPlainAnswer, commentAt, formatPageText, locateQuote, parseJsonLoose, polishPrompt } from "../src/ai/tasks";
+import { readOpenAiStream } from "../src/ai/client";
+
+const NOTE = [
+  "Page comment here.",
+  "",
+  "line 3-4",
+  "```",
+  "The results are",
+  "significant.",
+  "```",
+  "",
+  "Which test?",
+  "Give p-values.",
+  "",
+  "line 9",
+  "```",
+  "Second quote",
+  "```",
+  "",
+].join("\n");
+
+describe("commentAt", () => {
+  it("finds the page comment before the first quote", () => {
+    const c = commentAt(NOTE, 3);
+    expect(c.kind).toBe("page");
+    expect(c.body).toBe("Page comment here.");
+    expect(NOTE.slice(c.bodyFrom, c.bodyTo)).toBe(c.body);
+  });
+
+  it("finds the comment whose quote or body holds the cursor", () => {
+    const inBody = commentAt(NOTE, NOTE.indexOf("Give p"));
+    expect(inBody.kind).toBe("comment");
+    expect(inBody.quote).toBe("The results are\nsignificant.");
+    expect(inBody.lines).toEqual({ start: 3, end: 4 });
+    expect(inBody.body).toBe("Which test?\nGive p-values.");
+    const inQuote = commentAt(NOTE, NOTE.indexOf("significant"));
+    expect(inQuote.body).toBe(inBody.body);
+  });
+
+  it("gives an empty range right after a quote without text", () => {
+    const c = commentAt(NOTE, NOTE.indexOf("Second"));
+    expect(c.quote).toBe("Second quote");
+    expect(c.body).toBe("");
+    expect(c.bodyFrom).toBe(c.bodyTo);
+    expect(NOTE.slice(0, c.bodyFrom).endsWith("```")).toBe(true);
+  });
+
+  it("handles an empty note", () => {
+    const c = commentAt("", 0);
+    expect(c).toMatchObject({ kind: "page", body: "", bodyFrom: 0, bodyTo: 0 });
+  });
+});
+
+describe("page text", () => {
+  it("numbers lines and clamps the range", () => {
+    expect(formatPageText(3, ["a", "b", "c"], 0, 2)).toBe("p.3\n1| a\n2| b");
+  });
+
+  it("chunks pages under the limit and splits long pages", () => {
+    const pages = [
+      { page: 1, lines: ["x".repeat(30), "y".repeat(30)] },
+      { page: 2, lines: ["z".repeat(30)] },
+    ];
+    const big = chunkPages(pages, 10_000);
+    expect(big).toHaveLength(1);
+    const small = chunkPages(pages, 50);
+    expect(small.length).toBeGreaterThanOrEqual(3);
+    for (const c of small) expect(c.startsWith("p.")).toBe(true);
+    expect(small.join("\n")).toContain("2| " + "y".repeat(30));
+  });
+});
+
+describe("locateQuote", () => {
+  const lines = ["The quick brown", "fox jumps over  the", "lazy dog."];
+  it("finds a quote spanning lines with different whitespace", () => {
+    expect(locateQuote(lines, "brown fox jumps over the lazy")).toEqual({ lines: { start: 1, end: 3 }, text: "The quick brown\nfox jumps over  the\nlazy dog." });
+  });
+  it("returns null when absent or too short", () => {
+    expect(locateQuote(lines, "purple cat")).toBeNull();
+    expect(locateQuote(lines, "fox")).toBeNull();
+  });
+});
+
+describe("answers", () => {
+  it("parses JSON from fenced or chatty answers", () => {
+    expect(parseJsonLoose('{"a":1}')).toEqual({ a: 1 });
+    expect(parseJsonLoose('Here:\n```json\n{"a":2}\n```')).toEqual({ a: 2 });
+    expect(parseJsonLoose('Sure! {"a":3} hope it helps')).toEqual({ a: 3 });
+    expect(parseJsonLoose("nothing")).toBeNull();
+  });
+  it("strips wrappers around plain answers", () => {
+    expect(cleanPlainAnswer("```\nHello\n```")).toBe("Hello");
+    expect(cleanPlainAnswer("<comment>Hi</comment>")).toBe("Hi");
+    expect(cleanPlainAnswer('"Quoted"')).toBe("Quoted");
+    expect(cleanPlainAnswer("  plain  ")).toBe("plain");
+  });
+  it("builds the polish prompt with quote and context", () => {
+    const p = polishPrompt({ quote: "Q", body: "B", context: "p.1\n1| x" });
+    expect(p.user).toContain("<quote>\nQ\n</quote>");
+    expect(p.user).toContain("<comment>\nB\n</comment>");
+    expect(p.system).toContain("Keep the language");
+  });
+});
+
+describe("OpenAI SSE stream", () => {
+  function sse(chunks: string[]): ReadableStream<Uint8Array> {
+    const enc = new TextEncoder();
+    return new ReadableStream({
+      start(c) {
+        for (const ch of chunks) c.enqueue(enc.encode(ch));
+        c.close();
+      },
+    });
+  }
+  it("collects deltas across split chunks and stops at [DONE]", async () => {
+    const seen: string[] = [];
+    const r = await readOpenAiStream(
+      sse([
+        'data: {"model":"m1","choices":[{"delta":{"content":"Hel"}}]}\n\nda',
+        'ta: {"choices":[{"delta":{"content":"lo"},"finish_reason":"stop"}]}\n\n',
+        'data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2}}\n\n',
+        "data: [DONE]\n\n",
+        'data: {"choices":[{"delta":{"content":"ignored"}}]}\n\n',
+      ]),
+      (t) => seen.push(t),
+    );
+    expect(r).toEqual({ text: "Hello", finish: "stop", model: "m1", usage: { input: 5, output: 2 } });
+    expect(seen).toEqual(["Hel", "Hello"]);
+  });
+  it("throws on an error event", async () => {
+    await expect(readOpenAiStream(sse(['data: {"error":{"message":"model not found"}}\n\n']))).rejects.toThrow("model not found");
+  });
+});

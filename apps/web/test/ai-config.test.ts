@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+import {
+  MAX_INPUT_CHARS,
+  MIN_INPUT_CHARS,
+  isLoopbackUrl,
+  isValidBaseUrl,
+  maskKey,
+  normalizeBaseUrl,
+  parseAiConfig,
+  redactSecrets,
+  serializeAiConfig,
+  type AiConfig,
+  type AiProvider,
+} from "../src/ai/config";
+
+const prov = (over: Partial<AiProvider> = {}): AiProvider => ({
+  id: "p1",
+  name: "Test",
+  preset: "custom",
+  adapter: "openai",
+  baseUrl: "http://localhost:11434/v1",
+  model: "m",
+  apiKey: "sk-secret-123456",
+  rememberKey: true,
+  maxInputChars: 8000,
+  ...over,
+});
+
+describe("parseAiConfig", () => {
+  it("returns an empty config for null, invalid JSON and non-objects", () => {
+    const empty = { providers: [], defaultId: null };
+    expect(parseAiConfig(null)).toEqual(empty);
+    expect(parseAiConfig("{nope")).toEqual(empty);
+    expect(parseAiConfig("[1,2]")).toEqual(empty);
+    expect(parseAiConfig('"x"')).toEqual(empty);
+  });
+  it("drops invalid entries and duplicate ids", () => {
+    const json = JSON.stringify({
+      providers: [{ id: "a", name: "A" }, null, 3, { id: "bad id!" }, { name: "no id" }, { id: "a", name: "dup" }, { id: "b" }],
+      defaultId: "b",
+    });
+    const cfg = parseAiConfig(json);
+    expect(cfg.providers.map((p) => p.id)).toEqual(["a", "b"]);
+    expect(cfg.providers[0].name).toBe("A");
+  });
+  it("falls back to the first provider when defaultId is unknown or missing", () => {
+    const providers = [{ id: "a" }, { id: "b" }];
+    expect(parseAiConfig(JSON.stringify({ providers, defaultId: "zzz" })).defaultId).toBe("a");
+    expect(parseAiConfig(JSON.stringify({ providers })).defaultId).toBe("a");
+    expect(parseAiConfig(JSON.stringify({ providers, defaultId: "b" })).defaultId).toBe("b");
+    expect(parseAiConfig(JSON.stringify({ providers: [], defaultId: "a" })).defaultId).toBeNull();
+  });
+  it("clamps maxInputChars and normalizes fields", () => {
+    const cfg = parseAiConfig(
+      JSON.stringify({
+        providers: [
+          { id: "lo", maxInputChars: 5 },
+          { id: "hi", maxInputChars: 1e12 },
+          { id: "ok", maxInputChars: 12345.6, baseUrl: " https://x.test/v1/// ", model: " m ", adapter: "anthropic", preset: "claude" },
+          { id: "nan", preset: "ollama", maxInputChars: "big" },
+        ],
+      }),
+    );
+    const by = Object.fromEntries(cfg.providers.map((p) => [p.id, p]));
+    expect(by.lo.maxInputChars).toBe(MIN_INPUT_CHARS);
+    expect(by.hi.maxInputChars).toBe(MAX_INPUT_CHARS);
+    expect(by.ok.maxInputChars).toBe(12346);
+    expect(by.ok.baseUrl).toBe("https://x.test/v1");
+    expect(by.ok.model).toBe("m");
+    expect(by.ok.adapter).toBe("anthropic");
+    expect(by.nan.maxInputChars).toBe(8000);
+    expect(by.lo.rememberKey).toBe(true);
+  });
+});
+
+describe("serializeAiConfig", () => {
+  const cfg: AiConfig = {
+    providers: [prov({ id: "a" }), prov({ id: "b", rememberKey: false })],
+    defaultId: "a",
+  };
+  it("keeps keys only of providers that are remembered", () => {
+    const out = JSON.parse(serializeAiConfig(cfg));
+    expect(out.providers[0].apiKey).toBe("sk-secret-123456");
+    expect(out.providers[1].apiKey).toBe("");
+    expect(out.defaultId).toBe("a");
+  });
+  it("drops every key when they live elsewhere", () => {
+    const out = JSON.parse(serializeAiConfig(cfg, true));
+    expect(out.providers.every((p: AiProvider) => p.apiKey === "")).toBe(true);
+  });
+  it("round-trips through parseAiConfig", () => {
+    expect(parseAiConfig(serializeAiConfig({ providers: [prov()], defaultId: "p1" }))).toEqual({ providers: [prov()], defaultId: "p1" });
+  });
+});
+
+describe("base URL helpers", () => {
+  it("validates http(s) addresses", () => {
+    expect(isValidBaseUrl("https://api.openai.com/v1")).toBe(true);
+    expect(isValidBaseUrl(" http://localhost:11434/v1/ ")).toBe(true);
+    expect(isValidBaseUrl("")).toBe(false);
+    expect(isValidBaseUrl("localhost:11434")).toBe(false);
+    expect(isValidBaseUrl("ftp://example.com")).toBe(false);
+    expect(isValidBaseUrl("not a url")).toBe(false);
+  });
+  it("detects loopback hosts", () => {
+    expect(isLoopbackUrl("http://localhost:8080/v1")).toBe(true);
+    expect(isLoopbackUrl("http://127.0.0.1:1234")).toBe(true);
+    expect(isLoopbackUrl("http://[::1]:1234/v1")).toBe(false); // not reachable: CSP lists localhost and 127.0.0.1 only
+    expect(isLoopbackUrl("http://192.168.0.5:11434/v1")).toBe(false);
+    expect(isLoopbackUrl("https://example.com")).toBe(false);
+    expect(isLoopbackUrl("garbage")).toBe(false);
+  });
+  it("normalizes by trimming and dropping trailing slashes", () => {
+    expect(normalizeBaseUrl("  https://a.test/v1//  ")).toBe("https://a.test/v1");
+    expect(normalizeBaseUrl("https://a.test")).toBe("https://a.test");
+  });
+});
+
+describe("maskKey and redactSecrets", () => {
+  it("masks keys for display", () => {
+    expect(maskKey("")).toBe("");
+    expect(maskKey("   ")).toBe("");
+    expect(maskKey("short")).toBe("…rt");
+    expect(maskKey("sk-ant-abcdefghijklmnop")).toBe("sk-ant…mnop");
+    expect(maskKey("sk-ant-abcdefghijklmnop")).not.toContain("abcdefgh");
+  });
+  it("redacts secrets from messages, ignoring very short ones", () => {
+    expect(redactSecrets("bad key sk-secret-123456 and sk-secret-123456", ["sk-secret-123456"])).toBe("bad key *** and ***");
+    expect(redactSecrets("abc", ["abc", ""])).toBe("abc");
+    expect(redactSecrets("nothing here", ["sk-secret-123456"])).toBe("nothing here");
+  });
+});

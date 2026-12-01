@@ -30,6 +30,7 @@ import { isMobile } from "../mobile/device";
 import { MENU, onMenuOpen, registerCommand, registerMenuItems, type MenuEntry } from "./registry";
 import { pickFile } from "./pickFile";
 import "./core";
+import "../ai/menu";
 
 const hasDoc = () => !!doc.value;
 

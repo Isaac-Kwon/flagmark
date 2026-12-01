@@ -16,6 +16,7 @@ import { UpdatesSection, requestSettingsSection } from "./UpdatesSection";
 import { prettySupported } from "../editor-cm/prefs";
 import { coarsePointer } from "../mobile/device";
 import { isPhone } from "../mobile/device";
+import { AiSettingsSection } from "../ai/AiSettingsSection";
 
 // Language names are shown in their own language and are never translated.
 export const LANG_NAMES: Record<Lang, string> = {
@@ -312,6 +313,8 @@ function SettingsBody(props: { close: () => void }) {
             </p>
           )}
         </Section>
+
+        <AiSettingsSection />
 
         <UpdatesSection close={props.close} />
 

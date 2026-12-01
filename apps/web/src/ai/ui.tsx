@@ -1,0 +1,250 @@
+// Shared pieces of the AI dialogs (docs/LLM.md A.4): provider picker, a run hook with streaming + cancel,
+// error messages with setup hints, and the "what will be sent" preview.
+import type { ComponentChildren } from "preact";
+import { signal } from "@preact/signals";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "../app/i18n";
+import { openSettings } from "../settings/SettingsDialog";
+import { AiError, isAbort, mayBeCors } from "./client";
+import { isLoopbackUrl, type AiProvider } from "./config";
+import { aiConfig, defaultProvider, hasKey, providerById } from "./store";
+import { viaShell } from "./transport";
+import "./ai.css";
+
+/** Provider chosen in an AI dialog for this session (null = the default one). */
+const sessionProviderId = signal<string | null>(null);
+
+export function currentProvider(): AiProvider | null {
+  return providerById(sessionProviderId.value) ?? defaultProvider();
+}
+
+/** Settings ▸ AI is asked to scroll into view the next time Settings opens. */
+export const aiSettingsRequest = signal(false);
+
+export function openAiSettings(): void {
+  aiSettingsRequest.value = true;
+  void openSettings();
+}
+
+export function ProviderSelect(props: { disabled?: boolean }) {
+  const cfg = aiConfig.value;
+  const cur = currentProvider();
+  if (cfg.providers.length <= 1) {
+    return cur ? <span class="ai-provider" data-testid="ai-provider">{providerLabel(cur)}</span> : null;
+  }
+  return (
+    <label class="ai-provider">
+      <span class="sr-only">{t("ai.provider", "Provider")}</span>
+      <select
+        class="field field--sm"
+        data-testid="ai-provider"
+        disabled={props.disabled}
+        value={cur?.id ?? ""}
+        onChange={(e) => (sessionProviderId.value = (e.currentTarget as HTMLSelectElement).value)}
+      >
+        {cfg.providers.map((p) => (
+          <option value={p.id} key={p.id}>
+            {providerLabel(p)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function providerLabel(p: AiProvider): string {
+  return p.model ? `${p.name} · ${p.model}` : p.name;
+}
+
+export interface RunState {
+  running: boolean;
+  /** Streamed text so far (plain-text tasks). */
+  text: string;
+  error: AiError | null;
+  usage: { model: string; input: number; output: number } | null;
+  /** Progress line for multi-request tasks ("Part 2 of 5"). */
+  progress: string | null;
+}
+
+const idle: RunState = { running: false, text: "", error: null, usage: null, progress: null };
+
+export interface RunControls {
+  signal: AbortSignal;
+  onText: (text: string) => void;
+  setProgress: (p: string | null) => void;
+  addUsage: (u: { model: string; input: number; output: number } | null) => void;
+}
+
+/** Runs one AI task at a time; cancels it when the dialog unmounts. */
+export function useAiRun() {
+  const [state, setState] = useState<RunState>(idle);
+  const ctrl = useRef<AbortController | null>(null);
+  useEffect(() => () => ctrl.current?.abort(), []);
+
+  async function run<T>(task: (c: RunControls) => Promise<T>): Promise<T | null> {
+    ctrl.current?.abort();
+    const ac = new AbortController();
+    ctrl.current = ac;
+    setState({ ...idle, running: true });
+    const live = () => ctrl.current === ac;
+    try {
+      const out = await task({
+        signal: ac.signal,
+        onText: (text) => live() && setState((s) => ({ ...s, text })),
+        setProgress: (progress) => live() && setState((s) => ({ ...s, progress })),
+        addUsage: (u) =>
+          u &&
+          live() &&
+          setState((s) => ({
+            ...s,
+            usage: s.usage ? { model: u.model, input: s.usage.input + u.input, output: s.usage.output + u.output } : u,
+          })),
+      });
+      if (live()) setState((s) => ({ ...s, running: false, progress: null }));
+      return out;
+    } catch (e) {
+      if (live()) {
+        const err = e instanceof AiError ? e : isAbort(e) ? new AiError("aborted", "Cancelled") : new AiError("badResponse", String((e as Error)?.message ?? e));
+        setState((s) => ({ ...s, running: false, progress: null, error: err }));
+      }
+      return null;
+    } finally {
+      if (live()) ctrl.current = null;
+    }
+  }
+
+  return {
+    state,
+    run,
+    cancel: () => ctrl.current?.abort(),
+    reset: () => setState(idle),
+  };
+}
+
+/** Human message for an AI error, with setup hints where they help. */
+export function AiErrorView(props: { error: AiError; provider: AiProvider | null }) {
+  const { error: e, provider: p } = props;
+  if (e.kind === "aborted") return <p class="ai-note" data-testid="ai-cancelled">{t("ai.cancelled", "Cancelled.")}</p>;
+  let msg: ComponentChildren;
+  switch (e.kind) {
+    case "config":
+      msg = (
+        <>
+          {t("ai.err.config", "This provider is not set up completely (address, model or API key).")}{" "}
+          <button type="button" class="btn btn--link" onClick={openAiSettings}>
+            {t("ai.openSettings", "Open AI settings")}
+          </button>
+        </>
+      );
+      break;
+    case "auth":
+      msg = t("ai.err.auth", "The server rejected the API key ({detail}).", { detail: e.message });
+      break;
+    case "refusal":
+      msg = t("ai.err.refusal", "The model declined this request.");
+      break;
+    case "http":
+      msg = t("ai.err.http", "The server returned an error: {detail}", { detail: e.message });
+      break;
+    case "badResponse":
+      msg = t("ai.err.bad", "Unexpected answer: {detail}", { detail: e.message });
+      break;
+    default:
+      msg = t("ai.err.network", "Could not reach the server ({detail}).", { detail: e.message });
+  }
+  return (
+    <div class="ai-error" role="alert" data-testid="ai-error">
+      <p>{msg}</p>
+      {p && mayBeCors(e, p) && <NetworkHints provider={p} />}
+    </div>
+  );
+}
+
+/** Browser-only reasons a local server is unreachable (A.3). */
+export function NetworkHints(props: { provider: AiProvider }) {
+  const origin = typeof location !== "undefined" ? location.origin : "";
+  const p = props.provider;
+  let plainHttpRemote = false;
+  try {
+    plainHttpRemote = new URL(p.baseUrl).protocol === "http:" && !isLoopbackUrl(p.baseUrl);
+  } catch {
+    /* invalid URL: the config check reports it */
+  }
+  if (viaShell) return null;
+  return (
+    <div class="ai-hints" data-testid="ai-cors-hint">
+      {plainHttpRemote ? (
+        <p>{t("ai.hint.plainHttp", "This page can reach plain http:// servers only on this computer (localhost). Use an https:// address, or the desktop app.")}</p>
+      ) : (
+        <>
+          <p>{t("ai.hint.cors", "A local server has to allow this page's address. Start it with:")}</p>
+          <pre class="ai-pre">{`# Ollama\nOLLAMA_ORIGINS=${origin}\n\n# LocalAI\nCORS=true\nCORS_ALLOW_ORIGINS=${origin}`}</pre>
+          <p>{t("ai.hint.lna", "The browser may also ask whether this site may access devices on your local network: allow it.")}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function UsageLine(props: { usage: RunState["usage"] }) {
+  const u = props.usage;
+  if (!u) return null;
+  return (
+    <p class="ai-usage" data-testid="ai-usage">
+      {t("ai.usage", "{model} · {input} input / {output} output tokens", { model: u.model, input: u.input.toLocaleString(), output: u.output.toLocaleString() })}
+    </p>
+  );
+}
+
+/** Collapsed view of exactly what goes to the provider. */
+export function SentPreview(props: { provider: AiProvider | null; text: string }) {
+  let host = "";
+  try {
+    host = props.provider ? new URL(props.provider.baseUrl).host : "";
+  } catch {
+    host = props.provider?.baseUrl ?? "";
+  }
+  return (
+    <details class="ai-sent" data-testid="ai-sent">
+      <summary>{t("ai.sent", "What will be sent to {host}", { host: host || "?" })}</summary>
+      <pre class="ai-pre">{props.text}</pre>
+    </details>
+  );
+}
+
+/** Running indicator with a Cancel button. */
+export function RunningLine(props: { state: RunState; cancel: () => void }) {
+  if (!props.state.running) return null;
+  return (
+    <div class="ai-running" data-testid="ai-running">
+      <span class="ai-spinner" aria-hidden="true" />
+      <span>{props.state.progress ?? t("ai.working", "Working…")}</span>
+      <button type="button" class="btn btn--sm" data-testid="ai-cancel" onClick={props.cancel}>
+        {t("common.cancel", "Cancel")}
+      </button>
+    </div>
+  );
+}
+
+/** Shown instead of a task when no usable provider is configured. */
+/** Narrowing in one direction only: false does not mean null (a provider without model or key is not usable). */
+export function providerUsable(p: AiProvider | null): boolean {
+  return !!p && !!p.model && !!p.baseUrl && (p.adapter !== "anthropic" || hasKey(p));
+}
+
+export function NeedsProvider(props: { provider: AiProvider | null }) {
+  const p = props.provider;
+  if (providerUsable(p)) return null;
+  return (
+    <div class="ai-error" data-testid="ai-needs-provider">
+      <p>
+        {p
+          ? t("ai.needsKey", "{name} needs a model and, for Claude, an API key.", { name: p.name })
+          : t("ai.needsProvider", "No AI provider is set up yet.")}
+      </p>
+      <button type="button" class="btn" onClick={openAiSettings}>
+        {t("ai.openSettings", "Open AI settings")}
+      </button>
+    </div>
+  );
+}
