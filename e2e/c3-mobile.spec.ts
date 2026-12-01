@@ -317,6 +317,27 @@ test.describe("iPhone 15 (phone layout)", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("update modal opens above the notes sheet while a PDF is open", async ({ page, context, request, browserName }) => {
+    // Routes do not see service-worker-controlled requests in WebKit (see update.spec.ts).
+    test.skip(browserName !== "chromium", "release simulation needs route interception (Chromium)");
+    const m = (await (await request.get("release-manifest.json")).json()) as { version: string; build: string; notes: unknown[] };
+    await context.route(/\/pdf-reviewer\/release-manifest\.json(\?|$)/, (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m, version: "99.0.0", build: "0123456789ab" }) }),
+    );
+    await openFixture(page, "ko-xelatex.pdf");
+    await page.getByRole("button", { name: "Make the notes sheet larger" }).click();
+    await expect(sheet(page)).toHaveAttribute("data-snap", "half");
+    await page.getByTestId("menu-button").click();
+    await page.locator('.menu-sheet [data-cmd="help.updates"]').click();
+    await page.getByTestId("update-check").click();
+    await page.getByTestId("update-button").click();
+    const modal = page.getByTestId("update-modal");
+    await expect(modal).toBeVisible();
+    // Not just laid out but on top: a trial click fails when another element (the sheet) would get the tap.
+    await modal.getByTestId("update-next").click({ trial: true, timeout: 5_000 });
+    expect(await modal.evaluate((el) => !!el.closest(".menubar"))).toBe(false);
+  });
+
   test("drag moves the sheet by transform and settles at a snap height", async ({ page }) => {
     await openFixture(page, "ko-xelatex.pdf");
     const s = sheet(page);

@@ -574,7 +574,10 @@ function PhoneMenu() {
   };
 
   let n = 0;
+  // The update modal is a sibling of the bar, not inside it: the fixed bar is a stacking context below the notes
+  // sheet (menu.css), so a modal inside it would open hidden behind the sheet whenever a PDF is open.
   return (
+    <>
     <header class={open ? "menubar menubar--phone is-open" : "menubar menubar--phone"} data-testid="menubar">
       <button
         ref={btnRef}
@@ -638,7 +641,8 @@ function PhoneMenu() {
           </div>
         </>
       )}
-      <UpdateModalHost />
     </header>
+    <UpdateModalHost />
+    </>
   );
 }

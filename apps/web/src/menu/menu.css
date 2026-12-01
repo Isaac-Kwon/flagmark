@@ -118,7 +118,7 @@
   height: calc(var(--menubar-h) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px);
 }
 .menubar--phone.is-open { z-index: var(--z-menu); }
-.menubar--phone + .app { margin-top: calc(var(--menubar-h) + env(safe-area-inset-top, 0px)); }
+.menubar--phone ~ .app { margin-top: calc(var(--menubar-h) + env(safe-area-inset-top, 0px)); }
 .menubar--phone .menubar-item { height: calc(var(--menubar-h) - 2px); min-width: calc(var(--menubar-h) + 6px); justify-content: center; }
 .menu-sheet-backdrop { position: fixed; inset: 0; z-index: var(--z-menu); }
 .menu.menu-sheet {
