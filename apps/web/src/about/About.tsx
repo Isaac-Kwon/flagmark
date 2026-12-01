@@ -5,6 +5,8 @@ import { openDialog } from "../notes/dialog";
 import { electronShell } from "../platform/electron";
 import { openGuide } from "../onboarding/Guide";
 import { openSettings } from "../settings/SettingsDialog";
+import { formatReleased } from "../pwa/manifest";
+import ossList from "virtual:oss-list";
 
 // Language names are shown in their own language and are never translated.
 const LANG_NAMES: Record<Lang, string> = {
@@ -20,12 +22,41 @@ const LANG_NAMES: Record<Lang, string> = {
 
 const NOTICES_URL = `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.txt`;
 
+const REPO_OWNER = "Isaac-Kwon";
+const REPO_NAME = "pdf-reviewer";
+const WEBSITE = "https://www.isaack.dev";
+// GitHub star button (ghbtns.com, allowed by frame-src in build/csp.ts). No count: its count request
+// (JSONP to api.github.com) is refused by GitHub, and leaving it out keeps the button to one request.
+const STAR_BUTTON_URL = `https://ghbtns.com/github-btn.html?user=${REPO_OWNER}&repo=${REPO_NAME}&type=star&size=large`;
+
+const metaContent = (name: string): string | null => {
+  const v = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
+  // Unstamped placeholders ("__…__") mean a dev server page.
+  return v && !v.startsWith("__") ? v : null;
+};
+
 /** Web app version from <meta name="app-version"> (injected at build time, §12.3). */
 export function webVersion(): string {
-  return document.querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content || "dev";
+  return metaContent("app-version") || "dev";
+}
+
+/**
+ * Build time and short build id from <meta name="app-released"> / <meta name="app-build">, e.g. "2026-12-01 14:03 · 3fa9c1e".
+ * The build id is a content hash of the release files, not a git commit (see buildCommit).
+ */
+export function buildInfo(): string {
+  const parts = [formatReleased(metaContent("app-released")), metaContent("app-build")?.slice(0, 7) ?? ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "dev";
+}
+
+/** Full git commit SHA of the build from <meta name="app-commit">, or null (dev server, or built outside git). */
+export function buildCommit(): string | null {
+  const v = metaContent("app-commit");
+  return v && /^[0-9a-f]{40}$/.test(v) ? v : null;
 }
 
 export function openAbout(): Promise<null | true> {
+  const commit = buildCommit();
   return openDialog<true>(
     t("about.title", "About PDF Reviewer"),
     (close) => (
@@ -47,7 +78,51 @@ export function openAbout(): Promise<null | true> {
                 )}
               </p>
             </div>
+            {navigator.onLine && (
+              <iframe
+                class="about-star"
+                src={STAR_BUTTON_URL}
+                title={t("about.star", "Star PDF Reviewer on GitHub")}
+                data-testid="about-star"
+                width="76"
+                height="30"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+              />
+            )}
           </div>
+          <dl class="about-info" data-testid="about-info">
+            <dt>{t("about.author", "Author")}</dt>
+            <dd>Minjae Isaac Kwon</dd>
+            <dt>{t("about.affiliation", "Affiliation")}</dt>
+            <dd>Dipartimento di Fisica, Università degli Studi di Torino</dd>
+            <dt>{t("about.website", "Website")}</dt>
+            <dd>
+              <a class="about-link" href={WEBSITE} target="_blank" rel="noopener noreferrer">
+                {WEBSITE}
+              </a>
+            </dd>
+            <dt>{t("about.licenseLabel", "License")}</dt>
+            <dd>MIT · Copyright (c) 2026 Minjae Isaac Kwon</dd>
+            <dt>{t("about.versionLabel", "Version")}</dt>
+            <dd data-testid="about-info-version">
+              {webVersion()}
+              {electronShell && ` (${t("about.shellVersion", "Desktop app {v}", { v: electronShell.shellVersion })})`}
+            </dd>
+            <dt>{t("about.build", "Build")}</dt>
+            <dd data-testid="about-build">{buildInfo()}</dd>
+            {commit && (
+              <>
+                <dt>{t("about.commit", "Commit")}</dt>
+                <dd data-testid="about-commit">
+                  <a class="about-link" href={`https://github.com/${REPO_OWNER}/${REPO_NAME}/commit/${commit}`} target="_blank" rel="noopener noreferrer">
+                    {commit.slice(0, 7)}
+                  </a>
+                </dd>
+              </>
+            )}
+          </dl>
           <div class="about-rows">
             <div class="about-row">
               <label for="about-lang">{t("about.language", "Language")}</label>
@@ -68,7 +143,28 @@ export function openAbout(): Promise<null | true> {
               </button>
             </div>
           </div>
-          <p>{t("about.license", "License: MIT. Copyright (c) 2026 Minjae Isaac Kwon")}</p>
+          <h3 class="about-h">{t("about.oss", "Open-source software used")}</h3>
+          <div class="about-oss">
+            <table data-testid="about-oss">
+              <thead>
+                <tr>
+                  <th scope="col">{t("about.ossLibrary", "Library")}</th>
+                  <th scope="col">{t("about.licenseLabel", "License")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ossList.map((o) => (
+                  <tr>
+                    <td>
+                      {o.name}
+                      {o.version && <span class="about-oss-ver"> {o.version}</span>}
+                    </td>
+                    <td>{o.license}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p>
             <a class="about-link" href={NOTICES_URL} target="_blank" rel="noopener noreferrer">
               {t("about.notices", "Third-party notices (THIRD_PARTY_NOTICES.txt)")}

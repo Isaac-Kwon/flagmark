@@ -14,6 +14,18 @@ test("About dialog from the menubar (Help ▸ About) and the notes pane", async 
   await expect(dlg).toContainText(/never leave this device/);
   await expect(dlg).toContainText(/same domain are not isolated/);
   await expect(dlg).toContainText(/export a \.md file and import it/);
+  const info = dlg.getByTestId("about-info");
+  await expect(info).toContainText("Minjae Isaac Kwon");
+  await expect(info).toContainText("Dipartimento di Fisica, Università degli Studi di Torino");
+  await expect(info.getByRole("link", { name: "https://www.isaack.dev" })).toHaveAttribute("href", "https://www.isaack.dev");
+  await expect(dlg.getByTestId("about-info-version")).toContainText(version!);
+  const build = (await page.locator('meta[name="app-build"]').getAttribute("content"))!.slice(0, 7);
+  await expect(dlg.getByTestId("about-build")).toContainText(new RegExp(`^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} · ${build}$`));
+  const oss = dlg.getByTestId("about-oss");
+  await expect(oss.getByRole("row", { name: /^preact 11\./ })).toContainText("MIT");
+  await expect(oss.getByRole("row", { name: /^pdf\.js \(pdfjs-dist\)/ })).toContainText("Apache-2.0");
+  await expect(oss.getByRole("row", { name: /^Pretendard/ })).toContainText("OFL-1.1");
+  await expect(dlg.getByTestId("about-star")).toHaveAttribute("src", /^https:\/\/ghbtns\.com\/github-btn\.html\?user=Isaac-Kwon&repo=pdf-reviewer&type=star/);
   const href = await dlg.getByRole("link", { name: /Third-party notices/ }).getAttribute("href");
   expect(href).toBe("/pdf-reviewer/THIRD_PARTY_NOTICES.txt");
   const txt = await (await request.get(href!)).text();

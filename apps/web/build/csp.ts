@@ -10,6 +10,8 @@ export const CSP = [
   "font-src 'self' blob: data:",
   "style-src 'self' 'unsafe-inline'",
   "connect-src 'self' https: blob: data:",
+  // GitHub star button in the About dialog (an iframe from ghbtns.com, loaded only while About is open).
+  "frame-src https://ghbtns.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",

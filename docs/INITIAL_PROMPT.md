@@ -413,6 +413,7 @@ line 30-32
   font-src 'self' blob: data:;
   style-src 'self' 'unsafe-inline';
   connect-src 'self' https: blob: data:;
+  frame-src https://ghbtns.com;
   object-src 'none';
   base-uri 'self';
   form-action 'none'
@@ -420,9 +421,10 @@ line 30-32
   - `wasm-unsafe-eval`은 pdf.js의 wasm 이미지 디코더용, `blob:`/`data:`는 pdf.js가 만드는 이미지와 폰트용이다.
   - `style-src 'unsafe-inline'`은 pdf.js 텍스트 레이어와 CodeMirror의 동적 스타일용이다.
   - `connect-src https:`는 `#pdf=` 링크로 다른 사이트의 PDF를 받기 위한 것이다.
+  - `frame-src https://ghbtns.com`은 정보(About) 창의 GitHub 별 버튼(iframe)용이다. 정보 창을 열었을 때만, 온라인일 때만 불러온다. PDF와 메모는 보내지 않는다.
   - 정확히 필요한 범위는 빌더가 확인해서 줄인다. **E2E에서 "CSP 위반 0건"을 검사한다**(§11).
 - 메모나 가져온 `.md`를 HTML로 렌더하지 않는다. 장식(§8.1)은 DOM을 직접 만들고 `innerHTML`을 쓰지 않는다.
-- 분석 도구, 외부 폰트/CDN 요청 금지. 의존성은 전부 번들.
+- 분석 도구, 외부 폰트/CDN 요청 금지. 의존성은 전부 번들. 예외는 위의 GitHub 별 버튼 하나다.
 - PDF 첨부 JSON(§10)은 스키마를 검증한 뒤에만 사용. 실패하면 무시.
 - **링크로 열기**(C3): `#pdf=<URL>`. 쿼리가 아니라 fragment를 쓰는 이유는 호스팅 서버 로그에 남지 않게 하려는 것이다.
   - 가져오기 전에 **호스트를 보여 주고 확인받는다.**
@@ -965,7 +967,7 @@ PWA 샌드박스에서는 어렵거나 불가능한 것들:
   - **`pdfjs-dist` 안에 든 것**: pdf.js(Apache-2.0), cMaps, 표준 폰트, wasm 디코더 각각의 라이선스. npm 라이선스 도구는 이것들을 잡지 못하므로 직접 포함한다. pdf.js 배포물에 NOTICE 파일이 있는지는 확인 필요.
   - CodeMirror(MIT).
   - Electron 설치본: Electron/Chromium 라이선스 파일(`LICENSES.chromium.html`)을 포함.
-- 앱의 "정보" 화면에 버전(웹/셸), 라이선스, 고지 링크.
+- 앱의 "정보" 화면에 만든 사람(Minjae Isaac Kwon), 소속(Dipartimento di Fisica, Università degli Studi di Torino), 웹사이트(https://www.isaack.dev), 라이선스, 버전(웹/셸), 빌드(배포 시각 · 빌드 id), GitHub 별 버튼, 사용한 오픈소스 소프트웨어 표(라이브러리, 라이선스; `THIRD_PARTY_NOTICES`와 같은 스크립트가 만든다), 고지 링크.
 
 ### 12.8 인수 기준 (배포/업데이트)
 

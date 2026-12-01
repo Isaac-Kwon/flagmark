@@ -119,6 +119,17 @@
 .about-row--btns { justify-content: flex-start; flex-wrap: wrap; border-bottom: 0; }
 .about-link { color: var(--accent-text); text-underline-offset: 2px; }
 .about-link:hover { text-decoration-thickness: 2px; }
+.about-star { margin-left: auto; align-self: flex-start; border: 0; overflow: hidden; color-scheme: normal; flex: none; }
+.about-info { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-3); }
+.about-info dt { color: var(--text-muted); }
+.about-info dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.about-h { font-size: var(--fs-md); font-weight: var(--fw-semibold); margin: var(--space-3) 0 var(--space-2); }
+.about-oss { max-height: 220px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: var(--space-2); }
+.about-oss table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.about-oss th, .about-oss td { text-align: left; padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); vertical-align: top; }
+.about-oss th { position: sticky; top: 0; background: var(--surface-raised); font-weight: var(--fw-semibold); }
+.about-oss tr:last-child td { border-bottom: 0; }
+.about-oss-ver { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .about-privacy { display: flex; align-items: flex-start; gap: var(--space-2); margin-bottom: var(--space-2); }
 .about-privacy .icon { color: var(--success-text); margin-top: 3px; }
 .about-privacy p { margin: 0; }

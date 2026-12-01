@@ -27,6 +27,11 @@ export const test = base.extend<{
   issues: [
     async ({ context, page }, use) => {
       const issues = { csp: [] as string[], errors: [] as string[], allow: [] as RegExp[] };
+      // The About dialog's GitHub star button (an iframe from ghbtns.com): stubbed so tests stay offline and its
+      // star-count request to api.github.com (rate limited) cannot add console errors. The CSP frame-src still applies.
+      await context.route("https://ghbtns.com/**", (r) =>
+        r.fulfill({ contentType: "text/html", body: "<!doctype html><title>star</title><a href='#'>Star</a>" }),
+      );
       await context.exposeBinding("__reportCsp", (_src, msg: string) => void issues.csp.push(msg));
       await context.addInitScript(() => {
         addEventListener("securitypolicyviolation", (e) => {
