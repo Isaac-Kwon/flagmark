@@ -92,6 +92,47 @@ test.describe("page scroll mode", () => {
   });
 });
 
+test("continuous scroll: a click on a page in view picks it for the notes, and it sticks while it stays in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openFixture(page, "ko-xelatex.pdf");
+  for (let i = 0; i < 4; i++) await runMenu(page, "view", "view.zoomOut");
+  await page.waitForTimeout(500);
+  await expect(notesPageLabel(page)).toHaveText(/^1p/);
+  const container = page.locator(".prPdf__container");
+  // The last page that shows at least 40 px inside the pane (not the center page 1).
+  const pick = await page.evaluate(() => {
+    const c = document.querySelector<HTMLElement>(".prPdf__container")!.getBoundingClientRect();
+    let best: { n: number; x: number; y: number } | null = null;
+    for (const p of document.querySelectorAll<HTMLElement>(".pdfViewer .page")) {
+      const r = p.getBoundingClientRect();
+      const top = Math.max(r.top, c.top);
+      const bottom = Math.min(r.bottom, c.bottom);
+      if (bottom - top >= 40) best = { n: Number(p.dataset.pageNumber), x: (r.left + r.right) / 2, y: (top + bottom) / 2 };
+    }
+    return best!;
+  });
+  expect(pick.n).toBeGreaterThan(1);
+  const top0 = await container.evaluate((c) => c.scrollTop);
+  await page.mouse.click(pick.x, pick.y);
+  await expect(notesPageLabel(page)).toHaveText(new RegExp(`^${pick.n}p`));
+  await page.waitForTimeout(500);
+  expect(await container.evaluate((c) => c.scrollTop)).toBe(top0);
+
+  // A small scroll keeps the clicked page; scrolling it out of view hands the notes back to the center page.
+  await container.evaluate((c) => (c.scrollTop += 10));
+  await page.waitForTimeout(600);
+  await expect(notesPageLabel(page)).toHaveText(new RegExp(`^${pick.n}p`));
+  await container.evaluate((c) => (c.scrollTop = c.scrollHeight));
+  await page.waitForTimeout(600);
+  const stillVisible = await page.evaluate((n) => {
+    const c = document.querySelector<HTMLElement>(".prPdf__container")!.getBoundingClientRect();
+    const r = document.querySelector<HTMLElement>(`.pdfViewer .page[data-page-number="${n}"]`)!.getBoundingClientRect();
+    return r.bottom > c.top && r.top < c.bottom;
+  }, pick.n);
+  if (!stillVisible) await expect(notesPageLabel(page)).not.toHaveText(new RegExp(`^${pick.n}p`));
+  else await expect(notesPageLabel(page)).toHaveText(new RegExp(`^${pick.n}p`));
+});
+
 test.describe("two-page spreads", () => {
   async function setSpread(page: Page, mode: "none" | "odd" | "even") {
     await runMenu(page, "view", `view.spread.${mode}`);
@@ -155,14 +196,23 @@ test.describe("two-page spreads", () => {
     await expect.poll(async () => (await rects(page, 4))?.left ?? 0).toBeGreaterThan(0);
     await expect(pdfPageInput(page)).toHaveValue("3");
 
-    // PageUp / PageDown in the notes editor also move a spread: 3 -> 1 -> 3 (never the right page 2).
+    // Notes are per page: PageDown / PageUp in the notes editor move one page, the PDF keeps the 3-4 spread.
+    const scrollTop = () => page.locator(".prPdf__container").evaluate((c) => c.scrollTop);
+    await page.waitForTimeout(500);
+    const top34 = await scrollTop();
     await page.locator("textarea.notes-editor").focus();
-    await page.keyboard.press("PageUp");
-    await expect(notesPageLabel(page)).toHaveText(/^1p/);
-    await expect(pdfPageInput(page)).toHaveValue("1");
     await page.keyboard.press("PageDown");
+    await expect(notesPageLabel(page)).toHaveText(/^4p/);
+    await page.keyboard.press("PageUp");
     await expect(notesPageLabel(page)).toHaveText(/^3p/);
-    await expect(pdfPageInput(page)).toHaveValue("3");
+
+    // A click on the right page picks it for the notes; the PDF does not move.
+    const r4 = (await rects(page, 4))!;
+    await page.mouse.click((r4.left + r4.right) / 2, Math.min(r4.bottom - 20, (r4.top + r4.bottom) / 2));
+    await expect(notesPageLabel(page)).toHaveText(/^4p/);
+    await page.waitForTimeout(500);
+    expect(await scrollTop()).toBe(top34);
+    await expect(notesPageLabel(page)).toHaveText(/^4p/);
 
     // Go to page 5 (last, alone).
     await pdfPageInput(page).fill("5");

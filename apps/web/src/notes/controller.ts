@@ -10,8 +10,6 @@ import { adjacentPageWithNotes } from "./pure";
 import { pagesWithNotes } from "../app/state";
 import { isPhone } from "../mobile/device";
 import { sheetSnap } from "../mobile/sheetState";
-import { effectivePdfSpread, stepSpread } from "../pdf/spread";
-
 /** Bumped when notes were changed from outside the editor (import, out-of-range moves) so the editor reloads. */
 export const externalRevision = signal(0);
 
@@ -101,13 +99,12 @@ export async function goToPage(page: number, source: "notes" | "quote" = "notes"
   setCurrentPage(page, source);
 }
 
-/** Next / previous page; with two-page spreads, the first page of the next / previous spread like the PDF pane. */
+/** Next / previous page. Notes are per page, so this is one page even in two-page PDF views (§6). */
 export async function goPageDelta(delta: 1 | -1): Promise<void> {
   const cur = currentPage.peek().page;
-  const n = doc.peek()?.numPages ?? 0;
-  if (cur + delta < 1 || (n > 0 && cur + delta > n)) return;
-  const target = stepSpread(cur, delta, effectivePdfSpread(), n);
-  if (target === cur) return;
+  const n = doc.peek()?.numPages || Infinity;
+  const target = cur + delta;
+  if (target < 1 || target > n) return;
   await goToPage(target);
 }
 
