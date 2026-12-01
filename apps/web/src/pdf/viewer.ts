@@ -11,6 +11,7 @@ import { isPhone, isTablet } from "../mobile/device";
 import { installPdfRecall } from "../recall/pdfRecall";
 import { settings } from "../settings/store";
 import type { PdfScrollMode, PdfSpreadMode } from "../settings/schema";
+import { effectivePdfSpread, spreadRowStart, stepSpread } from "./spread";
 
 /** Line number overlay toggle (§3). Default off on small touch devices (§2.3). */
 export const lineOverlayEnabled = signal(!isSmallTouchDevice());
@@ -23,11 +24,6 @@ export interface OutlineNode {
   bold: boolean;
   italic: boolean;
   children: OutlineNode[];
-}
-
-/** Spread mode in effect: the iPhone layout is always single page (§2.3), whatever the setting says. */
-export function effectivePdfSpread(): PdfSpreadMode {
-  return isPhone.value ? "none" : settings.value.pdfSpread;
 }
 
 export type FindStatus = "idle" | "pending" | "found" | "notfound" | "wrapped";
@@ -203,23 +199,17 @@ export class PdfViewerController {
     return !!this.viewer && !!this.pdfjs && this.viewer.scrollMode === this.pdfjs.viewer.ScrollMode.PAGE;
   }
 
-  /** First page of the row (spread) that contains `page`. */
-  rowStart(page: number): number {
-    const mode = this.viewer?.spreadMode;
+  /** Spread mode the pdf.js viewer is laid out in right now. */
+  private spreadMode(): PdfSpreadMode {
     const SM = this.pdfjs?.viewer.SpreadMode;
-    if (!SM || mode === SM.NONE || mode === undefined) return page;
-    if (mode === SM.ODD) return page % 2 === 1 ? page : page - 1;
-    return page === 1 ? 1 : page % 2 === 0 ? page : page - 1;
+    const mode = this.viewer?.spreadMode;
+    if (!SM || mode === undefined) return "none";
+    return mode === SM.ODD ? "odd" : mode === SM.EVEN ? "even" : "none";
   }
 
-  /** Last page of the row (spread) that contains `page`. */
-  rowEnd(page: number): number {
-    const SM = this.pdfjs?.viewer.SpreadMode;
-    const mode = this.viewer?.spreadMode;
-    if (!SM || mode === SM.NONE || mode === undefined) return page;
-    const start = this.rowStart(page);
-    if (mode === SM.EVEN && start === 1) return 1;
-    return Math.min(start + 1, this.pagesCount);
+  /** First page of the row (spread) that contains `page`. */
+  rowStart(page: number): number {
+    return spreadRowStart(page, this.spreadMode());
   }
 
   /** Wheel in page mode: at the end of the page a further wheel turn flips to the next / previous page. */
@@ -503,9 +493,7 @@ export class PdfViewerController {
   stepPage(delta: number): void {
     if (!this.viewer) return;
     // One page, or one spread (two-page views), further.
-    const here = this.centerPage();
-    const raw = delta > 0 ? this.rowEnd(here) + delta : this.rowStart(this.rowStart(here) + delta);
-    const target = this.rowStart(Math.max(1, Math.min(raw, this.viewer.pagesCount)));
+    const target = stepSpread(this.centerPage(), delta > 0 ? 1 : -1, this.spreadMode(), this.viewer.pagesCount);
     setCurrentPage(target, "pdf-nav");
     // If the shared page did not change (already there), still bring the page top into view.
     if (this.centerPage() !== target) this.scrollToPage(target);

@@ -155,6 +155,15 @@ test.describe("two-page spreads", () => {
     await expect.poll(async () => (await rects(page, 4))?.left ?? 0).toBeGreaterThan(0);
     await expect(pdfPageInput(page)).toHaveValue("3");
 
+    // PageUp / PageDown in the notes editor also move a spread: 3 -> 1 -> 3 (never the right page 2).
+    await page.locator("textarea.notes-editor").focus();
+    await page.keyboard.press("PageUp");
+    await expect(notesPageLabel(page)).toHaveText(/^1p/);
+    await expect(pdfPageInput(page)).toHaveValue("1");
+    await page.keyboard.press("PageDown");
+    await expect(notesPageLabel(page)).toHaveText(/^3p/);
+    await expect(pdfPageInput(page)).toHaveValue("3");
+
     // Go to page 5 (last, alone).
     await pdfPageInput(page).fill("5");
     await pdfPageInput(page).press("Enter");
