@@ -1,18 +1,32 @@
 // User-defined format of the email version (email.ts). A format is a set of small text templates; the app's GUI
 // builder edits the same templates as tokens (parseTemplate / serializeTemplate), so the two views stay in sync.
 //
+// Every comment falls into exactly one CASE, and each case has its own template:
+//   quoteLines    a quote, and the PDF's printed line numbers were found for it (and are switched on)
+//   quoteNoLines  a quote without printed line numbers
+//   areaItem      no quote: a marked area of a page without text
+//   pageItem      no quote: a page comment (text before the first quote of a page)
+// ("No quote, with line numbers" cannot happen: line numbers are found through the quote.)
+//
 // Template syntax:
 //   {name}          a field, e.g. {page}, {quote}, {comment} (see EMAIL_FIELDS); unknown names stay literal
-//   [[ ... ]]       optional part (within one line, no "]]" inside): dropped when a field inside is empty, e.g. "[[, {lines}]]"
+//   [[ ... ]]       optional part (within one line, no "]]" inside): dropped when a field inside is empty, e.g. "[[: {comment}]]"
 //   {{  }}          literal braces
 // A template line that renders to nothing but whitespace is dropped (an intentionally blank template line is kept).
 // A multi-line value (a comment) continues on the next lines with a hanging indent: as many spaces as the text in
 // front of the field on its line.
 
+export type EmailCase = "quoteLines" | "quoteNoLines" | "areaItem" | "pageItem";
+export const EMAIL_CASES: readonly EmailCase[] = ["quoteLines", "quoteNoLines", "areaItem", "pageItem"];
+
 export interface EmailFormat {
-  /** One comment with a quote. */
-  quoteItem: string;
-  /** A page comment (text before the first quote of a page). */
+  /** Comment with a quote and printed line numbers. */
+  quoteLines: string;
+  /** Comment with a quote, no printed line numbers. */
+  quoteNoLines: string;
+  /** Comment on a marked area without text (no quote). */
+  areaItem: string;
+  /** Page comment (no quote). */
   pageItem: string;
   /** `{lines}` for one printed line. */
   lineSingle: string;
@@ -26,12 +40,14 @@ export interface EmailFormat {
   blankLineBetween: boolean;
 }
 
-export type EmailTemplateKey = "quoteItem" | "pageItem" | "lineSingle" | "lineRange" | "header" | "footer";
-export const EMAIL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = ["quoteItem", "pageItem", "lineSingle", "lineRange", "header", "footer"];
+export type EmailTemplateKey = EmailCase | "lineSingle" | "lineRange" | "header" | "footer";
+export const EMAIL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = [...EMAIL_CASES, "lineSingle", "lineRange", "header", "footer"];
 
-/** Fields offered for each template (the builder's palette). Every field can be used anywhere; others are empty. */
+/** Fields that have a value in each template (the builder's palette). Others render empty there. */
 export const EMAIL_FIELDS: Record<EmailTemplateKey, readonly string[]> = {
-  quoteItem: ["n", "page", "lines", "quote", "comment", "area", "start", "end"],
+  quoteLines: ["n", "page", "lines", "quote", "comment", "start", "end"],
+  quoteNoLines: ["n", "page", "quote", "comment"],
+  areaItem: ["n", "page", "area", "comment"],
   pageItem: ["n", "page", "comment"],
   lineSingle: ["start"],
   lineRange: ["start", "end"],
@@ -41,7 +57,9 @@ export const EMAIL_FIELDS: Record<EmailTemplateKey, readonly string[]> = {
 export const ALL_EMAIL_FIELDS: readonly string[] = ["n", "page", "lines", "start", "end", "quote", "comment", "area", "file", "reviewer", "date", "count"];
 
 export const DEFAULT_EMAIL_FORMAT: EmailFormat = {
-  quoteItem: '{n}. p. {page}[[, {lines}]][[, marked area ({area})]][[: "{quote}"]]\n   {comment}',
+  quoteLines: '{n}. p. {page}, {lines}: "{quote}"\n   {comment}',
+  quoteNoLines: '{n}. p. {page}: "{quote}"\n   {comment}',
+  areaItem: "{n}. p. {page}, marked area ({area})\n   {comment}",
   pageItem: "{n}. p. {page}: {comment}",
   lineSingle: "l. {start}",
   lineRange: "ll. {start}–{end}",
@@ -60,7 +78,9 @@ export const EMAIL_PRESETS: readonly EmailPreset[] = [
   {
     id: "reply",
     format: {
-      quoteItem: "Page {page}[[, {lines}]][[ (marked area, {area})]]:\n[[> {quote}]]\n{comment}",
+      quoteLines: "Page {page}, {lines}:\n> {quote}\n{comment}",
+      quoteNoLines: "Page {page}:\n> {quote}\n{comment}",
+      areaItem: "Page {page} (marked area, {area}):\n{comment}",
       pageItem: "Page {page}:\n{comment}",
       lineSingle: "line {start}",
       lineRange: "lines {start}–{end}",
@@ -72,7 +92,9 @@ export const EMAIL_PRESETS: readonly EmailPreset[] = [
   {
     id: "compact",
     format: {
-      quoteItem: '- p{page}[[ {lines}]][[ ({area})]][[ "{quote}"]][[: {comment}]]',
+      quoteLines: '- p{page} {lines} "{quote}"[[: {comment}]]',
+      quoteNoLines: '- p{page} "{quote}"[[: {comment}]]',
+      areaItem: "- p{page} ({area})[[: {comment}]]",
       pageItem: "- p{page}: {comment}",
       lineSingle: "L{start}",
       lineRange: "L{start}-{end}",
@@ -84,7 +106,9 @@ export const EMAIL_PRESETS: readonly EmailPreset[] = [
   {
     id: "korean",
     format: {
-      quoteItem: "{n}. {page}쪽[[ {lines}]][[ (표시 영역: {area})]][[: “{quote}”]]\n   {comment}",
+      quoteLines: "{n}. {page}쪽 {lines}: “{quote}”\n   {comment}",
+      quoteNoLines: "{n}. {page}쪽: “{quote}”\n   {comment}",
+      areaItem: "{n}. {page}쪽 (표시 영역: {area})\n   {comment}",
       pageItem: "{n}. {page}쪽: {comment}",
       lineSingle: "{start}행",
       lineRange: "{start}–{end}행",
@@ -103,21 +127,29 @@ export function matchingPreset(f: EmailFormat): EmailPreset["id"] | null {
   return null;
 }
 
-/** A stored format (settings JSON): missing or invalid fields fall back to the default. */
+/**
+ * A stored format (settings JSON): missing or invalid fields fall back to the default. A format saved before the
+ * cases existed has one `quoteItem` template for every comment with a quote or area; it becomes the template of
+ * all three of those cases (its optional parts keep it working for each).
+ */
 export function normalizeEmailFormat(raw: unknown): EmailFormat {
   const d = DEFAULT_EMAIL_FORMAT;
   const o = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-  const str = (k: EmailTemplateKey) => (typeof o[k] === "string" ? (o[k] as string).replace(/\r\n?/g, "\n") : d[k]);
+  const s = (k: string): string | undefined => (typeof o[k] === "string" ? (o[k] as string).replace(/\r\n?/g, "\n") : undefined);
+  const legacy = s("quoteItem");
   return {
-    quoteItem: str("quoteItem"),
-    pageItem: str("pageItem"),
-    lineSingle: str("lineSingle"),
-    lineRange: str("lineRange"),
-    header: str("header"),
-    footer: str("footer"),
+    quoteLines: s("quoteLines") ?? legacy ?? d.quoteLines,
+    quoteNoLines: s("quoteNoLines") ?? legacy ?? d.quoteNoLines,
+    areaItem: s("areaItem") ?? legacy ?? d.areaItem,
+    pageItem: s("pageItem") ?? d.pageItem,
+    lineSingle: s("lineSingle") ?? d.lineSingle,
+    lineRange: s("lineRange") ?? d.lineRange,
+    header: s("header") ?? d.header,
+    footer: s("footer") ?? d.footer,
     blankLineBetween: typeof o.blankLineBetween === "boolean" ? o.blankLineBetween : d.blankLineBetween,
   };
 }
+
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -228,4 +260,42 @@ export function serializeTemplate(tokens: readonly TemplateToken[]): string {
     else s += t.before || t.after ? `[[${t.before}{${t.name}}${t.after}]]` : `{${t.name}}`;
   }
   return s;
+}
+
+// ---------------------------------------------------------------------------
+// JSON (export / import a format to share or keep it)
+
+/** Marker and version of an exported format file. */
+export const EMAIL_FORMAT_JSON_KIND = "pdf-reviewer/email-format";
+export const EMAIL_FORMAT_JSON_VERSION = 2;
+
+/** A format as a JSON document: `{ "kind", "version", "format": { ... } }`, pretty-printed, ending in LF. */
+export function emailFormatToJson(f: EmailFormat): string {
+  const format: Record<string, unknown> = {};
+  for (const k of EMAIL_TEMPLATE_KEYS) format[k] = f[k];
+  format.blankLineBetween = f.blankLineBetween;
+  return JSON.stringify({ kind: EMAIL_FORMAT_JSON_KIND, version: EMAIL_FORMAT_JSON_VERSION, format }, null, 2) + "\n";
+}
+
+/**
+ * Read a format from JSON: an exported document (emailFormatToJson) or a bare format object; formats from before
+ * the cases (one `quoteItem`) are migrated (normalizeEmailFormat). Missing templates take the default.
+ * Throws an Error with a short reason when the text is not JSON or has no known template in it.
+ */
+export function emailFormatFromJson(text: string): EmailFormat {
+  let v: unknown;
+  try {
+    v = JSON.parse(text.replace(/^\uFEFF/, ""));
+  } catch {
+    throw new Error("not JSON");
+  }
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("not a JSON object");
+  const o = v as Record<string, unknown>;
+  const inner = o.format && typeof o.format === "object" && !Array.isArray(o.format) ? (o.format as Record<string, unknown>) : o;
+  const known = [...EMAIL_TEMPLATE_KEYS, "quoteItem", "blankLineBetween"];
+  if (!known.some((k) => k in inner)) throw new Error("no email format templates found");
+  for (const k of known) {
+    if (k in inner && k !== "blankLineBetween" && typeof inner[k] !== "string") throw new Error(`"${k}" must be a string`);
+  }
+  return normalizeEmailFormat(inner);
 }

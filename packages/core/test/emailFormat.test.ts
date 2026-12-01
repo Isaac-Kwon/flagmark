@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { formatEmailReview } from "../src/email";
+import { emailCaseCounts, formatEmailReview } from "../src/email";
 import {
   DEFAULT_EMAIL_FORMAT,
+  emailFormatFromJson,
+  emailFormatToJson,
   EMAIL_PRESETS,
   EMAIL_TEMPLATE_KEYS,
   matchingPreset,
@@ -124,5 +126,62 @@ describe("format", () => {
     const out = formatEmailReview(notes, { format, context: { file: "paper.pdf", reviewer: "M. Kwon", date: "2026-12-01" } });
     expect(out.startsWith("Dear authors,\n\nMy 3 comments on paper.pdf:\n\n1. p. 2: Overall fine.\n")).toBe(true);
     expect(out.endsWith("\n\nBest,\nM. Kwon (2026-12-01)\n")).toBe(true);
+  });
+});
+
+describe("cases", () => {
+  const notes = new Map([
+    [1, "Intro remark.\n\nline 3\n```\nwith lines\n```\nA.\n\nline 9\n```\nno lines here\n```\nB.\n\narea 0,0,20,20\n```\n```\nC.\n"],
+  ]);
+  // Printed numbers only for the first quote.
+  const printedLines = (_p: number, _h: unknown, text: string) => (text === "with lines" ? { start: 30, end: 30 } : null);
+  const format = {
+    ...DEFAULT_EMAIL_FORMAT,
+    quoteLines: "[L] {lines} {quote} / {comment}",
+    quoteNoLines: "[Q] {quote} / {comment}",
+    areaItem: "[A] {area} / {comment}",
+    pageItem: "[P] {comment}",
+    blankLineBetween: false,
+  };
+
+  test("each comment uses the template of its case", () => {
+    expect(formatEmailReview(notes, { printedLines, format })).toBe(
+      "[P] Intro remark.\n[L] l. 30 with lines / A.\n[Q] no lines here / B.\n[A] top left / C.\n",
+    );
+    expect(emailCaseCounts(notes, { printedLines })).toEqual({ quoteLines: 1, quoteNoLines: 1, areaItem: 1, pageItem: 1 });
+  });
+
+  test("line numbers switched off: the quote case without lines", () => {
+    expect(formatEmailReview(notes, { printedLines, format, showPrintedLines: false })).toContain("[Q] with lines / A.");
+    expect(emailCaseCounts(notes, { printedLines, showPrintedLines: false }).quoteLines).toBe(0);
+  });
+
+  test("a format saved before the cases: its one quote template serves all quote / area cases", () => {
+    const old = { quoteItem: "OLD {page}[[ {lines}]][[ {quote}]]", pageItem: "P", lineSingle: "L{start}" };
+    const f = normalizeEmailFormat(old);
+    expect([f.quoteLines, f.quoteNoLines, f.areaItem]).toEqual([old.quoteItem, old.quoteItem, old.quoteItem]);
+    expect(formatEmailReview(notes, { printedLines, format: f })).toContain("OLD 1 L30 with lines");
+  });
+});
+
+describe("JSON", () => {
+  test("round trip, with kind and version", () => {
+    const f: EmailFormat = { ...EMAIL_PRESETS[2].format, header: "Hi {reviewer},\n", footer: "Bye" };
+    const json = emailFormatToJson(f);
+    expect(JSON.parse(json)).toMatchObject({ kind: "pdf-reviewer/email-format", version: 2, format: { header: "Hi {reviewer},\n" } });
+    expect(json.endsWith("}\n")).toBe(true);
+    expect(emailFormatFromJson(json)).toEqual(f);
+  });
+
+  test("bare objects, old formats and missing templates are accepted", () => {
+    expect(emailFormatFromJson('{"pageItem":"P {comment}"}')).toEqual({ ...DEFAULT_EMAIL_FORMAT, pageItem: "P {comment}" });
+    expect(emailFormatFromJson('﻿{"format":{"quoteItem":"Q"}}').quoteNoLines).toBe("Q");
+  });
+
+  test("errors", () => {
+    expect(() => emailFormatFromJson("nope")).toThrow("not JSON");
+    expect(() => emailFormatFromJson("[1]")).toThrow("not a JSON object");
+    expect(() => emailFormatFromJson('{"theme":"dark"}')).toThrow("no email format templates");
+    expect(() => emailFormatFromJson('{"pageItem":3}')).toThrow('"pageItem" must be a string');
   });
 });

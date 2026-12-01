@@ -12,7 +12,7 @@
 .email-format-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .email-format-top label { display: inline-flex; align-items: center; gap: 6px; }
 .email-format-top select { font: inherit; padding: 2px 6px; border: var(--border-w) solid var(--border-control); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
-.email-format-top .btn { margin-left: auto; }
+
 
 .email-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: var(--border-w) solid var(--border); padding-bottom: 6px; }
 .email-tab { font: inherit; font-size: var(--fs-sm, 13px); padding: 3px 10px; border: var(--border-w) solid transparent; border-radius: 999px; background: none; color: var(--text-muted); cursor: pointer; }
@@ -56,3 +56,26 @@
 .eb-inspector input { font: 13px var(--font-mono); width: 9ch; padding: 2px 4px; border: var(--border-w) solid var(--border-control); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); }
 .eb-hint { color: var(--text-muted); font-size: 12px; }
 .eb-actions { margin-left: auto; display: inline-flex; gap: 4px; }
+
+/* Cases of a comment (one template each) and line-number kinds */
+.email-cases { display: flex; flex-wrap: wrap; gap: 6px; }
+.email-cases--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.email-case { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: inherit; font-size: 13px; text-align: left; padding: 6px 10px; border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); cursor: pointer; }
+.email-case:hover { background: var(--hover); }
+.email-case.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.email-case-count { min-width: 1.6em; padding: 0 6px; border-radius: 999px; background: var(--accent-solid); color: #fff; font-size: 11px; font-weight: 600; text-align: center; }
+.email-case-count.is-zero { background: var(--surface-3); color: var(--text-subtle); }
+.email-case-info { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.email-case-info .dlg-note { margin: 0; flex: 1 1 220px; }
+.email-copy-from { font: inherit; font-size: 12px; padding: 2px 6px; border: var(--border-w) solid var(--border-control); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+
+/* JSON export / import */
+.email-format-json { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.email-format-top .email-format-json .btn { margin-left: 0; }
+.email-json { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); border: var(--border-w) dashed var(--border-strong); border-radius: var(--radius-md); }
+.email-json-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.email-json-spacer { flex: 1; }
+.email-json-error { margin: 0; color: var(--danger-text); font-size: 13px; }
+
+/* Room for the format editor beside the result. */
+.dlg--wide:has(.email-view.is-customizing) { width: min(1240px, 100%); }

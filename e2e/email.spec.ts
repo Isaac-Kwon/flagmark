@@ -107,7 +107,7 @@ test("email version of a PDF without line numbers locates comments by quote", as
   await expect(dlg.getByTestId("email-text")).toHaveValue('1. p. 1: "We present a fixture paper"\n   Too vague.\n');
 });
 
-test("email format: presets, blocks (click, drag, text around a field), template text, kept after reload", async ({ page, browserName }) => {
+test("email format: presets, a template per case, blocks (click, drag, text around a field), JSON, kept after reload", async ({ page, browserName }) => {
   await openFixture(page, "en-lineno.pdf");
   await quote(page, "the comparator offset is calibrated once");
   await appendComment(page, "Say how often.");
@@ -123,37 +123,63 @@ test("email format: presets, blocks (click, drag, text around a field), template
   await expect(out).toHaveValue("Page 1, line 2:\n> the comparator offset is calibrated once\nSay how often.\n");
   await dlg.getByTestId("email-preset").selectOption("numbered");
 
-  // Text around a field: select the Quote block, change what goes before / after it.
+  // Cases: the comment has a quote and printed line numbers; without line numbers it moves to the other case.
+  await expect(dlg.getByTestId("email-case-quoteLines")).toContainText("1");
+  await expect(dlg.getByTestId("email-case-quoteNoLines")).toContainText("0");
+  await dlg.getByTestId("email-printed").uncheck();
+  await expect(dlg.getByTestId("email-case-quoteNoLines")).toContainText("1");
+  await dlg.getByTestId("email-case-quoteNoLines").click();
+  await dlg.getByTestId("email-mode-text").click();
+  await dlg.getByTestId("email-template").fill("{n}) p{page} «{quote}» {comment}");
+  await expect(out).toHaveValue("1) p1 «the comparator offset is calibrated once» Say how often.\n");
+  await dlg.getByTestId("email-printed").check();
+  await expect(out).toHaveValue(/^1\. p\. 1, l\. 2: "the comparator/); // the other case's template is untouched
+
+  // Blocks: select the Quote block of the "quote + line numbers" case, add text around it.
+  await dlg.getByTestId("email-case-quoteLines").click();
+  await dlg.getByTestId("email-mode-builder").click();
   const builder = dlg.getByTestId("email-builder");
   await builder.locator('.eb-block[data-field="quote"]').click();
-  await dlg.getByTestId("eb-before").fill(" — «");
+  await dlg.getByTestId("eb-before").fill("«");
   await dlg.getByTestId("eb-after").fill("»");
-  await expect(out).toHaveValue(/^1\. p\. 1, l\. 2 — «the comparator offset is calibrated once»\n/);
+  await expect(out).toHaveValue(/^1\. p\. 1, l\. 2: "«the comparator offset is calibrated once»"\n/);
   await expect(dlg.getByTestId("email-preset")).toHaveValue("custom");
 
   // Greeting: add the file name (drag in Chromium, click elsewhere) and a text block.
-  await dlg.getByTestId("email-tab-header").click();
+  await dlg.getByTestId("email-part-header").click();
   if (browserName === "chromium") await dlg.getByTestId("eb-add-file").dragTo(builder.locator(".eb-canvas"));
   else await dlg.getByTestId("eb-add-file").click();
   await dlg.getByTestId("eb-add-text").click();
   await expect(builder.locator(".eb-text")).toBeFocused();
   await page.keyboard.type(" comments:");
   await expect(out).toHaveValue(/^en-lineno\.pdf comments:\n\n1\. p\. 1/);
-
-  // Same template as text; editing it updates the blocks.
   await dlg.getByTestId("email-mode-text").click();
   await expect(dlg.getByTestId("email-template")).toHaveValue("{file} comments:");
-  await dlg.getByTestId("email-template").fill("Dear authors,\n\nMy {count} comments on {file}:");
+
+  // JSON export (a file with kind / version / every template) and import (pasted).
+  const download = page.waitForEvent("download");
+  await dlg.getByTestId("email-json-export").click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("email-format.json");
+  const json = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString("utf8")));
+  expect(json).toMatchObject({ kind: "pdf-reviewer/email-format", version: 2, format: { header: "{file} comments:", quoteNoLines: "{n}) p{page} «{quote}» {comment}" } });
+  await dlg.getByTestId("email-json-open").click();
+  await dlg.getByTestId("email-json-text").fill(JSON.stringify({ format: { ...json.format, header: "Dear authors,\n\nMy {count} comments on {file}:" } }));
+  await dlg.getByTestId("email-json-apply").click();
+  await expect(dlg.getByTestId("email-json-import")).toBeHidden();
   await expect(out).toHaveValue(/^Dear authors,\n\nMy 1 comments on en-lineno\.pdf:\n\n1\. /);
-  await dlg.getByTestId("email-mode-builder").click();
-  await expect(builder.locator(".eb-block--break")).toHaveCount(2);
+  await dlg.getByTestId("email-json-open").click();
+  await dlg.getByTestId("email-json-text").fill('{"theme":"dark"}');
+  await dlg.getByTestId("email-json-apply").click();
+  await expect(dlg.getByRole("alert")).toContainText("no email format templates");
+  await dlg.getByRole("button", { name: "Cancel" }).click();
 
   // The format is a setting: still there after reloading the app.
   await page.keyboard.press("Escape");
   await page.waitForTimeout(1000); // let the notes reach IndexedDB
   await openFixture(page, "en-lineno.pdf");
   await runMenu(page, "file", "file.emailView");
-  await expect(page.getByTestId("email-text")).toHaveValue(/^Dear authors,\n\nMy 1 comments on en-lineno\.pdf:\n\n1\. p\. 1, l\. 2 — «the comparator/);
+  await expect(page.getByTestId("email-text")).toHaveValue(/^Dear authors,\n\nMy 1 comments on en-lineno\.pdf:\n\n1\. p\. 1, l\. 2: "«the comparator/);
 });
 
 test("email format editor shows an example when there are no notes", async ({ page }) => {

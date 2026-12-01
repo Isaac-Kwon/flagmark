@@ -4,7 +4,7 @@
 // the author can see, never the app's own §4.4 numbers. Without printed numbers the quote alone locates the
 // comment.
 import { parseNote, splitLines, trimBlankLines } from "./blocks";
-import { DEFAULT_EMAIL_FORMAT, renderTemplate, type EmailFormat } from "./emailFormat";
+import { DEFAULT_EMAIL_FORMAT, renderTemplate, type EmailCase, type EmailFormat } from "./emailFormat";
 import { computeItemBoxes, isCjk, isTextItem } from "./lines";
 import type { AnyTextItem, LineRange, PageLines, PageNotes, QuoteHead, ViewportLike } from "./types";
 
@@ -296,23 +296,63 @@ export interface EmailContext {
  * ). Pages ascending, notes in order. Fields per comment: {n} running number, {page} physical PDF page (1-based),
  * {lines} the printed line label (lineSingle / lineRange with {start} {end}) when `printedLines` finds one and
  * `showPrintedLines` is on, {quote} the quote flattened to one line, {comment} the comment as written, {area} the
- * rough position of a marked area without text ("top right"). Header / footer get {file} {reviewer} {date}
+ * rough position of a marked area without text ("top right"). Each comment is rendered with the template of its
+ * case (collectEmailItems). Header / footer get {file} {reviewer} {date}
  * {count}. Ends with a single LF; "" when there are no notes.
  */
 export function formatEmailReview(notes: PageNotes, opts: EmailOptions = {}): string {
   const fmt = opts.format ?? DEFAULT_EMAIL_FORMAT;
-  const maxQuote = opts.maxQuoteLength ?? 160;
-  const ctx = { file: opts.context?.file ?? "", reviewer: opts.context?.reviewer ?? "", date: opts.context?.date ?? "" };
-  const empty = { n: "", page: "", lines: "", start: "", end: "", quote: "", comment: "", area: "", count: "" };
+  const items = collectEmailItems(notes, opts);
+  if (!items.length) return "";
 
-  type Item = { tpl: string; vars: Record<string, string> };
-  const items: Item[] = [];
+  const count = String(items.length);
+  const blocks: string[][] = items.map((it, k) => trimBlankLines(renderTemplate(fmt[it.case], { ...it.vars, n: String(k + 1), count })));
+  const body: string[] = [];
+  blocks.forEach((b, k) => {
+    if (k > 0 && fmt.blankLineBetween) body.push("");
+    body.push(...b);
+  });
+  const ctx = contextVars(opts);
+  const frameVars = { ...EMPTY_VARS, ...ctx, count };
+  const parts = [
+    trimBlankLines(renderTemplate(fmt.header, frameVars)),
+    body,
+    trimBlankLines(renderTemplate(fmt.footer, frameVars)),
+  ].filter((p) => p.length > 0);
+  return parts.map((p) => p.join("\n")).join("\n\n") + "\n";
+}
+
+/** One comment of the email: its case (which template renders it) and its field values ({n} {count} not set yet). */
+export interface EmailItem {
+  case: EmailCase;
+  page: number;
+  vars: Record<string, string>;
+}
+
+const EMPTY_VARS = { n: "", page: "", lines: "", start: "", end: "", quote: "", comment: "", area: "", count: "" };
+
+function contextVars(opts: EmailOptions) {
+  return { file: opts.context?.file ?? "", reviewer: opts.context?.reviewer ?? "", date: opts.context?.date ?? "" };
+}
+
+/**
+ * The comments of the review in email order, each with its case:
+ * a quote with printed line numbers (found and shown) -> quoteLines; a quote without -> quoteNoLines;
+ * a marked area without text -> areaItem; a page comment (or a quote block with neither text nor area) -> pageItem.
+ */
+export function collectEmailItems(notes: PageNotes, opts: EmailOptions = {}): EmailItem[] {
+  const fmt = opts.format ?? DEFAULT_EMAIL_FORMAT;
+  const maxQuote = opts.maxQuoteLength ?? 160;
+  const ctx = contextVars(opts);
+  const empty = EMPTY_VARS;
+
+  const items: EmailItem[] = [];
   for (const page of [...notes.keys()].sort((a, b) => a - b)) {
     const note = notes.get(page) ?? "";
     if (!note.trim()) continue;
     const st = parseNote(note);
     if (st.pageComment) {
-      items.push({ tpl: fmt.pageItem, vars: { ...empty, ...ctx, page: String(page), comment: st.pageComment } });
+      items.push({ case: "pageItem", page, vars: { ...empty, ...ctx, page: String(page), comment: st.pageComment } });
     }
     for (const c of st.comments) {
       const head = c.quote.head;
@@ -326,36 +366,17 @@ export function formatEmailReview(notes: PageNotes, opts: EmailOptions = {}): st
         ? renderTemplate(shown.end > shown.start ? fmt.lineRange : fmt.lineSingle, { start, end }).join(" ")
         : "";
       const body = c.body ? trimBlankLines(splitLines(c.body)).join("\n") : "";
-      items.push({
-        tpl: fmt.quoteItem,
-        vars: {
-          ...empty,
-          ...ctx,
-          page: String(page),
-          lines,
-          start,
-          end,
-          quote,
-          comment: body,
-          area: !quote && head.area ? areaLabel(head.area) : "",
-        },
-      });
+      const area = !quote && head.area ? areaLabel(head.area) : "";
+      const kase: EmailCase = quote ? (shown ? "quoteLines" : "quoteNoLines") : area ? "areaItem" : "pageItem";
+      items.push({ case: kase, page, vars: { ...empty, ...ctx, page: String(page), lines, start, end, quote, comment: body, area } });
     }
   }
-  if (!items.length) return "";
+  return items;
+}
 
-  const count = String(items.length);
-  const blocks: string[][] = items.map((it, k) => trimBlankLines(renderTemplate(it.tpl, { ...it.vars, n: String(k + 1), count })));
-  const body: string[] = [];
-  blocks.forEach((b, k) => {
-    if (k > 0 && fmt.blankLineBetween) body.push("");
-    body.push(...b);
-  });
-  const frameVars = { ...empty, ...ctx, count };
-  const parts = [
-    trimBlankLines(renderTemplate(fmt.header, frameVars)),
-    body,
-    trimBlankLines(renderTemplate(fmt.footer, frameVars)),
-  ].filter((p) => p.length > 0);
-  return parts.map((p) => p.join("\n")).join("\n\n") + "\n";
+/** Number of comments per case (for the format editor). */
+export function emailCaseCounts(notes: PageNotes, opts: EmailOptions = {}): Record<EmailCase, number> {
+  const counts: Record<EmailCase, number> = { quoteLines: 0, quoteNoLines: 0, areaItem: 0, pageItem: 0 };
+  for (const it of collectEmailItems(notes, opts)) counts[it.case]++;
+  return counts;
 }
