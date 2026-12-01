@@ -7,7 +7,7 @@ import { dirName, findIncludeRefs, normPath, relPath, resolveInclude } from "./g
 import { formatRemoveReport, formatReport, planMerge, planRemove } from "./merge";
 import type { FileEdit, FileSet } from "./merge";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 
 const HELP = `reviewable-merge ${VERSION}
 
@@ -19,7 +19,8 @@ Options:
   --main <file>   main .tex file; only files reachable through \\input/\\include/\\subfile are touched (required)
   --dry-run       print a unified diff and the report, write nothing
   --force         ignore a dirty git working tree
-  --mark          visible margin marks (not supported yet, ignored)
+  --mark          also add a line \\reviewmark{<id>}% after each new block (a visible mark drawn by
+                  reviewable.sty; needs \\usepackage{reviewable}; only in the document body and lists)
   --remove        delete the review comment blocks (all, or only the given --id)
   --id <id>       limit --remove to this comment id (repeatable)
   -h, --help      show this help
@@ -152,7 +153,6 @@ export function main(argv: string[], io: CliIo): number {
     io.stderr("error: --remove does not take a review file\n");
     return 2;
   }
-  if (args.mark) io.stderr("--mark: not supported yet (planned for reviewable-attach); ignored.\n");
 
   const mainAbs = resolve(io.cwd, args.main);
   if (!existsSync(mainAbs)) {
@@ -171,7 +171,7 @@ export function main(argv: string[], io: CliIo): number {
       reportText = formatRemoveReport(plan.report, { baseDir, dryRun: args.dryRun });
     } else {
       const review = readFileSync(resolve(io.cwd, args.review!), "utf8");
-      const plan = planMerge(review, files, { main: mainKey });
+      const plan = planMerge(review, files, { main: mainKey, mark: args.mark });
       edits = plan.edits;
       reportText = formatReport(plan.report, { baseDir, dryRun: args.dryRun });
     }

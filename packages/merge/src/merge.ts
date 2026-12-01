@@ -8,6 +8,8 @@ import type { Graph } from "./graph";
 import { normalizeTex, quoteNeedles, WILD } from "./normalize";
 import type { Norm } from "./normalize";
 import { sha256Hex } from "./sha256";
+import { fileStartContexts, loadsReviewable, markAllowed, scanContext } from "./mark";
+import type { TexContext } from "./mark";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -27,6 +29,11 @@ export interface MergeOptions {
   main: string;
   /** Override the date in the block header (YYYY-MM-DD); default = last history entry date. */
   date?: string;
+  /**
+   * Add a `\reviewmark{<id>}%` line after each inserted block (L3, needs reviewable.sty in the main file), where the
+   * environment stack allows it (document body, itemize/enumerate/description; not inside braces or math).
+   */
+  mark?: boolean;
 }
 
 export type PlaceHow = "src" | "search" | "order";
@@ -38,6 +45,8 @@ export interface PlacedItem {
   /** 1-based line the block is (or was) inserted above. */
   line: number;
   how: PlaceHow;
+  /** With `mark`: true when a mark line was added, else the reason why not. */
+  mark?: true | string;
 }
 
 export interface Candidate {
@@ -99,6 +108,15 @@ export interface FoundBlock {
   /** 0-based line indices, inclusive. */
   start: number;
   end: number;
+  /** 0-based index of the `\reviewmark{<id>}%` line right after the block, if any (part of the block on removal). */
+  mark?: number;
+}
+
+const MARK_RE = /^[ \t]*\\reviewmark\{([^{}]*)\}%?[ \t]*$/;
+
+/** The mark line for a comment id. */
+export function formatMark(id: string): string {
+  return `\\reviewmark{${id}}%`;
 }
 
 /** Split into lines that keep their own line ending (LF or CRLF). */
@@ -135,8 +153,11 @@ export function findBlocks(lines: string[]): FoundBlock[] {
       const e = END_RE.exec(t);
       if (e) {
         if (e[1] === m[1]) {
-          blocks.push({ id: m[1], start: i, end: j });
-          i = j;
+          const b: FoundBlock = { id: m[1], start: i, end: j };
+          const mk = j + 1 < lines.length ? MARK_RE.exec(stripEol(lines[j + 1])) : null;
+          if (mk && mk[1] === m[1]) b.mark = j + 1;
+          blocks.push(b);
+          i = b.mark ?? j;
         }
         break;
       }
@@ -311,6 +332,14 @@ export function planMerge(review: string | ParsedReview, files: FileSet, options
   const graph: Graph = buildGraph(work, main);
   report.files = graph.order;
   for (const mi of graph.missing) warnings.push(`unresolved include in ${relPath(mi.from, mainDir)}: ${mi.target}`);
+
+  // Marks need reviewable.sty (otherwise \reviewmark is undefined)
+  let mark = options.mark === true;
+  if (mark && !loadsReviewable(work.get(main)!)) {
+    warnings.push("--mark: the main file does not load the reviewable package (\\usepackage{reviewable}); no marks inserted");
+    mark = false;
+  }
+  let startCtx: Map<string, TexContext> | null = null;
 
   // Review items
   const lastHist = parsed.history[parsed.history.length - 1];
@@ -573,7 +602,18 @@ export function planMerge(review: string | ParsedReview, files: FileSet, options
     }
     const byLine = inserts.get(file) ?? new Map<number, string[][]>();
     const list = byLine.get(line) ?? [];
-    list.push(block);
+    if (mark) {
+      startCtx ??= fileStartContexts(graph, work);
+      const raw = lines.slice(0, line).join("");
+      const ctx = scanContext(raw, raw.length, startCtx.get(file) ?? { envs: [], depth: 0, math: false });
+      if (markAllowed(ctx)) {
+        item.mark = true;
+        list.push([...block, formatMark(it.id)]);
+      } else {
+        item.mark = markRefusal(ctx);
+        list.push(block);
+      }
+    } else list.push(block);
     byLine.set(line, list);
     inserts.set(file, byLine);
     report.placed.push(item);
@@ -612,6 +652,14 @@ export function planMerge(review: string | ParsedReview, files: FileSet, options
   return { edits, report };
 }
 
+function markRefusal(ctx: TexContext): string {
+  if (!ctx.envs.includes("document")) return "outside the document body";
+  if (ctx.math) return "inside math";
+  const env = ctx.envs.find((e) => e !== "document" && !["itemize", "enumerate", "description"].includes(e));
+  if (env) return `inside ${env}`;
+  return "inside a group or command argument";
+}
+
 // ---------------------------------------------------------------------------
 // planRemove
 
@@ -640,7 +688,7 @@ export function planRemove(files: FileSet, ids?: string[], options?: { main?: st
     if (!blocks.length) continue;
     const drop = new Set<number>();
     for (const b of blocks) {
-      for (let i = b.start; i <= b.end; i++) drop.add(i);
+      for (let i = b.start; i <= (b.mark ?? b.end); i++) drop.add(i);
       report.removed.push({ id: b.id, file: f, line: b.start + 1 });
       found.add(b.id);
     }
@@ -665,7 +713,11 @@ export function formatReport(report: MergeReport, opts: { baseDir?: string; dryR
   const list = (title: string, items: PlacedItem[]) => {
     if (!items.length) return;
     out.push("", `${title}:`);
-    for (const p of items) out.push(`  ${p.id}  ->  ${rel(p.file)}:${p.line}${p.how === "src" ? "" : `  (${p.how === "order" ? "by document order" : "by text search"})`}`);
+    for (const p of items) {
+      const how = p.how === "src" ? "" : `  (${p.how === "order" ? "by document order" : "by text search"})`;
+      const mk = p.mark === undefined ? "" : p.mark === true ? "  [mark]" : `  [no mark: ${p.mark}]`;
+      out.push(`  ${p.id}  ->  ${rel(p.file)}:${p.line}${how}${mk}`);
+    }
   };
   list("Placed", report.placed);
   list("Replaced (comment text changed)", report.replaced);

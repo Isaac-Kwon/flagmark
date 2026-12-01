@@ -46,12 +46,35 @@
 %    file and contains no time stamps and no absolute paths, so latexmk
 %    converges as usual.
 %
+%  * Line granularity (stage L3, LuaLaTeX only, option `granularity=line').
+%    LuaTeX can store the SyncTeX tag (input file) and line in every glyph
+%    node (tex.set_synctex_mode(4): glyphs only, no .synctex file is
+%    written; when the user runs with SyncTeX the normal mode is kept and the
+%    tags of the interword glue are used instead).  A post_linebreak_filter
+%    reads the tags and lines of the glyphs of each output line and gives
+%    the line box an attribute (the index of its record); the line itself is
+%    not changed, so code that takes lines apart (\lastbox, \unskip,
+%    \lastkern, as microtype does) sees what it would see without the
+%    package.  A pre_shipout_filter walks the page box like the PDF backend
+%    (glue set, shifts, kerns) to find the marked lines relative to the box
+%    corner, and one late_lua whatsit at the top of the page box gives that
+%    corner's position on the page (pdf.getpos).  Tags are mapped to file names through the
+%    package's own file tracking (the tag of the current input level is
+%    taken whenever a paragraph begins).  At the end of the run the lines are
+%    written to the aux file and become `granularity: "line"' boxes in the
+%    next run; paragraphs that have line boxes get no paragraph box.
+%
+%  * \reviewmark{<id>} (inserted by `reviewable-merge --mark') draws a
+%    small superscript (the last part of the id) and, in the main text
+%    column, the id in the right margin (a \vadjust box, not a float).
+%    Elsewhere (boxes, floats, two columns, beamer) only the superscript.
+%
 % Requirements: LaTeX kernel 2021-06-01 or newer (paragraph hooks) and PDF
 % output (pdfLaTeX/LuaLaTeX in PDF mode, XeLaTeX).  Otherwise the package
 % silently does nothing (one info line in the log).
 %
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{reviewable}[2026/12/01 v0.1.0 Source map for PDF Reviewer]
+\ProvidesPackage{reviewable}[2026/12/01 v0.2.0 Source map for PDF Reviewer]
 %
 % ---------------------------------------------------------------------------
 % Public commands that exist in every mode (also when the package disables
@@ -59,7 +82,7 @@
 %   \reviewabledoc{<id>}      document id in the map (default: \jobname)
 %   \reviewableversion{<v>}   optional version string (e.g. a git commit)
 %   \reviewmark{<id>}         marker inserted by `reviewable-merge --mark';
-%                             prints nothing in this version (L3 draws it).
+%                             drawn in mode=review, nothing otherwise.
 % ---------------------------------------------------------------------------
 \providecommand\reviewabledoc[1]{\gdef\reviewable@doc{#1}}
 \providecommand\reviewableversion[1]{\gdef\reviewable@version{#1}}
@@ -74,6 +97,7 @@
 \providecommand\reviewable@page[6]{}
 \providecommand\reviewable@frame[7]{}
 \providecommand\reviewable@corner[2]{}
+\providecommand\reviewable@line[9]{}
 %
 % ---------------------------------------------------------------------------
 % Kernel check: the paragraph hooks appeared in LaTeX 2021-06-01.  Older
@@ -96,6 +120,7 @@
 % ---------------------------------------------------------------------------
 \str_new:N \l__reviewable_mode_str
 \str_new:N \l__reviewable_source_str
+\str_new:N \l__reviewable_granularity_str
 \tl_new:N  \l__reviewable_tmpa_tl
 \keys_define:nn { reviewable }
   {
@@ -105,6 +130,9 @@
     source .choices:nn = { none , embed }
       { \str_set:Nx \l__reviewable_source_str { \l_keys_choice_tl } } ,
     source .initial:n  = none ,
+    granularity .choices:nn = { paragraph , line }
+      { \str_set:Nx \l__reviewable_granularity_str { \l_keys_choice_tl } } ,
+    granularity .initial:n  = paragraph ,
   }
 \tl_clear:N \l__reviewable_tmpa_tl
 \cs_if_exist:cTF { @raw@opt@ \@currname . \@currext }
@@ -195,6 +223,17 @@
 \str_new:N  \l__reviewable_tmp_str
 \box_new:N  \l__reviewable_tmp_box
 \@ifclassloaded { beamer } { \bool_gset_true:N \g__reviewable_beamer_bool } { }
+% Line granularity: LuaTeX only, not in beamer (frame bodies are macro
+% arguments, so every line of a slide would get the \end{frame} line);
+% otherwise silently paragraph granularity.
+\bool_new:N \g__reviewable_line_bool
+\bool_lazy_all:nT
+  {
+    { \str_if_eq_p:Vn \l__reviewable_granularity_str { line } }
+    { \sys_if_engine_luatex_p: }
+    { ! \g__reviewable_beamer_bool }
+  }
+  { \bool_gset_true:N \g__reviewable_line_bool }
 %
 \prg_new_conditional:Npnn \__reviewable_if_rec: { p , T , F , TF }
   {
@@ -481,6 +520,233 @@
       }
   }
 %
+% ---------------------------------------------------------------------------
+% Line granularity (LuaTeX).  The Lua code is read with catcodes that keep
+% it verbatim (no backslashes in it; braces are balanced).
+%   reviewable_lines.start()      register the callback, enable the tags
+%   reviewable_lines.tag(name)    the current input file is `name'
+%   reviewable_lines.para = id    paragraph that is broken into lines next
+%                                 (0: do not record its lines)
+%   reviewable_lines.page = n     absolute number of the page shipped next
+%   reviewable_lines.finish()     number of line records; .get(i) prints
+%                                 record i (catcode `other')
+% Record: \reviewable@line{page}{para}{x0}{y0}{x1}{y1}{file}{line0}{line1}
+% (sp; para -1 = unknown).
+% ---------------------------------------------------------------------------
+\ExplSyntaxOff
+\ifdefined\directlua
+\begingroup
+\catcode`\#=12 \catcode`\~=12 \catcode`\^=12 \catcode`\_=12 \catcode`\&=12
+\catcode`\$=12 \catcode10=12 \endlinechar=10 \catcode`\%=12
+\directlua{
+local M = {}
+reviewable_lines = M
+local D = node.direct
+local getid, getsubtype, getnext, getlist = D.getid, D.getsubtype, D.getnext, D.getlist
+local setlink, setlist, getwhd, todirect = D.setlink, D.setlist, D.getwhd, D.todirect
+local getfield, getshift, getkern, dimensions = D.getfield, D.getshift, D.getkern, D.dimensions
+local effective_glue, setattribute, getattribute = D.effective_glue, D.set_attribute, D.has_attribute
+local synctex = D.get_synctex_fields
+local HLIST, VLIST, GLYPH, GLUE = node.id("hlist"), node.id("vlist"), node.id("glyph"), node.id("glue")
+local KERN, RULE = node.id("kern"), node.id("rule")
+local WHATSIT, LATE = node.id("whatsit"), node.subtype("late_lua")
+local LINE = 1
+for i, s in pairs(node.subtypes("hlist")) do if s == "line" then LINE = i end end
+M.files = {}
+M.lines = {}
+M.recs = {}
+M.out = {}
+M.page = 0
+M.para = nil
+M.useglue = false
+function M.tag(name)
+  local t = tex.get_synctex_tag()
+  if t and t > 0 and M.files[t] == nil then M.files[t] = name end
+end
+-- Source tags and lines of the glyphs of a line (nested hboxes included),
+-- in order.  With the user's SyncTeX (normal mode) glyphs carry none: then
+-- the interword glue is used.
+local SPACEGLUE = { [0] = true }
+for i, s in pairs(node.subtypes("glue")) do
+  if s == "spaceskip" or s == "xspaceskip" then SPACEGLUE[i] = true end
+end
+local function collect(n, seq)
+  while n do
+    local id = getid(n)
+    if id == GLYPH or (M.useglue and id == GLUE and SPACEGLUE[getsubtype(n)]) then
+      local t, l = synctex(n)
+      if t and t > 0 and l and l > 0 then seq[#seq + 1] = { t, l } end
+    elseif id == HLIST then
+      collect(getlist(n), seq)
+    end
+    n = getnext(n)
+  end
+end
+-- Ranges per tag, in order of appearance.  A hyphen added by hyphenation
+-- is created when the paragraph ends: a last glyph far below the others is
+-- dropped.
+local function ranges(seq)
+  local k = #seq
+  if k >= 2 then
+    local t, l, mx = seq[k][1], seq[k][2], 0
+    for i = 1, k - 1 do
+      if seq[i][1] == t and seq[i][2] > mx then mx = seq[i][2] end
+    end
+    if mx > 0 and l > mx + 1 then seq[k] = nil end
+  end
+  local map, list = {}, {}
+  for _, g in ipairs(seq) do
+    local e = map[g[1]]
+    if e then
+      if g[2] < e[2] then e[2] = g[2] end
+      if g[2] > e[3] then e[3] = g[2] end
+    else
+      e = { g[1], g[2], g[2] }
+      map[g[1]] = e
+      list[#list + 1] = e
+    end
+  end
+  return list
+end
+-- The lines are not modified (code that takes lines apart with \lastbox
+-- and \unskip/\lastkern must see what it would see without the package):
+-- a line only gets an attribute, the index of its record.
+local function filter(head)
+  local para = M.para
+  M.para = nil
+  if para == 0 then return true end
+  local n = todirect(head)
+  while n do
+    if getid(n) == HLIST and getsubtype(n) == LINE then
+      local seq = {}
+      collect(getlist(n), seq)
+      local list = ranges(seq)
+      if list[1] then
+        local i = #M.lines + 1
+        M.lines[i] = { para or -1, list }
+        setattribute(n, M.attr, i)
+      end
+    end
+    n = getnext(n)
+  end
+  return true
+end
+-- At shipout the page box is walked like the PDF backend does, with
+-- positions relative to the box's top-left corner (sp, y downwards); a
+-- late_lua whatsit at the top of the page box gives that corner on the page.
+local walk_v
+local function walk_h(box, x, base, out)
+  local a = getattribute(box, M.attr)
+  if a and M.lines[a] then
+    local wd, ht, dp = getwhd(box)
+    out[#out + 1] = { a, x, base + dp, x + wd, base - ht }
+  end
+  local gs, gsign, gorder = getfield(box, "glue_set"), getfield(box, "glue_sign"), getfield(box, "glue_order")
+  local from = getlist(box)
+  local n, cur = from, x
+  while n do
+    local id = getid(n)
+    if id == HLIST or id == VLIST then
+      if n ~= from then cur = cur + dimensions(gs, gsign, gorder, from, n) end
+      local wd, ht, dp = getwhd(n)
+      local s = getshift(n)
+      if id == HLIST then walk_h(n, cur, base + s, out) else walk_v(n, cur, base + s - ht, out) end
+      cur = cur + wd
+      from = getnext(n)
+    end
+    n = getnext(n)
+  end
+end
+walk_v = function (box, x, top, out)
+  local v = top
+  local n = getlist(box)
+  while n do
+    local id = getid(n)
+    if id == HLIST or id == VLIST then
+      local wd, ht, dp = getwhd(n)
+      local s = getshift(n)
+      if id == HLIST then walk_h(n, x + s, v + ht, out) else walk_v(n, x + s, v, out) end
+      v = v + ht + dp
+    elseif id == GLUE then
+      v = v + effective_glue(n, box)
+    elseif id == KERN then
+      v = v + getkern(n)
+    elseif id == RULE then
+      local _, ht, dp = getwhd(n)
+      v = v + ht + dp
+    end
+    n = getnext(n)
+  end
+end
+local function shipout(head)
+  local box = todirect(head)
+  local id = getid(box)
+  if id ~= VLIST and id ~= HLIST then return true end
+  local out = {}
+  if id == VLIST then walk_v(box, 0, 0, out) else walk_h(box, 0, 0, out) end
+  if out[1] then
+    local page = M.page
+    local corner = (id == HLIST) and select(2, getwhd(box)) or 0
+    local w = node.new(WHATSIT, LATE)
+    w.data = function ()
+      local h, v = pdf.getpos()
+      v = v + corner
+      for _, r in ipairs(out) do
+        M.recs[#M.recs + 1] = { page, r[1], h + r[2], v - r[3], h + r[4], v - r[5] }
+      end
+    end
+    local wn = todirect(w)
+    local first = getlist(box)
+    if first then setlink(wn, first) end
+    setlist(box, wn)
+  end
+  return true
+end
+function M.start()
+  if (tex.synctex or 0) ~= 0 then
+    M.useglue = true
+  else
+    tex.set_synctex_mode(4)
+  end
+  M.attr = luatexbase.new_attribute("reviewable@line")
+  luatexbase.add_to_callback("post_linebreak_filter", filter, "reviewable.lines")
+  luatexbase.add_to_callback("pre_shipout_filter", shipout, "reviewable.lines")
+end
+local function round(x) return math.floor(x + 0.5) end
+function M.finish()
+  local out, bs = {}, string.char(92)
+  for _, r in ipairs(M.recs) do
+    local info = M.lines[r[2]]
+    for _, e in ipairs(info[2]) do
+      local f = M.files[e[1]]
+      if f and f ~= "" then
+        out[#out + 1] = string.format("%sreviewable@line{%d}{%d}{%d}{%d}{%d}{%d}{%s}{%d}{%d}",
+          bs, r[1], info[1], round(r[3]), round(r[4]), round(r[5]), round(r[6]), f, e[2], e[3])
+        break
+      end
+    end
+  end
+  M.out = out
+  M.recs = {}
+  return #out
+end
+function M.get(i) tex.sprint(-2, M.out[i]) end
+}\endgroup%
+\fi
+\ExplSyntaxOn
+\cs_new_protected:Npn \__reviewable_lua_tag:
+  {
+    \lua_now:e
+      { reviewable_lines.tag("\lua_escape:e { \g__reviewable_curfile_tl }") }
+  }
+\cs_new_protected:Npn \__reviewable_lua_para:n #1
+  { \lua_now:e { reviewable_lines.para = #1 } }
+\cs_new_protected:Npn \__reviewable_flush_lines:
+  {
+    \int_step_inline:nn { \lua_now:n { tex.sprint(reviewable_lines.finish()) } }
+      { \iow_now:Nx \@auxout { \lua_now:n { reviewable_lines.get(##1) } } }
+  }
+%
 % Geometry written with each record (all in sp): hsize, linewidth,
 % totalleftmargin, leftskip (natural), leftskip stretchable (0/1), strut
 % height, strut depth, columnwidth, columnsep.
@@ -555,6 +821,11 @@
   }
 \cs_new_protected:Npn \__reviewable_para_begin:
   {
+    \bool_if:NT \g__reviewable_line_bool
+      {
+        \__reviewable_if_rec:T { \__reviewable_lua_tag: }
+        \__reviewable_lua_para:n { nil }
+      }
     \bool_lazy_all:nTF
       {
         { \__reviewable_if_rec_p: }
@@ -604,6 +875,7 @@
   }
 \cs_new_protected:Npn \__reviewable_para_end:nnnnnn #1#2#3#4#5#6
   {
+    \bool_if:NT \g__reviewable_line_bool { \__reviewable_lua_para:n {#2} }
     \int_compare:nNnF {#2} = { 0 }
       {
         % TeX's \par removes one trailing glue item (the kernel has already
@@ -711,6 +983,8 @@
   }
 \cs_new_protected:Npn \__reviewable_dd_begin_h:nnnnnn #1#2#3#4#5#6
   {
+    % the text before the display is broken into lines now
+    \bool_if:NT \g__reviewable_line_bool { \__reviewable_lua_para:n {#2} }
     \int_compare:nNnTF {#2} = { 0 }
       {
         \seq_gpush:Nn \g__reviewable_stack_seq { {#1}{#2}{#3}{#4}{#5}{#6} }
@@ -847,6 +1121,11 @@
   {
     \bool_if:NT \g__reviewable_rec_bool
       {
+        \bool_if:NT \g__reviewable_line_bool
+          {
+            \lua_now:e
+              { reviewable_lines.page = \int_use:N \ReadonlyShipoutCounter }
+          }
         \int_set:Nn \l_tmpa_int { \__reviewable_page_height: }
         \int_compare:nNnT \l_tmpa_int < { 1 }
           {
@@ -986,10 +1265,23 @@
   { \prop_gput:Nnn \g__reviewable_page_prop {#1} { {#2}{#3}{#4}{#5}{#6} } }
 \cs_new_protected:Npn \__reviewable_read_frame:nnnnnnn #1#2#3#4#5#6#7
   { \seq_gput_right:Nn \g__reviewable_frame_seq { {#1}{#2}{#3}{#4}{#5}{#6}{#7} } }
+% Line records (line granularity): kept only while line granularity is on.
+\seq_new:N  \g__reviewable_line_seq
+\prop_new:N \g__reviewable_haslines_prop  % paragraph id -> {} (has lines)
+\cs_new_protected:Npn \__reviewable_read_line:nnnnnnnnn #1#2#3#4#5#6#7#8#9
+  {
+    \bool_if:NT \g__reviewable_line_bool
+      {
+        \seq_gput_right:Nn \g__reviewable_line_seq { {#1}{#3}{#4}{#5}{#6}{#7}{#8}{#9} }
+        \int_compare:nNnT {#2} > { 0 }
+          { \prop_gput:Nnn \g__reviewable_haslines_prop {#2} { } }
+      }
+  }
 \cs_set_eq:NN \reviewable@pt    \__reviewable_read_pt:nnnnn
 \cs_set_eq:NN \reviewable@meta  \__reviewable_read_meta:nnnnnnnn
 \cs_set_eq:NN \reviewable@page  \__reviewable_read_page:nnnnnn
 \cs_set_eq:NN \reviewable@frame \__reviewable_read_frame:nnnnnnn
+\cs_set_eq:NN \reviewable@line  \__reviewable_read_line:nnnnnnnnn
 %
 % ---------------------------------------------------------------------------
 % Building the map.
@@ -1266,6 +1558,24 @@
 \int_new:N  \l__reviewable_fby_int
 \bool_new:N \l__reviewable_fbot_bool
 \cs_new_protected:Npn \__reviewable_build:nnnnnnnn #1#2#3#4#5#6#7#8
+  {
+    % line granularity: a paragraph with line boxes gets no box of its own
+    \bool_lazy_and:nnTF
+      { \str_if_eq_p:nn {#2} { para } }
+      { \prop_if_in_p:Nn \g__reviewable_haslines_prop {#1} }
+      { }
+      { \__reviewable_build_aux:nnnnnnnn {#1} {#2} {#3} {#4} {#5} {#6} {#7} {#8} }
+  }
+% line record: {page}{x0}{y0}{x1}{y1}{file}{line0}{line1} (sp)
+\cs_new_protected:Npn \__reviewable_build_line:nnnnnnnn #1#2#3#4#5#6#7#8
+  {
+    \tl_set:Nn \l__reviewable_kind_tl { para }
+    \tl_set:Nn \l__reviewable_file_tl {#6}
+    \int_set:Nn \l__reviewable_line_int {#7}
+    \int_set:Nn \l__reviewable_lineb_int { \int_max:nn {#7} {#8} }
+    \__reviewable_emit:nnnnn {#1} {#2} {#3} {#4} {#5}
+  }
+\cs_new_protected:Npn \__reviewable_build_aux:nnnnnnnn #1#2#3#4#5#6#7#8
   {
     \tl_set:Nn \l__reviewable_kind_tl {#2}
     \tl_set:Nn \l__reviewable_file_tl {#3}
@@ -1581,11 +1891,15 @@
       { \__reviewable_build:nnnnnnnn ##1 }
     \seq_map_inline:Nn \g__reviewable_frame_seq
       { \__reviewable_build_frame:nnnnnnn ##1 }
+    \seq_map_inline:Nn \g__reviewable_line_seq
+      { \__reviewable_build_line:nnnnnnnn ##1 }
     % sources: every file that occurs in a record, in order of appearance
     \seq_map_inline:Nn \g__reviewable_meta_seq
       { \__reviewable_add_source:nnnnnnnn ##1 }
     \seq_map_inline:Nn \g__reviewable_frame_seq
       { \__reviewable_add_source:nnnnnnnn ##1 { } }
+    \seq_map_inline:Nn \g__reviewable_line_seq
+      { \__reviewable_add_line_source:nnnnnnnn ##1 }
     \iow_open:Nn \g__reviewable_iow { \c__reviewable_map_file_str }
     \iow_now:Nx \g__reviewable_iow
       {
@@ -1604,7 +1918,7 @@
               \__reviewable_json_str:e { \text_purify:n { \reviewable@version } }
             ",
           }
-        "granularity":"paragraph",
+        "granularity":" \bool_if:NTF \g__reviewable_line_bool { line } { paragraph } ",
         "boxes":[
       }
     \int_zero:N \l_tmpa_int
@@ -1647,6 +1961,8 @@
           }
       }
   }
+\cs_new_protected:Npn \__reviewable_add_line_source:nnnnnnnn #1#2#3#4#5#6#7#8
+  { \__reviewable_add_source:nnnnnnnn { } { } {#6} { } { } { } { } { } }
 % Attach file #1 under the name #2 (MIME type #3, e.g. application/json).
 % Three back ends, all producing an entry in the Catalog's /Names
 % /EmbeddedFiles name tree (the only form pdf.js' getAttachments() reads):
@@ -1757,6 +2073,154 @@
 \cs_generate_variant:Nn \str_compare:nNnTF { eNe }
 %
 % ---------------------------------------------------------------------------
+% \reviewmark{<id>} (mode=review): a small superscript with the last part
+% of the id (the quote hash) and, in the main text column, the id in the
+% margin.  The margin note is a \vadjust box below the current line, raised
+% to its baseline: not a float, so any number of marks fit on a page.
+% Inside boxes (minipage, \parbox, tabular, floats), in two-column
+% documents (the column is unknown while the paragraph is typeset), in
+% beamer, in math and in the output routine only the superscript is drawn.
+% In vertical mode the mark waits for the next paragraph.  The id is printed
+% with its ASCII characters only (a reviewer name in another script is
+% dropped; the rest identifies the comment block).  The mark's own text is
+% never recorded in the map.
+% ---------------------------------------------------------------------------
+\str_new:N \l__reviewable_markid_str
+\str_new:N \l__reviewable_markshort_str
+\cs_new:Npn \__reviewable_ascii_char:n #1
+  { \int_compare:nNnT { `#1 } < { 128 } {#1} }
+\cs_new_protected:Npn \__reviewable_mark:n #1
+  {
+    \str_set:Nx \l__reviewable_markid_str
+      { \str_map_function:nN {#1} \__reviewable_ascii_char:n }
+    % drop leading hyphens (left over from a non-ASCII name)
+    \bool_until_do:nn
+      { ! \str_if_eq_p:ee { \str_head:N \l__reviewable_markid_str } { - } }
+      {
+        \str_set:Nx \l__reviewable_markid_str
+          { \str_range:Nnn \l__reviewable_markid_str { 2 } { -1 } }
+      }
+    \str_if_empty:NT \l__reviewable_markid_str
+      { \str_set:Nn \l__reviewable_markid_str { review } }
+    \seq_set_split:NnV \l_tmpa_seq { - } \l__reviewable_markid_str
+    \str_set:Nx \l__reviewable_markshort_str { \seq_item:Nn \l_tmpa_seq { -1 } }
+    \str_if_empty:NT \l__reviewable_markshort_str
+      { \str_set_eq:NN \l__reviewable_markshort_str \l__reviewable_markid_str }
+    \mode_if_vertical:TF
+      {
+        \exp_args:Nnx \hook_gput_next_code:nn { para/begin }
+          {
+            \__reviewable_mark_now:nn
+              { \l__reviewable_markshort_str } { \l__reviewable_markid_str }
+          }
+      }
+      {
+        \__reviewable_mark_now:VV
+          \l__reviewable_markshort_str \l__reviewable_markid_str
+      }
+  }
+\cs_generate_variant:Nn \seq_set_split:Nnn { NnV }
+% #1 short form, #2 id (both strings)
+\cs_new_protected:Npn \__reviewable_mark_now:nn #1#2
+  {
+    \mode_if_math:TF
+      { \hbox:n { \__reviewable_mark_sup:n {#1} } }
+      {
+        % A list item's label is added after `para/begin' (by \everypar):
+        % put the superscript after the label, not before it.
+        \legacy_if:nTF { @inlabel }
+          {
+            \hbox_gset:Nn \@labels
+              { \hbox_unpack:N \@labels \__reviewable_mark_sup:n {#1} }
+          }
+          { \__reviewable_mark_sup:n {#1} }
+        \bool_lazy_any:nF
+          {
+            { \mode_if_inner_p: }
+            { \mode_if_vertical_p: }
+            { \g__reviewable_beamer_bool }
+            { \l__reviewable_inoutput_bool }
+            { \legacy_if_p:n { @twocolumn } }
+            { \int_compare_p:nNn { \g__reviewable_depth_int } > { 0 } }
+            { \int_compare_p:nNn { \@floatpenalty } < { 0 } }
+            { \dim_compare_p:nNn { \tex_hsize:D } > { \columnwidth + 1pt } }
+            { \dim_compare_p:nNn { \tex_hsize:D } < { \columnwidth - 1pt } }
+            { \dim_compare_p:nNn { \marginparwidth } < { 2em } }
+          }
+          { \__reviewable_mark_margin:n {#2} }
+      }
+  }
+\cs_generate_variant:Nn \__reviewable_mark_now:nn { VV }
+\cs_new_protected:Npn \__reviewable_mark_color:
+  { \cs_if_exist:NT \color { \color { red } } }
+\cs_new_protected:Npn \__reviewable_mark_sup:n #1
+  {
+    \group_begin:
+      % the mark's own text is not part of the source map
+      \bool_set_true:N \l__reviewable_inoutput_bool
+      \textsuperscript
+        { \normalfont \tiny \sffamily \__reviewable_mark_color: #1 }
+    \group_end:
+  }
+% The note: a \parbox (bottom-aligned, so that its last line sits on the
+% baseline of the current line) in the right margin (left margin with
+% \reversemarginpar); breaks are allowed after the hyphens of the id.
+\tl_new:N \l__reviewable_markid_tl
+\cs_new:Npn \__reviewable_mark_break:n #1
+  { \str_if_eq:nnTF {#1} { - } { - \penalty \c_zero_int } {#1} }
+\cs_new_protected:Npn \__reviewable_mark_margin:n #1
+  {
+    \tl_set:Nx \l__reviewable_markid_tl
+      { \str_map_function:nN {#1} \__reviewable_mark_break:n }
+    \tex_vadjust:D
+      {
+        \group_begin:
+          \bool_set_true:N \l__reviewable_inoutput_bool
+          \tex_kern:D - \box_dp:N \strutbox
+          \tex_vbox:D to \c_zero_dim
+            {
+              \tex_vss:D
+              \hbox_to_zero:n
+                {
+                  \legacy_if:nTF { @reversemargin }
+                    {
+                      \tex_hss:D
+                      \__reviewable_mark_note:n { \raggedleft }
+                      \tex_hskip:D \marginparsep
+                    }
+                    {
+                      \tex_hskip:D \tex_hsize:D
+                      \tex_hskip:D \marginparsep
+                      \__reviewable_mark_note:n { \raggedright }
+                      \tex_hss:D
+                    }
+                }
+            }
+          \tex_kern:D \box_dp:N \strutbox
+        \group_end:
+      }
+  }
+\cs_new_protected:Npn \__reviewable_mark_note:n #1
+  {
+    \smash
+      {
+        \parbox [ b ] { \marginparwidth }
+          {
+            #1
+            \normalfont \tiny \sffamily \__reviewable_mark_color:
+            \l__reviewable_markid_tl
+          }
+      }
+  }
+\cs_gset_protected:Npn \reviewmark #1 { \__reviewable_mark:n {#1} }
+% hyperref bookmarks and other PDF strings: nothing
+\hook_gput_code:nnn { begindocument } { reviewable }
+  {
+    \cs_if_exist:NT \pdfstringdefDisableCommands
+      { \pdfstringdefDisableCommands { \cs_set_eq:NN \reviewmark \use_none:n } }
+  }
+%
+% ---------------------------------------------------------------------------
 % Wiring.
 % ---------------------------------------------------------------------------
 \hook_gput_code:nnn { para/begin }  { reviewable } { \__reviewable_para_begin: }
@@ -1835,6 +2299,7 @@
         \cs_set_eq:NN \reviewable@page  \use_none:nnnnnn
         \cs_set_eq:NN \reviewable@frame \use_none:nnnnnnn
         \cs_set_eq:NN \reviewable@corner \use_none:nn
+        \cs_set_eq:NN \reviewable@line \use_none:nnnnnnnnn
         \__reviewable_write_map:
         % keep the aux file loadable without the package
         \iow_now:Nx \@auxout
@@ -1844,6 +2309,13 @@
             \token_to_str:N \providecommand \token_to_str:N \reviewable@page [6] { }
             \token_to_str:N \providecommand \token_to_str:N \reviewable@frame [7] { }
             \token_to_str:N \providecommand \token_to_str:N \reviewable@corner [2] { }
+            \token_to_str:N \providecommand \token_to_str:N \reviewable@line [9] { }
+          }
+        \bool_if:NT \g__reviewable_line_bool
+          {
+            \lua_now:n { reviewable_lines.start() }
+            \hook_gput_code:nnn { enddocument/afterlastpage } { reviewable }
+              { \__reviewable_flush_lines: }
           }
         % start recording
         \__reviewable_classify_current:N \l__reviewable_file_tl

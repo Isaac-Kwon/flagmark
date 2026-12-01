@@ -1,0 +1,48 @@
+\documentclass[11pt]{article}
+% \reviewmark is visible by design: this document is not compared with a
+% build without the package.  The marks below are what
+% `reviewable-merge --mark' inserts after each comment block.
+\usepackage{hyperref}
+\usepackage{reviewable} %REVIEWABLE
+
+\begin{document}
+\section{Review Marks}
+
+% >>> review 홍길동-p1-l3-a1b2c3 2026-12-01
+% > A paragraph that starts after a comment block
+% The block is followed by a mark in vertical mode.
+% <<< review 홍길동-p1-l3-a1b2c3
+\reviewmark{홍길동-p1-l3-a1b2c3}%
+A paragraph that starts after a comment block gets its mark at the start of
+the paragraph: a superscript in the text and the identifier in the margin.
+% >>> review J-Doe-p1-l5-d4e5f6 2026-12-01
+% > In the middle of a paragraph
+% <<< review J-Doe-p1-l5-d4e5f6
+\reviewmark{J-Doe-p1-l5-d4e5f6}%
+In the middle of a paragraph the mark goes before the first word of the
+line it belongs to.
+
+\begin{itemize}
+% >>> review J-Doe-p1-l7-0a0b0c
+% <<< review J-Doe-p1-l7-0a0b0c
+\reviewmark{J-Doe-p1-l7-0a0b0c}%
+  \item A list item with a mark before its \verb|\item| line.
+  \item A second item.
+\end{itemize}
+
+\noindent\begin{minipage}{0.6\linewidth}
+Text in a minipage
+\reviewmark{J-Doe-p1-l9-f00ba4}%
+gets only the superscript, because a margin cannot be used inside a box.
+\end{minipage}
+
+\begin{figure}[h]
+  \centering
+  A float body \reviewmark{J-Doe-p1-l11-beef01}with a mark.
+  \caption{A caption.}
+\end{figure}
+
+A paragraph with a footnote.\footnote{The footnote text
+\reviewmark{J-Doe-p1-l12-cafe02}%
+has a mark too.} The paragraph goes on after the footnote.
+\end{document}

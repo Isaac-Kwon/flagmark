@@ -68,11 +68,11 @@ describe("reviewable-merge CLI", () => {
     expect(readFileSync(join(dir, "chapters/ch1.tex"), "utf8")).not.toContain(`review ${id}`);
   });
 
-  it("accepts --mark but ignores it", () => {
+  it("accepts --mark (marks need the reviewable package; see mark.test.ts)", () => {
     const { dir, review } = fresh();
     const r = run([review, "--main", "main.tex", "--mark", "--dry-run"], dir);
     expect(r.code).toBe(0);
-    expect(r.err).toContain("not supported yet");
+    expect(r.out).toContain("does not load the reviewable package");
   });
 
   it("reports usage errors", () => {
@@ -135,6 +135,6 @@ const built = existsSync(resolve(fileURLToPath(new URL("../dist/bin.js", import.
 describe("built bundle", () => {
   it.skipIf(!built)("runs under plain node", () => {
     const r = spawnSync(process.execPath, [bin, "--version"], { encoding: "utf8" });
-    expect(r.stdout.trim()).toBe("0.1.0");
+    expect(r.stdout.trim()).toBe("0.2.0");
   });
 });

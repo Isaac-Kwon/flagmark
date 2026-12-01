@@ -1,6 +1,8 @@
 \documentclass{article}
 \usepackage{kotex}
-\setmainhangulfont{UnBatang}
+% By file name: XeTeX on Linux finds TeX Live fonts by name only when
+% fontconfig knows the TeX Live font directories.
+\setmainhangulfont{UnBatang}[Extension=.ttf,BoldFont=*Bold]
 \usepackage{reviewable} %REVIEWABLE
 
 \begin{document}

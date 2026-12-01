@@ -1,0 +1,18 @@
+\documentclass[aspectratio=169]{beamer}
+% In beamer the marks are superscripts only (no margin notes).
+\usepackage{reviewable} %REVIEWABLE
+
+\begin{document}
+\begin{frame}{Marks on a slide}
+% >>> review J-Doe-p1-l3-a1b2c3
+% <<< review J-Doe-p1-l3-a1b2c3
+\reviewmark{J-Doe-p1-l3-a1b2c3}%
+  A slide sentence with a review mark.
+  \begin{itemize}
+% >>> review J-Doe-p1-l5-d4e5f6
+% <<< review J-Doe-p1-l5-d4e5f6
+\reviewmark{J-Doe-p1-l5-d4e5f6}%
+    \item An item with a mark.
+  \end{itemize}
+\end{frame}
+\end{document}

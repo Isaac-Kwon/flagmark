@@ -9,3 +9,12 @@ export { buildGraph, findIncludeRefs, resolveInclude, normPath, dirName, joinPat
 export type { Graph, Segment, IncludeRef } from "./graph";
 export { unifiedDiff } from "./diff";
 export { sha256Hex } from "./sha256";
+export { formatMark } from "./merge";
+export { loadsReviewable, scanContext, markAllowed, MARK_ENVS } from "./mark";
+export type { TexContext } from "./mark";
+export { relativizeSynctex, SOURCE_EXTENSIONS } from "./synctex";
+export type { RelativizeOptions, RelativizeResult } from "./synctex";
+export { PdfDocument, embedFile, decodeStream } from "./pdf";
+export type { EmbedOptions, EmbedResult } from "./pdf";
+export { attachSynctex, attachMain, SYNCTEX_ATTACHMENT } from "./attach";
+export type { AttachResult } from "./attach";

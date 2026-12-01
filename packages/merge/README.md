@@ -16,7 +16,7 @@ npx reviewable-merge --remove [--id <id>...] --main paper/main.tex [--dry-run] [
 | `--main <file>` | Required. Only files reachable from it through `\input`, `\include`, `\subfile` (and `\import`, `\subimport`) are searched and written. Backups, other language editions and old versions in the same folder are never touched. Commented-out includes are ignored. |
 | `--dry-run` | Print a unified diff and the report; write nothing. |
 | `--force` | Inside a git repository the working tree must be clean; `--force` skips that check. Outside git, a `<file>.bak` is written for every changed file. |
-| `--mark` | Visible margin marks (needs `reviewable.sty`, planned). Accepted, prints "not supported yet", ignored. |
+| `--mark` | After each inserted block also add a line `\reviewmark{<id>}%`, a visible mark drawn by `reviewable.sty` (superscript + margin note). Needs `\usepackage{reviewable}` in the main file (otherwise a warning and no marks), and is only added where the environment stack allows it: the document body and `itemize`/`enumerate`/`description`, not inside braces (command arguments) or math. Elsewhere the comment block is inserted without a mark; the report says why (`[no mark: inside figure]`). |
 | `--remove` | Delete the review blocks (marker lines and the lines between them). `--id <id>` (repeatable) limits it to some blocks. |
 
 Needs Node 20+. After a merge inside git the tree is dirty, so a following `--remove` needs `--force` (or a commit).
@@ -38,6 +38,8 @@ Needs Node 20+. After a merge inside git the tree is dirty, so a following `--re
   are never written; their comments are reported as unplaced.
 * Running again: same id and same content is skipped; same id with different content replaces that block only.
   (If the PDF-side line moved, the id changes: merge again, then `--remove --id <old id>`.)
+* With `--mark` the block is followed by `\reviewmark{<id>}%` (same id). That line belongs to the block: `--remove`
+  deletes it too, so merge then remove is still byte-identical.
 
 ## How a comment finds its line
 
@@ -75,10 +77,36 @@ Applied before matching; implemented in `src/normalize.ts`.
 * The quote text is the primary key. `line` is a hint for the line inside that PDF page, `src` a hint for the source location.
 * If the `sha256` in the header differs from the current PDF, the sources may have changed; locate by quote text.
 
+## reviewable-attach: SyncTeX inside the PDF
+
+The package has a second command. After a build with SyncTeX it embeds the SyncTeX file in the PDF as the attachment
+`reviewable-synctex.gz` (catalog `/Names /EmbeddedFiles`, next to reviewable.sty's `reviewable-map.json`), so that
+PDF Reviewer can cite source lines for pdfLaTeX and XeLaTeX documents too:
+
+```
+latexmk -pdf -synctex=1 main.tex
+npx reviewable-attach main.pdf [--synctex main.synctex.gz] [--main main.tex] [--out other.pdf] [-q]
+```
+
+* Paths in the SyncTeX file are made relative to the main file's folder; inputs outside it (TeX installation, absolute
+  paths) and generated files (anything but `.tex`, `.ltx`, `.latex`) are removed, so no absolute paths or user names
+  leave the machine. Byte-offset records are recomputed; the result is gzip-compressed.
+* The PDF is updated incrementally (original bytes kept, objects appended; classic xref tables, xref streams and object
+  streams are handled; encrypted PDFs are refused). Existing attachments are kept; running again with the same data
+  changes nothing. A SyncTeX file whose page count differs from the PDF is refused.
+* Run it after the compilation, never inside it. latexmkrc:
+
+  ```perl
+  set_tex_cmds('-synctex=1 %O %S');
+  $success_cmd = 'npx --no-install reviewable-attach %D';
+  ```
+
 ## Library
 
 `planMerge(review, files, { main })` returns `{ edits, report }` and `planRemove(files, ids?, { main })` returns
-`{ edits, report }`; both are pure functions over an in-memory file set (`Map<path, { text, writable? }>`). The CLI adds
+`{ edits, report }`; both are pure functions over an in-memory file set (`Map<path, { text, writable? }>`); `planMerge` takes
+`mark: true` for marks. `relativizeSynctex(text, opts)`, `embedFile(pdf, name, data, opts)` (incremental update) and
+`attachSynctex(pdf, synctex, opts)` are the pure parts of reviewable-attach. The CLI adds
 reading, writing, git and `.bak` handling. The package bundles `@pdf-reviewer/core`: `npm run build -w packages/merge`
 runs rolldown and writes `dist/` (`prepublishOnly` runs it).
 
@@ -103,7 +131,7 @@ npx reviewable-merge --remove [--id <id>...] --main paper/main.tex [--dry-run] [
 | `--main <파일>` | 필수. 이 파일에서 `\input`, `\include`, `\subfile`(`\import`, `\subimport` 포함)로 닿는 파일만 검색하고 쓴다. 같은 폴더의 백업, 다른 언어판, 이전 판은 건드리지 않는다. 주석 처리된 include는 무시한다. |
 | `--dry-run` | unified diff와 보고만 출력하고 아무것도 쓰지 않는다. |
 | `--force` | git 저장소 안에서는 작업 트리가 깨끗해야 한다. `--force`는 이 검사를 건너뛴다. git이 아니면 바뀐 파일마다 `<파일>.bak`을 만든다. |
-| `--mark` | 보이는 여백 표식(`reviewable.sty` 필요, 예정). 받기만 하고 "not supported yet"을 출력한 뒤 무시한다. |
+| `--mark` | 넣은 블록마다 다음 줄에 `\reviewmark{<id>}%`도 넣는다. `reviewable.sty`가 그리는 보이는 표식(위첨자 + 여백 노트)이다. 메인 파일이 `\usepackage{reviewable}`을 하지 않으면 경고하고 넣지 않는다. 환경 스택이 허용 목록(document 본문, `itemize`/`enumerate`/`description`)이고 중괄호(명령 인자)나 수식 안이 아닐 때만 넣고, 아니면 주석 블록만 넣으며 보고에 이유를 적는다(`[no mark: inside figure]`). |
 | `--remove` | 리뷰 블록(표식 줄과 그 사이 줄)을 삭제한다. `--id <id>`(여러 번 가능)로 일부만 지운다. |
 
 Node 20 이상. git 안에서 병합하면 작업 트리가 더러워지므로 이어서 `--remove`를 하려면 `--force`(또는 커밋)가 필요하다.
@@ -116,6 +144,7 @@ Node 20 이상. git 안에서 병합하면 작업 트리가 더러워지므로 �
 * `verbatim`, `lstlisting`, `minted` 계열 환경 안이면 `\begin{...}` 바로 위로 옮긴다.
 * 줄 단위로만 삽입하고 개행(LF/CRLF)과 BOM을 보존한다. 유효한 UTF-8이 아닌 파일에는 쓰지 않고 해당 코멘트를 미배치로 보고한다.
 * 재실행: id와 내용이 같으면 건너뛰고, id가 같고 내용이 다르면 그 블록만 교체한다. (PDF 쪽 줄이 바뀌면 id가 바뀐다. 다시 병합한 뒤 `--remove --id <이전 id>`로 지운다.)
+* `--mark`면 블록 다음 줄에 같은 id의 `\reviewmark{<id>}%`가 온다. 이 줄은 블록의 일부라서 `--remove`가 함께 지우고, 병합 → 제거 후에도 바이트 단위로 같다.
 
 ## 위치 결정
 
@@ -136,5 +165,23 @@ Node 20 이상. git 안에서 병합하면 작업 트리가 더러워지므로 �
 
 * 인용 텍스트가 1차 기준이다. `line`은 그 PDF 쪽 안의 위치 힌트, `src`는 원본 위치 힌트다.
 * 헤더의 `sha256`이 현재 PDF와 다르면 원본이 바뀌었을 수 있으니 인용문으로 찾는다.
+
+## reviewable-attach: PDF 안의 SyncTeX
+
+두 번째 명령이다. SyncTeX를 켜고 빌드한 뒤, SyncTeX 파일을 PDF에 첨부 파일 `reviewable-synctex.gz`(카탈로그
+`/Names /EmbeddedFiles`, reviewable.sty의 `reviewable-map.json` 옆)로 넣는다. pdfLaTeX, XeLaTeX 문서에서도 PDF Reviewer가
+원본 줄을 인용할 수 있게 된다.
+
+```
+latexmk -pdf -synctex=1 main.tex
+npx reviewable-attach main.pdf [--synctex main.synctex.gz] [--main main.tex] [--out other.pdf] [-q]
+```
+
+* SyncTeX 안의 경로를 메인 파일 폴더 기준 상대 경로로 바꾸고, 그 밖의 입력(TeX 설치본, 절대 경로)과 생성 파일(`.tex`,
+  `.ltx`, `.latex`가 아닌 것)은 지운다. 절대 경로나 사용자 이름이 밖으로 나가지 않는다. 바이트 오프셋 기록을 다시 계산하고
+  gzip으로 압축한다.
+* PDF는 증분 갱신한다(원래 바이트 유지, 객체 덧붙임. 고전 xref 표, xref 스트림, 객체 스트림 지원, 암호화된 PDF는 거부).
+  기존 첨부는 유지하고, 같은 데이터로 다시 실행하면 바뀌지 않는다. 쪽 수가 PDF와 다른 SyncTeX 파일은 거부한다.
+* 컴파일 도중이 아니라 끝난 뒤에 실행한다. latexmkrc 예는 영어 절과 같다.
 
 라이선스: MIT.

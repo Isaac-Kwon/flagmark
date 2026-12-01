@@ -18,12 +18,27 @@
 //       the right file whose line range contains the sentence's source lines;
 //   (e) no absolute paths or user names in the map or the attachments;
 //   (f) DVI mode and an old kernel (latexrelease rollback): the package does
-//       nothing and the document builds.
+//       nothing and the document builds;
+//   (g) line granularity (`granularity=line', LuaLaTeX): the map says
+//       "line" (other engines: "paragraph"), and the output line holding the
+//       start/end of a quoted sentence has a line box whose range is within
+//       +-1 of the sentence's source line; no .synctex file is written unless
+//       the build asked for one;
+//   (h) reviewable-attach (cases built with -synctex=1): the relativized
+//       SyncTeX file is attached as `reviewable-synctex.gz' next to the map,
+//       holds only relative project paths, and the PDF still has the same
+//       pages and text (and passes `qpdf --check' when qpdf is installed);
+//   (i) \reviewmark (`marks' cases, visible by design, so no layout
+//       comparison): the marks appear in mode=review and not in mode=final.
+// A case may have a `variant' (named <doc>+<variant>) with extra package
+// options (`pkgOptions').  --only accepts <doc> (all variants) or
+// <doc>+<variant>.
 // Exit status is non-zero when a check fails.
 
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -63,6 +78,7 @@ const CASES = [
     doc: "article",
     engines: ["pdflatex", "xelatex", "lualatex"],
     expectMap: true,
+    synctex: true, // (h) reviewable-attach
     sources: ["main.tex", "chapters/intro.tex", "chapters/appendix.tex"],
     quotes: [
       {
@@ -179,6 +195,7 @@ const CASES = [
     doc: "pdfmanagement",
     engines: ["pdflatex", "xelatex", "lualatex"],
     expectMap: true,
+    synctex: true, // reviewable-attach on a PDF written through l3pdfmanagement
     sources: ["main.tex", "chapters/part.tex"],
     quotes: [
       {
@@ -188,6 +205,183 @@ const CASES = [
         end: "This chapter sentence",
       },
     ],
+  },
+  // --- L3: line granularity (LuaLaTeX; other engines keep paragraphs) -----
+  {
+    doc: "article",
+    variant: "line",
+    pkgOptions: "granularity=line",
+    engines: ["lualatex", "pdflatex", "xelatex"],
+    expectMap: true,
+    lineQuotes: true, // (g) per-line check under LuaLaTeX
+    noSynctexFile: true,
+    quotes: [
+      {
+        file: "chapters/intro.tex",
+        text: "The quick reviewer quoted this sentence from the chapter file to test the source map.",
+        start: "The quick reviewer quoted",
+        end: "the source map.",
+      },
+      {
+        file: "chapters/intro.tex",
+        text: "its range must still cover this closing sentence.",
+        start: "its range must still cover",
+        end: "its range must still cover",
+      },
+      {
+        file: "chapters/intro.tex",
+        text: "veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea",
+        start: "veniam, quis nostrud exercitation",
+        end: "veniam, quis nostrud exercitation",
+      },
+      {
+        file: "main.tex",
+        text: "with \\noindent check that character protrusion is unchanged by the",
+        start: "with \\verb|\\noindent| check",
+        end: "with \\verb|\\noindent| check",
+      },
+      {
+        file: "chapters/appendix.tex",
+        text: "The appendix sentence for the include test is quoted from here.",
+        start: "The appendix sentence",
+        end: "The appendix sentence",
+      },
+    ],
+    kinds: ["para", "math"],
+  },
+  {
+    // the user's own SyncTeX run: glue tags instead of glyph tags; the
+    // .synctex.gz file must still be written
+    doc: "article",
+    variant: "line-synctex",
+    pkgOptions: "granularity=line",
+    engines: ["lualatex"],
+    expectMap: true,
+    synctex: true,
+    lineQuotes: true,
+    quotes: [
+      {
+        file: "chapters/intro.tex",
+        text: "The quick reviewer quoted this sentence from the chapter file to test the source map.",
+        start: "The quick reviewer quoted",
+        end: "the source map.",
+      },
+    ],
+    kinds: ["para", "math"],
+  },
+  {
+    doc: "twocolumn",
+    variant: "line",
+    pkgOptions: "granularity=line",
+    engines: ["lualatex"],
+    expectMap: true,
+    lineQuotes: true,
+    quotes: [
+      {
+        file: "chapters/body.tex",
+        text: "In the right column a reviewer quotes the sentence about the twin columns of the conference paper.",
+        start: "In the right column a reviewer",
+        end: "twin columns of the conference paper",
+      },
+      {
+        file: "chapters/body.tex",
+        text: "Paragraph 12 of the body.",
+        start: "Paragraph 12 of the body.",
+        end: "Paragraph 12 of the body.",
+      },
+    ],
+    kinds: ["para", "math"],
+  },
+  {
+    doc: "korean",
+    variant: "line",
+    pkgOptions: "granularity=line",
+    engines: ["lualatex"],
+    expectMap: true,
+    lineQuotes: true,
+    quotes: [
+      {
+        file: "chapters/ko.tex",
+        text: "검토자가 인용한 한글 문장은 원본 줄 범위 안에 있어야 합니다.",
+        start: "검토자가 인용한",
+        end: "검토자가 인용한",
+      },
+      {
+        file: "main.tex",
+        text: "이 문서는 한글 조판을 시험합니다.",
+        start: "이 문서는 한글 조판을",
+        end: "이 문서는 한글 조판을",
+      },
+    ],
+    kinds: ["para", "math"],
+  },
+  {
+    // minipage, tabularx, multicol, margin notes, ToC, bibliography, ...
+    doc: "stress",
+    variant: "line",
+    pkgOptions: "granularity=line",
+    engines: ["lualatex"],
+    expectMap: true,
+    lineQuotes: true,
+    maxBoxesOnPage: { 1: 1 },
+    quotes: [
+      {
+        file: "chapters/stress.tex",
+        text: "the stress sentence of the theorem is quoted from here.",
+        start: "sentence of the theorem is quoted",
+        end: "sentence of the theorem is quoted",
+      },
+    ],
+    kinds: ["para", "math"],
+  },
+  {
+    doc: "protrusion",
+    variant: "line",
+    pkgOptions: "granularity=line",
+    engines: ["lualatex"],
+    expectMap: true,
+    lineQuotes: true,
+    quotes: [
+      {
+        file: "chapters/part.tex",
+        text: "“This protruding sentence is quoted from the chapter file,” says the reviewer.",
+        start: "This protruding sentence",
+        end: "reviewer.",
+      },
+    ],
+    kinds: ["para", "math"],
+  },
+  {
+    // beamer ignores granularity=line (frame bodies are macro arguments)
+    doc: "beamer",
+    variant: "line",
+    pkgOptions: "granularity=line",
+    engines: ["lualatex"],
+    expectMap: true,
+    frame: true,
+    kinds: ["frame"],
+  },
+  // --- L3: \reviewmark (visible by design: no layout comparison) ----------
+  {
+    doc: "reviewmark",
+    engines: ["pdflatex", "xelatex", "lualatex"],
+    expectMap: true,
+    marks: { visible: ["a1b2c3", "d4e5f6", "0a0b0c", "f00ba4", "beef01", "cafe02"], margin: ["p1-l3-a1b2c3"] },
+  },
+  {
+    doc: "reviewmark",
+    variant: "final",
+    pkgOptions: "mode=final",
+    engines: ["pdflatex", "lualatex"],
+    expectMap: false,
+    expectInfo: /Package reviewable Info: mode=final/,
+    marks: { hidden: ["a1b2c3", "d4e5f6", "p1-l3"] },
+  },
+  {
+    doc: "reviewmark-beamer",
+    engines: ["pdflatex", "xelatex", "lualatex"],
+    expectMap: true,
+    marks: { visible: ["a1b2c3", "d4e5f6"], hidden: ["p1-l3-a1b2c3"] },
   },
 ];
 // DVI mode: the package must do nothing (no PDF to inspect).
@@ -200,10 +394,43 @@ const DVI_CASES = [
 // Helpers
 // ---------------------------------------------------------------------------
 const results = [];
+// On GitHub Actions every failure is also printed as an annotation, so that it
+// is visible on the run's summary page without access to the job log.
+const GHA = Boolean(process.env.GITHUB_ACTIONS);
+const ghaEscape = (s) => String(s).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
 function record(name, ok, detail = "") {
   results.push({ name, ok, detail });
   const tag = ok ? "PASS" : "FAIL";
   console.log(`${tag}  ${name}${detail && (!ok || VERBOSE) ? `  -- ${detail}` : ""}`);
+  if (!ok && GHA) {
+    const doc = name.split(" ")[0];
+    const title = `reviewable ${doc}`.replace(/[:,]/g, " ");
+    console.log(`::error title=${ghaEscape(title)}::${ghaEscape(`${name}: ${detail}`.slice(0, 4000))}`);
+  }
+}
+
+// Why a build failed: TeX errors with context, missing files, packages and fonts
+// (from the log, else from latexmk's output).
+function buildErrors(dir, out) {
+  const logFile = path.join(dir, "main.log");
+  const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, "latin1").replace(/\r/g, "") : "";
+  const found = [];
+  const lines = log.split("\n");
+  const re = /^! |^\S+:\d+: |not found|could not find|cannot find|not loadable|fontspec error|luaotfload.*error/i;
+  for (let i = 0; i < lines.length && found.length < 4; i++) {
+    if (!re.test(lines[i])) continue;
+    // the message and its continuation lines (`(fontspec) ...', `l.12 ...')
+    let j = i + 1;
+    while (j < lines.length && j < i + 8 && !/^\s*$/.test(lines[j]) && !re.test(lines[j])) j++;
+    found.push(lines.slice(i, j).join(" ").replace(/\s+/g, " ").trim());
+    i = j - 1;
+  }
+  if (!found.length) {
+    const m = out.match(/^.*(?:error|not found).*$/gim);
+    if (m) found.push(...m.slice(0, 4));
+  }
+  if (!found.length) found.push(out.trim().split("\n").slice(-8).join(" | "));
+  return found.join(" || ");
 }
 
 function haveCommand(cmd) {
@@ -239,13 +466,24 @@ const stripPackage = (src) =>
     .map((l) => (/%REVIEWABLE\s*$/.test(l) ? "%" + l : l))
     .join("\n");
 
-async function latexmk(dir, engine) {
+// Extra package options for a variant.
+const addOptions = (opts) => (src) =>
+  opts
+    ? src
+        .replace(/\\usepackage\{reviewable\}/g, `\\usepackage[${opts}]{reviewable}`)
+        .replace(/\\usepackage\[([^\]]*)\]\{reviewable\}/g, (m, o) => (o.includes(opts) ? m : `\\usepackage[${o},${opts}]{reviewable}`))
+    : src;
+
+const caseName = (c) => (c.variant ? `${c.doc}+${c.variant}` : c.doc);
+
+async function latexmk(dir, engine, { synctex = false } = {}) {
   const args = [
     ENGINES[engine].latexmk,
     "-norc",
     "-interaction=nonstopmode",
     "-halt-on-error",
     "-file-line-error",
+    ...(synctex ? ["-synctex=1"] : []),
     "main.tex",
   ];
   const first = await run("latexmk", args, dir);
@@ -446,17 +684,22 @@ function privacyNeedles(tmp) {
 // One case
 // ---------------------------------------------------------------------------
 async function runCase(c, engine, tmpRoot) {
-  const name = `${c.doc}/${engine}`;
-  const base = path.join(tmpRoot, `${c.doc}-${engine}`);
+  const name = `${caseName(c)}/${engine}`;
+  const base = path.join(tmpRoot, `${caseName(c)}-${engine}`);
   const pkgDir = path.join(base, "pkg");
   const twinDir = path.join(base, "twin");
-  copyDir(path.join(DOCS, c.doc), pkgDir);
+  copyDir(path.join(DOCS, c.doc), pkgDir, addOptions(c.pkgOptions));
   fs.copyFileSync(STY, path.join(pkgDir, "reviewable.sty"));
-  copyDir(path.join(DOCS, c.doc), twinDir, stripPackage);
+  // \reviewmark changes the output by design: no twin
+  const twinWanted = !c.marks;
+  if (twinWanted) copyDir(path.join(DOCS, c.doc), twinDir, stripPackage);
 
-  const [pb, tb] = await Promise.all([latexmk(pkgDir, engine), latexmk(twinDir, engine)]);
+  const [pb, tb] = await Promise.all([
+    latexmk(pkgDir, engine, { synctex: c.synctex }),
+    twinWanted ? latexmk(twinDir, engine, { synctex: c.synctex }) : null,
+  ]);
   // (a) build, convergence, warnings
-  if (pb.first.code !== 0 || tb.first.code !== 0) {
+  if (pb.first.code !== 0 || (tb && tb.first.code !== 0)) {
     const bad = pb.first.code !== 0 ? pb.first : tb.first;
     const errLine = (bad.out.match(/^.*:\d+: .*$/m) || bad.out.match(/^! .*$/m) || [""])[0];
     record(`${name} (a) build`, false, `${pb.first.code !== 0 ? "package" : "twin"} build failed: ${errLine}`);
@@ -464,8 +707,8 @@ async function runCase(c, engine, tmpRoot) {
   }
   const converged = !/Run number \d+ of rule/.test(pb.second.out);
   const pkgWarn = logWarnings(pkgDir);
-  const twinWarn = new Set(logWarnings(twinDir));
-  const extra = pkgWarn.filter((w) => !twinWarn.has(w) || /reviewable/i.test(w));
+  const twinWarn = new Set(tb ? logWarnings(twinDir) : []);
+  const extra = tb ? pkgWarn.filter((w) => !twinWarn.has(w) || /reviewable/i.test(w)) : pkgWarn.filter((w) => /reviewable/i.test(w));
   const info = fs.readFileSync(path.join(pkgDir, "main.log"), "latin1");
   record(
     `${name} (a) build/converge/no warnings`,
@@ -480,10 +723,26 @@ async function runCase(c, engine, tmpRoot) {
   );
 
   const pdf = await readPdf(path.join(pkgDir, "main.pdf"));
-  const twin = await readPdf(path.join(twinDir, "main.pdf"));
   // (b) layout
-  const diff = compareLayout(pdf, twin);
-  record(`${name} (b) layout invariance`, diff === null, diff ?? `${pdf.numPages} pages`);
+  if (tb) {
+    const twin = await readPdf(path.join(twinDir, "main.pdf"));
+    const diff = compareLayout(pdf, twin);
+    record(`${name} (b) layout invariance`, diff === null, diff ?? `${pdf.numPages} pages`);
+  }
+  // (i) marks
+  if (c.marks) {
+    const text = norm(pdf.pages.map((p) => p.items.map((it) => it.str).join(" ")).join(" "));
+    const missing = (c.marks.visible ?? []).filter((s) => !text.includes(norm(s)));
+    const present = (c.marks.hidden ?? []).filter((s) => text.includes(norm(s)));
+    const margin = (c.marks.margin ?? []).filter((s) => !text.includes(norm(s)));
+    record(
+      `${name} (i) review marks`,
+      missing.length === 0 && present.length === 0 && margin.length === 0,
+      [missing.length ? `missing ${missing}` : "", present.length ? `unexpected ${present}` : "", margin.length ? `no margin note ${margin}` : ""]
+        .filter(Boolean)
+        .join("; "),
+    );
+  }
 
   // (c) attachment
   const att = pdf.attachments["reviewable-map.json"];
@@ -536,7 +795,23 @@ async function runCase(c, engine, tmpRoot) {
     );
   }
 
-  // (d) quoting
+  // (g) line granularity
+  const lineMode = Boolean(c.lineQuotes) && engine === "lualatex";
+  if (c.pkgOptions?.includes("granularity=line")) {
+    const want = lineMode ? "line" : "paragraph";
+    const synctexFile = fs.existsSync(path.join(pkgDir, "main.synctex.gz"));
+    record(
+      `${name} (g) granularity "${want}"`,
+      map.granularity === want && synctexFile === Boolean(c.synctex),
+      map.granularity !== want
+        ? `map says ${map.granularity}`
+        : synctexFile !== Boolean(c.synctex)
+          ? `main.synctex.gz ${synctexFile ? "written although not requested" : "missing"}`
+          : "",
+    );
+  }
+
+  // (d) quoting (paragraph: the range covers the sentence; line: +-1)
   for (const q of c.quotes ?? []) {
     const found = findQuote(pdf.pages, q.text);
     if (!found) {
@@ -546,9 +821,27 @@ async function runCase(c, engine, tmpRoot) {
     const l0 = sourceLine(pkgDir, q.file, q.start);
     const l1 = sourceLine(pkgDir, q.file, q.end);
     const boxes = map.boxes.filter((b) => b.page === found.page && b.file === q.file);
-    const covers = (it, line) => boxes.some((b) => overlaps(itemBox(it), b) && b.line0 <= line && line <= b.line1);
     const first = found.items[0];
     const last = found.items[found.items.length - 1];
+    if (lineMode) {
+      // the line box on the item's baseline: a tight range within +-1 of the
+      // sentence's source line
+      const lineBox = (it) => {
+        const [, , , , e, f] = it.transform;
+        const x1 = e + (it.width || 0);
+        return boxes.find((b) => b.kind === "para" && b.y0 - 0.5 <= f && f <= b.y1 + 0.5 && e < b.x1 && x1 > b.x0);
+      };
+      const near = (b, line) => Boolean(b) && b.line1 - b.line0 <= 3 && b.line0 - 1 <= line && line <= b.line1 + 1;
+      const b0 = lineBox(first);
+      const b1 = lineBox(last);
+      record(
+        `${name} (d) line quote "${q.start}"`,
+        l0 > 0 && l1 > 0 && near(b0, l0) && near(b1, l1),
+        `page ${found.page}, source lines ${l0}-${l1}, line boxes ${b0 ? `${b0.line0}-${b0.line1}` : "none"} / ${b1 ? `${b1.line0}-${b1.line1}` : "none"}`,
+      );
+      continue;
+    }
+    const covers = (it, line) => boxes.some((b) => overlaps(itemBox(it), b) && b.line0 <= line && line <= b.line1);
     const ok = l0 > 0 && l1 > 0 && covers(first, l0) && covers(last, l1);
     record(
       `${name} (d) quote "${q.start}"`,
@@ -565,13 +858,91 @@ async function runCase(c, engine, tmpRoot) {
   for (const [k, v] of Object.entries(pdf.attachments)) if (k !== "reviewable-map.json") hay.push(new TextDecoder().decode(v.content));
   const leakMap = needles.filter((n) => hay.some((h) => h.includes(n)));
   const rawPkg = fs.readFileSync(path.join(pkgDir, "main.pdf")).toString("latin1");
-  const rawTwin = fs.readFileSync(path.join(twinDir, "main.pdf")).toString("latin1");
-  const leakPdf = needles.filter((n) => n.length > 3 && rawPkg.includes(n) && !rawTwin.includes(n));
+  const rawTwin = tb ? fs.readFileSync(path.join(twinDir, "main.pdf")).toString("latin1") : "";
+  const leakPdf = tb ? needles.filter((n) => n.length > 3 && rawPkg.includes(n) && !rawTwin.includes(n)) : [];
   record(
     `${name} (e) no absolute paths / user names`,
     leakMap.length === 0 && leakPdf.length === 0,
     [...leakMap, ...leakPdf].map((n) => JSON.stringify(n)).join(", "),
   );
+
+  // (h) reviewable-attach
+  if (c.synctex) await attachCheck(name, pkgDir, pdf, mapText, needles);
+}
+
+// ---------------------------------------------------------------------------
+// (h) reviewable-attach (packages/merge; its bundle is built on demand)
+// ---------------------------------------------------------------------------
+const MERGE_DIR = path.join(REPO_ROOT, "packages", "merge");
+const ATTACH_BIN = path.join(MERGE_DIR, "bin", "reviewable-attach.js");
+let attachReady = null;
+function ensureAttach() {
+  attachReady ??= (async () => {
+    if (!fs.existsSync(path.join(MERGE_DIR, "dist", "attach-bin.js"))) {
+      const r = await run(process.execPath, [path.join(MERGE_DIR, "scripts", "build.mjs")], MERGE_DIR);
+      if (r.code !== 0) return `cannot build packages/merge: ${r.out.slice(0, 300)}`;
+    }
+    return fs.existsSync(ATTACH_BIN) ? null : "bin/reviewable-attach.js missing";
+  })();
+  return attachReady;
+}
+const HAVE_QPDF = spawnSync("qpdf", ["--version"], { encoding: "utf8" }).status === 0;
+
+async function attachCheck(name, dir, before, mapText, needles) {
+  const why = await ensureAttach();
+  if (why) {
+    record(`${name} (h) reviewable-attach`, false, why);
+    return;
+  }
+  const pdfFile = path.join(dir, "main.pdf");
+  const r = await run(process.execPath, [ATTACH_BIN, "main.pdf"], dir);
+  if (r.code !== 0) {
+    record(`${name} (h) reviewable-attach`, false, `exit ${r.code}: ${r.out.trim().slice(0, 300)}`);
+    return;
+  }
+  // a second run finds the same content and leaves the file alone
+  const size1 = fs.statSync(pdfFile).size;
+  const again = await run(process.execPath, [ATTACH_BIN, "main.pdf"], dir);
+  const idempotent = again.code === 0 && fs.statSync(pdfFile).size === size1;
+  const after = await readPdf(pdfFile);
+  const errs = [];
+  if (!idempotent) errs.push(`second run changed the file (exit ${again.code}: ${again.out.trim().slice(0, 200)})`);
+  const map = after.attachments["reviewable-map.json"];
+  if (!map || new TextDecoder().decode(map.content) !== mapText) errs.push("reviewable-map.json lost or changed");
+  const st = after.attachments["reviewable-synctex.gz"];
+  let synctex = "";
+  if (!st) errs.push(`no reviewable-synctex.gz (attachments: ${Object.keys(after.attachments)})`);
+  else {
+    try {
+      synctex = zlib.gunzipSync(Buffer.from(st.content)).toString("utf8");
+    } catch (e) {
+      errs.push(`reviewable-synctex.gz is not gzip: ${e.message}`);
+    }
+  }
+  if (synctex) {
+    const inputs = [...synctex.matchAll(/^Input:(\d+):(.*)$/gm)].map((m) => m[2]);
+    if (!inputs.includes("main.tex")) errs.push(`no Input line for main.tex (have ${inputs.slice(0, 5)})`);
+    const bad = inputs.filter((p) => /^([a-z]:|\/|\\)|\.\.|^\.\/|\.(aux|toc|bbl|out|cls|sty|def|cfg|fd|clo)$/i.test(p));
+    if (bad.length) errs.push(`non-project inputs kept: ${bad.slice(0, 3)}`);
+    const leak = needles.filter((n) => synctex.includes(n));
+    if (leak.length) errs.push(`absolute paths / user names: ${leak.map((n) => JSON.stringify(n))}`);
+    if (!/^Content:$/m.test(synctex) || !/^Postamble:$/m.test(synctex)) errs.push("synctex structure damaged");
+  }
+  if (after.numPages !== before.numPages) errs.push(`page count ${after.numPages} vs ${before.numPages}`);
+  else {
+    for (let p = 0; p < after.pages.length; p++) {
+      const sig = (pg) => pg.items.map((it) => it.str + "@" + it.transform.map(r2).join(",")).join("|");
+      if (sig(after.pages[p]) !== sig(before.pages[p])) {
+        errs.push(`page ${p + 1} text differs after attaching`);
+        break;
+      }
+    }
+  }
+  if (HAVE_QPDF) {
+    const q = await run("qpdf", ["--check", "main.pdf"], dir);
+    if (q.code !== 0) errs.push(`qpdf --check: ${q.out.trim().split("\n").slice(-3).join(" / ")}`);
+  }
+  record(`${name} (h) reviewable-attach`, errs.length === 0, errs.join("; ") || (HAVE_QPDF ? "qpdf ok" : "qpdf not installed"));
 }
 
 async function runDviCase(c, tmpRoot) {
@@ -618,11 +989,11 @@ async function main() {
   console.log(`reviewable.sty tests in ${tmpRoot}`);
   const tasks = [];
   for (const c of CASES) {
-    if (ONLY && !ONLY.includes(c.doc)) continue;
+    if (ONLY && !ONLY.includes(c.doc) && !ONLY.includes(caseName(c))) continue;
     for (const e of c.engines) {
       if (ONLY_ENGINES && !ONLY_ENGINES.includes(e)) continue;
       tasks.push(() =>
-        runCase(c, e, tmpRoot).catch((err) => record(`${c.doc}/${e}`, false, err.stack || String(err))),
+        runCase(c, e, tmpRoot).catch((err) => record(`${caseName(c)}/${e}`, false, err.stack || String(err))),
       );
     }
   }
