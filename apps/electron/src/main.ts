@@ -11,6 +11,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { APP_HOST, APP_SCHEME, APP_URL, BASE_PATH, SHELL_API, bootTimeoutMs, devMode, embeddedWebDir, webSigningKeys, webUpdateUrl } from "./config";
+import { abortAllFor, abortRequest, keyedProviders, removeProvider, request as aiRequest, saveProvider } from "./aiBridge";
 import { LatexMemory, detectMain, loadProject, readCommentsFile, writeCommentsFile, writeEdits, type LoadedProject, type MainCandidate } from "./latexProject";
 import { installProtocolHandler, registerAppScheme } from "./protocol";
 import { IPC, type BootReply, type LatexFindResult, type LatexWriteEdit, type LaunchFile, type ShellEvent } from "./shellApi";
@@ -308,6 +309,7 @@ function wireWebContents(wc: WebContents): void {
     launchFiles.delete(wc.id);
     rollbackNotices.delete(wc.id);
     for (const [k, v] of latexProjects) if (v.wc === wc.id) latexProjects.delete(k);
+    abortAllFor(wc.id);
   });
 }
 
@@ -395,6 +397,19 @@ function installIpc(): void {
   handle(IPC.latexReadComments, (e, token, name) => {
     const project = latexProjectFor(e, token);
     return project ? readCommentsFile(project, String(name)) : null;
+  });
+
+  // AI provider bridge (docs/LLM.md A.2-A.3)
+  handle(IPC.aiSave, (_e, p) => saveProvider((p ?? {}) as Parameters<typeof saveProvider>[0]));
+  handle(IPC.aiRemove, (_e, id) => removeProvider(id));
+  handle(IPC.aiKeyed, () => keyedProviders());
+  ipcMain.on(IPC.aiRequest, (e, m) => {
+    if (!fromApp(e)) return;
+    const { id, req } = (m ?? {}) as { id?: unknown; req?: unknown };
+    void aiRequest(e.sender, id, req);
+  });
+  ipcMain.on(IPC.aiAbort, (e, id) => {
+    if (fromApp(e)) abortRequest(e.sender.id, id);
   });
 }
 

@@ -144,6 +144,41 @@ export type LatexWriteResult =
   | { ok: true; written: number; backups: boolean }
   | { ok: false; code: "forbidden" | "changed" | "io" | "no-project"; detail: string };
 
+/**
+ * Placeholder the page puts where an AI provider's key belongs (x-api-key / Authorization header values). The main
+ * process replaces it with the stored key, so the key never reaches the page (docs/LLM.md A.2).
+ */
+export const AI_KEY_PLACEHOLDER = "pdfr-stored-key";
+
+export interface AiProviderEndpoint {
+  /** Provider id chosen by the page (stable across sessions). */
+  id: string;
+  /** Requests for this provider must start with this URL (http: or https:). */
+  baseUrl: string;
+  /** string: store (encrypted with safeStorage) · null: forget the stored key · undefined: keep the stored key. */
+  key?: string | null;
+}
+
+export type AiSaveResult =
+  /** `persisted` false: the OS offers no encryption (safeStorage), so the key is kept in memory until the app quits. */
+  | { ok: true; hasKey: boolean; persisted: boolean }
+  | { ok: false; detail: string };
+
+export interface AiHttpRequest {
+  /** Provider whose endpoint (and key) this request uses. */
+  providerId: string;
+  url: string;
+  method: "GET" | "POST";
+  headers: Record<string, string>;
+  body?: string;
+}
+
+export type AiHttpEvent =
+  | { type: "head"; status: number; statusText: string; headers: Record<string, string> }
+  | { type: "chunk"; data: Uint8Array }
+  | { type: "end" }
+  | { type: "error"; message: string };
+
 export interface PdfReviewerShell {
   readonly platform: { readonly isElectron: true; readonly os: string };
   /** Shell (installer) version, e.g. "1.2.0". */
@@ -194,6 +229,23 @@ export interface PdfReviewerShell {
     /** Current text of the comments file `name` next to the main file, or null when there is none. */
     readComments(token: string, name: string): Promise<string | null>;
   };
+  /**
+   * AI provider requests made by the main process (docs/LLM.md A.2–A.3; shellApi >= 3, absent in older shells).
+   * No CORS, mixed-content or local-network limits apply, and keys stay in the main process (safeStorage).
+   */
+  readonly ai?: {
+    /** Register / update a provider endpoint and its key. */
+    saveProvider(p: AiProviderEndpoint): Promise<AiSaveResult>;
+    removeProvider(id: string): Promise<void>;
+    /** Ids of the providers that have a key stored (or held in memory). */
+    keyedProviders(): Promise<string[]>;
+    /**
+     * Start an HTTP request for a registered provider; `url` must start with its baseUrl. Header values may contain
+     * AI_KEY_PLACEHOLDER. Events arrive in order: head, chunk*, end — or error at any point. Returns a request id.
+     */
+    request(req: AiHttpRequest, sink: (e: AiHttpEvent) => void): string;
+    abort(requestId: string): void;
+  };
 }
 
 /** IPC channel names (main <-> preload). */
@@ -218,4 +270,11 @@ export const IPC = {
   latexWrite: "pr:latex-write",
   latexWriteComments: "pr:latex-write-comments",
   latexReadComments: "pr:latex-read-comments",
+  aiSave: "pr:ai-save",
+  aiRemove: "pr:ai-remove",
+  aiKeyed: "pr:ai-keyed",
+  aiRequest: "pr:ai-request",
+  aiAbort: "pr:ai-abort",
+  /** main -> preload: { id, event: AiHttpEvent } */
+  aiEvent: "pr:ai-event",
 } as const;
