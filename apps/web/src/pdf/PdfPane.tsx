@@ -8,6 +8,9 @@ import { getPageText } from "./lineCache";
 import { isEditable, isLetterKey } from "./keys";
 import { Outline } from "./Outline";
 import { isCoarsePointer, PdfOpenCancelled } from "./pdfjs";
+import { isPhone } from "../mobile/device";
+import { quoteArea } from "./area";
+import { AreaLayer } from "./areaLayer";
 import { quoteSelection, textLayerSelectionRange } from "./quote";
 import { lineOverlayEnabled, PdfViewerController } from "./viewer";
 import { DetachButton } from "../session/DetachButton";
@@ -64,7 +67,10 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
   const [pageDraft, setPageDraft] = useState<string | null>(null);
   const [quotePos, setQuotePos] = useState<QuoteButtonPos | null>(null);
   const [pageHasText, setPageHasText] = useState(true);
-  const coarse = isCoarsePointer();
+  const coarse = isCoarsePointer() || isPhone.peek();
+  // Area selection (§4.6) is not offered on phones (§2.3).
+  const areaAvailable = !isPhone.value;
+  const [areaMode, setAreaMode] = useState(false);
 
   // ---- load the document -----------------------------------------------------------------------
   useEffect(() => {
@@ -180,6 +186,13 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
         void quoteSelection(container);
         return;
       }
+      const areaKey = e.altKey ? e.code === "KeyA" : isLetterKey(e, "a");
+      if (areaKey && !e.defaultPrevented && !isPhone.peek()) {
+        if (!e.altKey && isEditable(document.activeElement)) return;
+        e.preventDefault();
+        setAreaMode((on) => !on);
+        return;
+      }
       // Alt+G is bound globally by the app keyboard handler (notes/keyboardShortcuts.tsx), which
       // calls actions.promptGotoPage registered below.
     };
@@ -225,6 +238,20 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
     returnFocusRef.current = null;
     if (el && el.isConnected && typeof el.focus === "function") el.focus();
   };
+
+  const areaButton = (
+    <button
+      type="button"
+      class="prBtn"
+      aria-pressed={areaMode}
+      data-testid="area-mode"
+      disabled={!ready}
+      title={t("pdf.area.title", "Area selection (A)")}
+      onClick={() => setAreaMode((on) => !on)}
+    >
+      ▭<span class="prSr">{t("pdf.area", "Area selection")}</span>
+    </button>
+  );
 
   const numPages = ctrl?.numPages.value ?? 0;
   const scale = ctrl?.scale.value ?? 1;
@@ -362,10 +389,12 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
           #<span class="prSr">{t("pdf.lineNumbers", "Line numbers")}</span>
         </button>
 
+        {areaAvailable && !coarse && areaButton}
+
         {/* The "PDF is viewing Np" badge (pdfViewingPage) is rendered by the Notes pane. */}
         {ready && !pageHasText && (
           <span class="prNote" role="note">
-            {t("pdf.noText", "This page has no text: page notes only")}
+            {t("pdf.noText", "This page has no text: page notes only, or use area selection")}
           </span>
         )}
         <span class="detach-slot">
@@ -377,11 +406,30 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
 
       <div class="prPdf__body">
         {outlineOpen && (
-          <aside id="prOutlinePanel" class="prOutline" aria-label={t("pdf.outline", "Outline")}>
+          <aside
+            id="prOutlinePanel"
+            class={isPhone.value ? "prOutline prOutline--sheet" : "prOutline"}
+            aria-label={t("pdf.outline", "Outline")}
+          >
+            {isPhone.value && (
+              // Phone: the outline is a simple list sheet (§2.3); closes after picking an entry.
+              <div class="prOutline__head">
+                <span>{t("pdf.outline", "Outline")}</span>
+                <button type="button" class="prBtn" aria-label={t("common.close", "Close")} onClick={() => setOutlineOpen(false)}>
+                  ✕
+                </button>
+              </div>
+            )}
             {outline === null ? (
               <p class="prOutline__empty">{t("pdf.loading", "Loading…")}</p>
             ) : (
-              <Outline nodes={outline} onSelect={(n) => ctrl?.goToOutline(n)} />
+              <Outline
+                nodes={outline}
+                onSelect={(n) => {
+                  ctrl?.goToOutline(n);
+                  if (isPhone.peek()) setOutlineOpen(false);
+                }}
+              />
             )}
           </aside>
         )}
@@ -394,6 +442,18 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
           >
             <div class="pdfViewer" ref={viewerRef} />
           </div>
+
+          {areaAvailable && coarse && <div class="prAreaBar">{areaButton}</div>}
+          {areaAvailable && areaMode && containerRef.current && (
+            <AreaLayer
+              container={containerRef.current}
+              onCancel={() => setAreaMode(false)}
+              onDone={(page, area) => {
+                setAreaMode(false);
+                void quoteArea(page, area);
+              }}
+            />
+          )}
 
           {quotePos && (
             <button

@@ -6,6 +6,7 @@ import { setCurrentPage, showStatus } from "../app/state";
 import { t } from "../app/i18n";
 import { getPageLines, peekPageLines, type PageLinesEntry } from "./lineCache";
 import { rangeInTextLayer, rangeToPageSelections, type PageSelection } from "./selection";
+import { synctexSrcFor } from "../synctex";
 
 /** Current selection range if it lies (at least partly) in a text layer under `root`. */
 export function textLayerSelectionRange(root: HTMLElement): Range | null {
@@ -20,7 +21,7 @@ function buildQuotes(parts: PageSelection[], entries: PageLinesEntry[]): QuoteRe
   parts.forEach((part, i) => {
     const q = extractQuote(entries[i].items, entries[i].pageLines, part.start, part.end);
     if (q.text.trim() === "") return;
-    out.push({ page: part.page, lines: q.lines, text: q.text });
+    out.push(withSynctexSrc({ page: part.page, lines: q.lines, text: q.text }, part, entries[i]));
   });
   return out;
 }
@@ -62,4 +63,11 @@ export async function quoteSelection(root: HTMLElement): Promise<QuoteRequest[]>
   document.getSelection()?.removeAllRanges();
   deliver(quotes);
   return quotes;
+}
+
+// --- SyncTeX hook (§10.1 / §10.3 first bullet; owned by ../synctex). Adds `src` when a verified
+// .synctex.gz is loaded for this document; otherwise the quote is returned unchanged (field omitted).
+function withSynctexSrc(q: QuoteRequest, part: PageSelection, entry: PageLinesEntry): QuoteRequest {
+  const src = synctexSrcFor(part.page, entry, part.start, part.end);
+  return src ? { ...q, src } : q;
 }

@@ -4,7 +4,7 @@
 // (WebKit may abandon an in-flight IndexedDB write on reload); see storage/pending.ts.
 import { effect } from "@preact/signals";
 import { DEFAULT_REVIEW_ID } from "@pdf-reviewer/core";
-import { currentPage, doc, history, notes, notesReadOnly, showStatus } from "../app/state";
+import { currentPage, dirtySinceExport, doc, history, notes, notesReadOnly, showStatus } from "../app/state";
 import { t } from "../app/i18n";
 import { notesStore } from "../storage";
 import { clearPending, writePending } from "../storage/pending";
@@ -73,6 +73,7 @@ export async function flush(): Promise<void> {
       numPages: d.numPages,
       lastPage: currentPage.peek().page,
       lastOpened: Date.now(),
+      unexported: dirtySinceExport.peek(),
     });
   } catch (err) {
     console.error("pdf-reviewer: save failed", err);

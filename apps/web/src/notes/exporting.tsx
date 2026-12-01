@@ -8,14 +8,13 @@ import { choiceDialog } from "./dialog";
 import { setNotesExternal } from "./controller";
 import { flush, scheduleSave } from "./persistence";
 import { isIOSLike } from "./keys";
-import { conflictingPages, hashMatches, mergeHistory, mergeImportedNotes, reviewerFromSettings } from "./pure";
+import { conflictingPages, hashMatches, mergeHistory, mergeImportedNotes } from "./pure";
+import { reviewerName } from "../settings/store";
+import { rematchForImport } from "../rematch/RematchDialog";
+import { attachSynctex, isSynctexFile } from "../synctex";
 
 export function currentReviewer(): string | null {
-  try {
-    return reviewerFromSettings(localStorage.getItem("pdf-reviewer:settings"));
-  } catch {
-    return null;
-  }
+  return reviewerName();
 }
 
 /** Build the export text without touching any state (history is only committed after a successful copy/save). */
@@ -171,6 +170,11 @@ export async function saveOutput(): Promise<void> {
 export async function importReview(file: File): Promise<void> {
   const d = doc.peek();
   if (!d) return;
+  // A .synctex.gz picked with the Import button (§10.1) is not a review.
+  if (isSynctexFile(file)) {
+    await attachSynctex(file);
+    return;
+  }
   let parsed;
   try {
     parsed = parseReview(await file.text());
@@ -199,12 +203,16 @@ export async function importReview(file: File): Promise<void> {
       message: <p>{message}</p>,
       buttons: [
         { id: "cancel", label: t("common.cancel", "Cancel"), primary: true },
-        // TODO(C3): rematch quotes against the current PDF (§4.8 step 2-3).
-        { id: "rematch", label: t("import.rematch", "Rematch and import"), disabled: true, title: t("common.soon", "Coming soon") },
+        { id: "rematch", label: t("import.rematch", "Rematch and import") },
         { id: "asis", label: t("import.asIs", "Import as is") },
       ],
     });
-    if (choice !== "asis") return;
+    if (choice === "rematch") {
+      // §4.8 steps 2-3: results screen; the chosen moves are applied before the normal import below.
+      const rematched = await rematchForImport(parsed.pages, { algoOnly: hashOk });
+      if (!rematched) return;
+      parsed = { ...parsed, pages: rematched };
+    } else if (choice !== "asis") return;
   }
 
   // Pages that already have notes: ask (default = append per page).

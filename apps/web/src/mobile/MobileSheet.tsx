@@ -1,0 +1,307 @@
+// Phone layout (§2.2): the Notes pane lives in a bottom sheet over the full-screen PDF.
+// Three snap heights (collapsed / half / full), draggable handle, ◀ 12p ▶ header with swipe paging.
+import { signal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { t } from "../app/i18n";
+import { currentPage, dirtySinceExport, doc, notes } from "../app/state";
+import { goPageDelta } from "../notes/controller";
+import { UpdateButton } from "../pwa/UpdateButton";
+import { keyboardOffset, safeBottom, safeTop, startViewportTracking, visualHeight } from "./viewport";
+import { viewportHeight } from "./device";
+import "./mobile.css";
+
+export type SheetSnap = "collapsed" | "half" | "full";
+const ORDER: SheetSnap[] = ["collapsed", "half", "full"];
+/** Grip row + page bar. */
+const COLLAPSED_CONTENT_PX = 68;
+/** Horizontal travel (px) that counts as a page swipe. */
+const SWIPE_PX = 48;
+/** Movement (px) before a gesture locks to an axis. */
+const LOCK_PX = 8;
+
+/** Current snap (shared so tests and other modules can read it). */
+export const sheetSnap = signal<SheetSnap>("collapsed");
+
+function snapHeights(vvh: number, sab: number, sat: number): Record<SheetSnap, number> {
+  const collapsed = COLLAPSED_CONTENT_PX + sab;
+  const full = Math.max(collapsed, Math.round(vvh - sat));
+  const half = Math.min(full, Math.max(collapsed + 120, Math.round(vvh * 0.5)));
+  return { collapsed, half, full };
+}
+
+function firstLine(text: string): string {
+  for (const l of text.split("\n")) if (l.trim() !== "") return l.trim();
+  return "";
+}
+
+export function MobileSheet({ children }: { children: ComponentChildren }) {
+  const snap = sheetSnap.value;
+  const [dragH, setDragH] = useState<number | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const rootRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => startViewportTracking(), []);
+
+  const page = currentPage.value.page;
+  const numPages = doc.value?.numPages ?? 0;
+  const summary = firstLine(notes.value.get(page) ?? "");
+  const kb = keyboardOffset.value;
+  const heights = snapHeights(visualHeight.value, safeBottom.value, safeTop.value);
+  // Keep the sheet inside the visual viewport while the keyboard is up (editor stays visible).
+  const maxH = Math.max(COLLAPSED_CONTENT_PX, visualHeight.value - safeTop.value);
+  const height = Math.min(dragH ?? heights[snap], maxH);
+
+  // The PDF pane ends where the sheet starts (collapsed/half); a full sheet just covers it.
+  const layoutH = viewportHeight.value;
+  const pdfBottom = snap === "collapsed" ? heights.collapsed : Math.max(heights.collapsed + 120, Math.round(layoutH * 0.5));
+  useLayoutEffect(() => {
+    const st = document.documentElement.style;
+    st.setProperty("--pdf-bottom", `${pdfBottom}px`);
+    st.setProperty("--sheet-vis-h", `${Math.round(height + kb)}px`);
+  }, [pdfBottom, height, kb]);
+  useEffect(
+    () => () => {
+      document.documentElement.style.removeProperty("--pdf-bottom");
+      document.documentElement.style.removeProperty("--sheet-vis-h");
+    },
+    [],
+  );
+
+  const setSnap = (s: SheetSnap) => {
+    sheetSnap.value = s;
+    if (s === "collapsed") setMenuOpen(false);
+  };
+  const step = (dir: 1 | -1) => {
+    const i = ORDER.indexOf(sheetSnap.peek());
+    setSnap(ORDER[Math.max(0, Math.min(ORDER.length - 1, i + dir))]);
+  };
+
+  // Collapsed content is clipped and must not take focus. Dialogs (.dlg-backdrop) render inside the notes
+  // pane but are fixed-position overlays, so they are never made inert.
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const apply = () => {
+      for (const c of Array.from(el.querySelectorAll(":scope > .notes > *"))) {
+        if (snap === "collapsed" && !c.classList.contains("dlg-backdrop")) c.setAttribute("inert", "");
+        else c.removeAttribute("inert");
+      }
+    };
+    apply();
+    const mo = new MutationObserver(apply);
+    mo.observe(el, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [snap]);
+
+  // Focusing the editor (e.g. via a keyboard shortcut) opens the sheet so the caret is visible.
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      if (e.target instanceof HTMLTextAreaElement && sheetSnap.peek() === "collapsed") setSnap("half");
+    };
+    rootRef.current?.addEventListener("focusin", onFocusIn);
+    const root = rootRef.current;
+    return () => root?.removeEventListener("focusin", onFocusIn);
+  }, []);
+
+  // Menu: outside tap / Escape closes it; choosing an action closes it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (el?.closest(".notes-foot") || menuBtnRef.current?.contains(el)) return;
+      setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        menuBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  // ---- drag / swipe on the header ---------------------------------------------------------------
+  // Window-level listeners follow the pointer for the whole gesture (a finger is implicitly captured by the
+  // touched element; a mouse is not, and a drag leaves the header at once).
+  /** A swipe/drag that started on a header button must not also click it. */
+  const swallowClick = useRef(false);
+  const stopGesture = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopGesture.current?.(), []);
+
+  const onPointerDown = (e: PointerEvent) => {
+    swallowClick.current = false;
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    const target = e.target as Element;
+    if (target.closest("input, select")) return;
+    stopGesture.current?.();
+    const g = { id: e.pointerId, x: e.clientX, y: e.clientY, startH: height, axis: null as "x" | "y" | null, onButton: !!target.closest("button") };
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== g.id) return;
+      const dx = ev.clientX - g.x;
+      const dy = ev.clientY - g.y;
+      if (!g.axis) {
+        if (Math.abs(dx) < LOCK_PX && Math.abs(dy) < LOCK_PX) return;
+        g.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+        swallowClick.current = true;
+      }
+      if (g.axis === "y") setDragH(Math.max(heights.collapsed, Math.min(heights.full, g.startH - dy)));
+    };
+    const end = (ev: PointerEvent, cancelled: boolean) => {
+      if (ev.pointerId !== g.id) return;
+      stopGesture.current?.();
+      const dx = ev.clientX - g.x;
+      const dy = ev.clientY - g.y;
+      if (cancelled) return void setDragH(null);
+      if (g.axis === "y") {
+        const want = g.startH - dy;
+        const best = ORDER.reduce((p, q) => (Math.abs(heights[q] - want) < Math.abs(heights[p] - want) ? q : p));
+        setDragH(null);
+        setSnap(best);
+      } else if (g.axis === "x") {
+        if (Math.abs(dx) >= SWIPE_PX) void goPageDelta(dx < 0 ? 1 : -1);
+      } else if (!g.onButton && snap === "collapsed") {
+        setSnap("half"); // tap on the collapsed bar opens it
+      }
+    };
+    const up = (ev: PointerEvent) => end(ev, false);
+    const cancel = (ev: PointerEvent) => end(ev, true);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    stopGesture.current = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      stopGesture.current = null;
+    };
+  };
+
+  const onGripKey = (e: KeyboardEvent) => {
+    if (e.key === "ArrowUp") step(1);
+    else if (e.key === "ArrowDown") step(-1);
+    else if (e.key === "Home") setSnap("collapsed");
+    else if (e.key === "End") setSnap("full");
+    else if (e.key === "Enter" || e.key === " ") setSnap(ORDER[(ORDER.indexOf(snap) + 1) % ORDER.length]);
+    else return;
+    e.preventDefault();
+  };
+
+  const toggleMenu = () => {
+    if (!menuOpen && snap === "collapsed") setSnap("half");
+    setMenuOpen((o) => !o);
+  };
+
+  const label = (n: number) => `${n}p`;
+  const snapIndex = ORDER.indexOf(snap);
+
+  return (
+    <section
+      class={`msheet${dragH !== null ? " msheet--drag" : ""}${menuOpen ? " msheet--menu" : ""}`}
+      ref={rootRef}
+      aria-label={t("notes.sheet", "Notes")}
+      data-snap={snap}
+      style={{ height: `${Math.round(height)}px`, bottom: `${kb}px` }}
+    >
+      <div
+        class="msheet-head"
+        onPointerDown={onPointerDown}
+        onClickCapture={(e) => {
+          if (swallowClick.current) {
+            swallowClick.current = false;
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        }}
+      >
+        <div
+          class="msheet-grip"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label={t("mobile.sheet.handle", "Notes sheet height")}
+          aria-valuemin={0}
+          aria-valuemax={ORDER.length - 1}
+          aria-valuenow={snapIndex}
+          aria-valuetext={snapText(snap)}
+          tabIndex={0}
+          onKeyDown={onGripKey}
+        >
+          <span class="msheet-grip-bar" />
+        </div>
+        <div class="msheet-bar">
+          <button
+            type="button"
+            class="msheet-btn msheet-prev"
+            onClick={() => void goPageDelta(-1)}
+            disabled={page <= 1}
+            aria-label={t("notes.prev", "Previous page")}
+          >
+            ◀
+          </button>
+          <span class="msheet-page" aria-live="polite" title={numPages > 0 ? `${page} / ${numPages}` : undefined}>
+            {label(page)}
+          </span>
+          <button
+            type="button"
+            class="msheet-btn msheet-next"
+            onClick={() => void goPageDelta(1)}
+            disabled={numPages > 0 && page >= numPages}
+            aria-label={t("notes.next", "Next page")}
+          >
+            ▶
+          </button>
+          <span class={summary ? "msheet-summary" : "msheet-summary msheet-summary--empty"}>
+            {summary || t("mobile.sheet.empty", "Tap to write a note")}
+          </span>
+          {dirtySinceExport.value && <span class="msheet-dirty" title={t("notes.unsaved", "Unsaved changes (not exported)")} role="status" aria-label={t("notes.unsaved", "Unsaved changes (not exported)")} />}
+          <span class="msheet-update">
+            <UpdateButton compact />
+          </span>
+          <button
+            type="button"
+            class="msheet-btn msheet-shorter"
+            onClick={() => step(-1)}
+            disabled={snap === "collapsed"}
+            aria-label={t("mobile.sheet.shorter", "Make the notes sheet smaller")}
+          >
+            ▾
+          </button>
+          <button
+            type="button"
+            class="msheet-btn msheet-taller"
+            onClick={() => step(1)}
+            disabled={snap === "full"}
+            aria-label={t("mobile.sheet.taller", "Make the notes sheet larger")}
+          >
+            ▴
+          </button>
+          <button
+            type="button"
+            class="msheet-btn msheet-menu-btn"
+            ref={menuBtnRef}
+            aria-haspopup="true"
+            aria-expanded={menuOpen}
+            aria-label={t("mobile.sheet.menu", "More actions")}
+            onClick={toggleMenu}
+          >
+            ⋯
+          </button>
+        </div>
+      </div>
+      <div class="msheet-body" ref={bodyRef} onClick={(e) => (e.target as Element).closest(".notes-foot .btn") && setMenuOpen(false)}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function snapText(s: SheetSnap): string {
+  return s === "collapsed" ? t("mobile.sheet.collapsed", "Collapsed") : s === "half" ? t("mobile.sheet.half", "Half") : t("mobile.sheet.full", "Full");
+}

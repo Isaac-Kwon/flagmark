@@ -1,0 +1,52 @@
+% Chapter included from main.tex with \input{ch/intro}. One sentence per source line.
+\section{Introduction}
+
+Successive approximation converters trade speed for power in a predictable way.
+Each conversion resolves one bit per clock cycle, starting with the most significant bit.
+The comparator decides whether the residue is positive or negative.
+The calibration loop settles within forty clock cycles at every corner.
+A capacitive digital-to-analog converter generates the trial voltages.
+
+The reference buffer must recover before the next comparison starts.
+If it does not, the error accumulates and the effective resolution drops.
+Designers therefore budget a fixed fraction of each cycle for settling.
+The remaining time is shared between the comparator and the logic.
+
+\section{Method}
+
+We measured twelve chips from three wafer lots across temperature.
+Every chip was characterized at five supply voltages and three temperatures.
+The test bench applied a slow ramp and recorded every output code.
+Missing codes were counted separately from differential nonlinearity.
+The histogram method gave the transfer curve with sub-LSB precision.
+
+Static linearity was extracted from the code density of a sine input.
+Dynamic performance was measured with a coherent sine at several frequencies.
+The signal-to-noise ratio stayed above sixty decibels up to the Nyquist rate.
+Power consumption scaled linearly with the sampling rate, as expected.
+Leakage dominated the budget only at the highest temperature.
+
+\section{Results}
+
+The offset of the comparator was reduced by a factor of four after calibration.
+Gain errors were below one tenth of a percent on every chip.
+The worst chip still met the specification with a comfortable margin.
+Integral nonlinearity peaked near the major carry transitions of the array.
+Differential nonlinearity never exceeded half of the least significant bit.
+
+The figure of merit compares favourably with recent converters of this class.
+Area is dominated by the capacitor array and the reference decoupling.
+The digital logic occupies less than a tenth of the core.
+A smaller unit capacitor would reduce area further at the cost of matching.
+Future work will explore a split array to shrink the largest capacitors.
+
+Long-term drift was observed over one thousand hours of operation.
+No chip changed its offset by more than one least significant bit.
+Humidity cycling did not affect the calibration coefficients.
+Radiation testing is planned for the next tape-out.
+These results confirm that the architecture is robust in the field.
+
+The measurement setup is described in detail in the appendix of the full report.
+Raw data and scripts are available on request from the authors.
+The authors thank the test engineering team for their careful work.
+This chapter ends here, and the closing remarks follow in the main file.

@@ -1,0 +1,155 @@
+// Recent documents (§7.1): reopen from the stored copy / file handle, delete copies and notes, own-data size.
+import { useCallback, useEffect, useState } from "preact/hooks";
+import { t } from "../app/i18n";
+import { showStatus } from "../app/state";
+import { choiceDialog } from "../notes/dialog";
+import { installDocument, openHandle, pickAndOpen } from "../notes/lifecycle";
+import { formatBytes } from "../pwa/manifest";
+import { notesStore, pdfCopies, pdfSource } from "../storage";
+import type { DocMeta } from "../storage";
+import { appSizeBytes } from "./appSize";
+
+interface Entry {
+  meta: DocMeta;
+  notePages: number;
+  copySize: number | null;
+  hasLocator: boolean;
+}
+interface Summary {
+  entries: Entry[];
+  notesBytes: number;
+  copiesBytes: number;
+  appBytes: number | null;
+}
+
+async function loadSummary(): Promise<Summary> {
+  const [metas, counts, copies, notesBytes, appBytes] = await Promise.all([
+    notesStore.listDocMeta(),
+    notesStore.listNotesCounts(),
+    pdfCopies.sizes(),
+    notesStore.dataSize(),
+    appSizeBytes(),
+  ]);
+  const entries = await Promise.all(
+    metas.map(async (meta) => ({
+      meta,
+      notePages: counts[meta.sha256] ?? 0,
+      copySize: copies[meta.sha256] ?? null,
+      hasLocator: (await notesStore.getLocator(meta.sha256).catch(() => null)) !== null,
+    })),
+  );
+  const copiesBytes = Object.values(copies).reduce((a, b) => a + b, 0);
+  return { entries, notesBytes, copiesBytes, appBytes };
+}
+
+/** Reopen a listed document: stored copy, else stored file handle, else ask for the file again. */
+async function openEntry(e: Entry): Promise<void> {
+  const { meta } = e;
+  try {
+    if (e.copySize !== null) {
+      const blob = await pdfCopies.get(meta.sha256);
+      if (blob) {
+        await installDocument({ blob, fileName: meta.fileName, sha256: meta.sha256 });
+        return;
+      }
+    }
+    if (e.hasLocator) {
+      const h = await pdfSource.fromLocator(await notesStore.getLocator(meta.sha256));
+      if (h) {
+        await openHandle(h);
+        return;
+      }
+    }
+  } catch (err) {
+    console.error(err);
+  }
+  showStatus(t("recent.pickAgain", "Select {name} to continue. Notes are restored when the file matches.", { name: meta.fileName }));
+  await pickAndOpen();
+}
+
+export function RecentList() {
+  const [sum, setSum] = useState<Summary | null>(null);
+  const refresh = useCallback(() => void loadSummary().then(setSum).catch(() => setSum(null)), []);
+  useEffect(refresh, [refresh]);
+  if (!sum || sum.entries.length === 0) return null;
+
+  const del = async (e: Entry) => {
+    const c = await choiceDialog({
+      title: t("recent.deleteTitle", "Delete notes?"),
+      message: <p>{t("recent.deleteMsg", "Delete the notes of {name}, including its stored PDF copy? This cannot be undone.", { name: e.meta.fileName })}</p>,
+      buttons: [
+        { id: "delete", label: t("recent.deleteNotes", "Delete notes") },
+        { id: "cancel", label: t("common.cancel", "Cancel"), primary: true },
+      ],
+    });
+    if (c !== "delete") return;
+    await notesStore.deleteDocument(e.meta.sha256);
+    await pdfCopies.delete(e.meta.sha256);
+    refresh();
+  };
+  const delCopy = async (e: Entry) => {
+    await pdfCopies.delete(e.meta.sha256);
+    refresh();
+  };
+  const delAll = async () => {
+    const c = await choiceDialog({
+      title: t("recent.deleteAllTitle", "Delete everything?"),
+      message: <p>{t("recent.deleteAllMsg", "Delete all notes and stored PDF copies on this device? This cannot be undone.")}</p>,
+      buttons: [
+        { id: "delete", label: t("recent.deleteAll", "Delete all") },
+        { id: "cancel", label: t("common.cancel", "Cancel"), primary: true },
+      ],
+    });
+    if (c !== "delete") return;
+    await notesStore.clearAll();
+    await pdfCopies.clear();
+    refresh();
+  };
+
+  return (
+    <section class="recent" aria-labelledby="recent-title" data-testid="recent">
+      <h2 id="recent-title">{t("recent.title", "Recent documents")}</h2>
+      <ul class="recent-list">
+        {sum.entries.map((e) => (
+          <li class="recent-item" key={e.meta.sha256} data-testid="recent-item">
+            <button type="button" class="btn recent-open" onClick={() => void openEntry(e)}>
+              <span class="recent-name">{e.meta.fileName}</span>
+              <span class="recent-meta">
+                {t("recent.pages", "{n} pages", { n: e.meta.numPages })} · {new Date(e.meta.lastOpened).toLocaleString()} ·{" "}
+                {t("recent.notesCount", "{n} pages with notes", { n: e.notePages })}
+                {e.notePages > 0 && e.meta.unexported && (
+                  <span class="recent-unsaved"> · {t("recent.unsaved", "unsaved changes")}</span>
+                )}{" "}
+                ·{" "}
+                {e.copySize !== null
+                  ? t("recent.copy", "copy {size}", { size: formatBytes(e.copySize) })
+                  : t("recent.noCopy", "pick the file again")}
+              </span>
+            </button>
+            {e.copySize !== null && (
+              <button type="button" class="btn" data-testid="recent-del-copy" onClick={() => void delCopy(e)}>
+                {t("recent.deleteCopy", "Delete PDF copy")}
+              </button>
+            )}
+            <button type="button" class="btn btn--danger" data-testid="recent-del-notes" onClick={() => void del(e)}>
+              {t("recent.deleteNotes", "Delete notes")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div class="recent-foot">
+        <span data-testid="recent-size">
+          {t("recent.userData", "Your data: notes {notes}, PDF copies {copies}", {
+            notes: formatBytes(sum.notesBytes),
+            copies: formatBytes(sum.copiesBytes),
+          })}
+          {" · "}
+          {t("recent.appSize", "App files: {size}", { size: sum.appBytes === null ? "-" : formatBytes(sum.appBytes) })}
+        </span>
+        <button type="button" class="btn btn--danger" data-testid="recent-del-all" onClick={() => void delAll()}>
+          {t("recent.deleteAll", "Delete all")}
+        </button>
+      </div>
+    </section>
+  );
+}

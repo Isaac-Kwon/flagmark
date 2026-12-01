@@ -1,10 +1,12 @@
 // IndexedDB implementation of NotesStore. DB name carries the app prefix (§12.2).
+import { countNotePages, sumRecordBytes } from "./dataSize";
 import type { DocMeta, NotesStore, StoredNotes } from "./types";
 
 export const DB_NAME = "pdf-reviewer";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const S_NOTES = "notes";
 const S_DOCS = "docs";
+const S_LOC = "locators";
 
 const noteKey = (sha256: string, reviewId: string) => `${sha256}:${reviewId}`;
 
@@ -36,6 +38,7 @@ export class IdbNotesStore implements NotesStore {
           const db = open.result;
           if (!db.objectStoreNames.contains(S_NOTES)) db.createObjectStore(S_NOTES);
           if (!db.objectStoreNames.contains(S_DOCS)) db.createObjectStore(S_DOCS, { keyPath: "sha256" });
+          if (!db.objectStoreNames.contains(S_LOC)) db.createObjectStore(S_LOC);
         };
         open.onsuccess = () => {
           const db = open.result;
@@ -93,6 +96,70 @@ export class IdbNotesStore implements NotesStore {
     const db = await this.db();
     const all = await req(db.transaction(S_DOCS).objectStore(S_DOCS).getAll());
     return (all as DocMeta[]).sort((a, b) => b.lastOpened - a.lastOpened);
+  }
+
+  /** All entries of a store as [key, value] pairs. */
+  private async entries(store: string): Promise<Array<[string, unknown]>> {
+    const db = await this.db();
+    const os = db.transaction(store).objectStore(store);
+    const [keys, vals] = await Promise.all([req(os.getAllKeys()), req(os.getAll())]);
+    return keys.map((k, i) => [String(k), vals[i]] as [string, unknown]);
+  }
+
+  async listNotesCounts(): Promise<Record<string, number>> {
+    const out: Record<string, number> = {};
+    for (const [k, v] of await this.entries(S_NOTES)) {
+      const sha = k.split(":")[0];
+      out[sha] = (out[sha] ?? 0) + countNotePages((v as StoredNotes).pages);
+    }
+    return out;
+  }
+
+  async deleteDocument(sha256: string): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction([S_NOTES, S_DOCS, S_LOC], "readwrite");
+    tx.objectStore(S_NOTES).delete(IDBKeyRange.bound(sha256 + ":", sha256 + ":￿"));
+    tx.objectStore(S_DOCS).delete(sha256);
+    tx.objectStore(S_LOC).delete(sha256);
+    await txDone(tx);
+  }
+
+  async clearAll(): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction([S_NOTES, S_DOCS, S_LOC], "readwrite");
+    for (const s of [S_NOTES, S_DOCS, S_LOC]) tx.objectStore(s).clear();
+    await txDone(tx);
+  }
+
+  async dataSize(): Promise<number> {
+    const [n, d] = await Promise.all([this.entries(S_NOTES), this.entries(S_DOCS)]);
+    return sumRecordBytes(n) + sumRecordBytes(d);
+  }
+
+  async putLocator(sha256: string, locator: unknown): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction(S_LOC, "readwrite");
+    tx.objectStore(S_LOC).put(locator, sha256);
+    await txDone(tx);
+  }
+
+  async getLocator(sha256: string): Promise<unknown | null> {
+    const db = await this.db();
+    return (await req(db.transaction(S_LOC).objectStore(S_LOC).get(sha256))) ?? null;
+  }
+
+  async deleteLocator(sha256: string): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction(S_LOC, "readwrite");
+    tx.objectStore(S_LOC).delete(sha256);
+    await txDone(tx);
+  }
+
+  async clearLocators(): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction(S_LOC, "readwrite");
+    tx.objectStore(S_LOC).clear();
+    await txDone(tx);
   }
 
   close(): void {

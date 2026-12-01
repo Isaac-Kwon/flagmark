@@ -9,10 +9,16 @@ import { OfflineBadge } from "../pwa/OfflineBadge";
 import { DialogHost } from "../notes/dialog";
 import { detachedPane, windowRole } from "../session";
 import { DetachedWaiting } from "../session/DetachButton";
+import { isPhone, isPortrait, isTablet } from "../mobile/device";
+import { MobileSheet } from "../mobile/MobileSheet";
+import "../mobile/lineOverlayDefault";
 
 export function App() {
+  // Share of the first pane (PDF) along the split axis: width (side by side) or height (iPad portrait).
   const [leftPct, setLeftPct] = useState(55);
   const rootRef = useRef<HTMLDivElement>(null);
+  // iPad in portrait stacks the panes: PDF on top, Notes below (§2.2).
+  const stacked = isTablet.value && isPortrait.value;
 
   const onResizerPointerDown = (e: PointerEvent) => {
     const root = rootRef.current;
@@ -20,7 +26,8 @@ export function App() {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
       const r = root.getBoundingClientRect();
-      setLeftPct(Math.min(85, Math.max(15, ((ev.clientX - r.left) / r.width) * 100)));
+      const pct = stacked ? ((ev.clientY - r.top) / r.height) * 100 : ((ev.clientX - r.left) / r.width) * 100;
+      setLeftPct(Math.min(85, Math.max(15, pct)));
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -31,8 +38,10 @@ export function App() {
   };
 
   const onResizerKey = (e: KeyboardEvent) => {
-    if (e.key === "ArrowLeft") setLeftPct((p) => Math.max(15, p - 2));
-    if (e.key === "ArrowRight") setLeftPct((p) => Math.min(85, p + 2));
+    const less = stacked ? "ArrowUp" : "ArrowLeft";
+    const more = stacked ? "ArrowDown" : "ArrowRight";
+    if (e.key === less) setLeftPct((p) => Math.max(15, p - 2));
+    if (e.key === more) setLeftPct((p) => Math.min(85, p + 2));
   };
 
   const status = statusMessage.value;
@@ -71,15 +80,34 @@ export function App() {
   // No document yet: keep the same split layout with empty panes (Overleaf-style shell);
   // the panes fill in once a PDF is opened. The PDF side hosts the open/drop prompt.
   const hasDoc = !!doc.value;
+
+  // iPhone (§2.2): full-screen PDF + bottom Notes sheet. No pane detach.
+  if (isPhone.value) {
+    return (
+      <div class="app app--phone">
+        <section class="pane pane--pdf" aria-label="PDF">
+          {hasDoc ? <PdfPane /> : <EmptyPdfPane />}
+        </section>
+        {hasDoc && (
+          <MobileSheet>
+            <NotesPane />
+          </MobileSheet>
+        )}
+        {statusEl}
+        <OfflineBadge />
+      </div>
+    );
+  }
+
   return (
-    <div class="app" ref={rootRef} style={{ "--left": `${leftPct}%` }}>
+    <div class={stacked ? "app app--stacked" : "app"} ref={rootRef} style={{ "--left": `${leftPct}%` }}>
       <section class={hasDoc ? "pane pane--pdf" : "pane pane--pdf pane--empty"} aria-label="PDF">
         {hasDoc ? <PdfPane /> : <EmptyPdfPane />}
       </section>
       <div
         class="resizer"
         role="separator"
-        aria-orientation="vertical"
+        aria-orientation={stacked ? "horizontal" : "vertical"}
         aria-valuenow={Math.round(leftPct)}
         tabIndex={0}
         onPointerDown={onResizerPointerDown}

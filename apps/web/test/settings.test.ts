@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS, mergeIntoRaw, migrateLegacy, normalizeSettings, parseRaw, reviewerOrNull } from "../src/settings/schema";
+import { countNotePages, recordBytes, sumRecordBytes } from "../src/storage/dataSize";
+
+describe("settings schema", () => {
+  it("defaults when missing or corrupt, with copy as the PDF storage mode", () => {
+    expect(normalizeSettings(parseRaw(null))).toEqual(DEFAULT_SETTINGS);
+    expect(normalizeSettings(parseRaw("{nope"))).toEqual(DEFAULT_SETTINGS);
+    expect(DEFAULT_SETTINGS.pdfStorage).toBe("copy");
+  });
+  it("rejects invalid values field by field", () => {
+    const s = normalizeSettings({ fontScale: 9, pdfStorage: "x", highContrast: "yes", reviewerName: 3, monospace: true });
+    expect(s.fontScale).toBe(1);
+    expect(s.pdfStorage).toBe("copy");
+    expect(s.highContrast).toBe(false);
+    expect(s.reviewerName).toBe("");
+    expect(s.monospace).toBe(true);
+  });
+  it("merge keeps keys written by other modules", () => {
+    const raw = JSON.stringify({ lang: "ko", prettyEditor: true, other: 1 });
+    const out = parseRaw(mergeIntoRaw(raw, { reviewerName: "J. Doe", fontScale: 1.3 }));
+    expect(out).toEqual({ lang: "ko", prettyEditor: true, other: 1, reviewerName: "J. Doe", fontScale: 1.3 });
+    expect(parseRaw(mergeIntoRaw(raw, { lineOverlay: null })).lineOverlay).toBeUndefined();
+  });
+  it("migrates the legacy monospace key once, never overriding the new field", () => {
+    expect(parseRaw(migrateLegacy(JSON.stringify({ lang: "de" }), "1")).monospace).toBe(true);
+    expect(parseRaw(migrateLegacy(null, "0")).monospace).toBe(false);
+    expect(migrateLegacy(JSON.stringify({ monospace: false }), "1")).toBeNull();
+    expect(migrateLegacy("{}", null)).toBeNull();
+  });
+  it("blank reviewer names become null", () => {
+    expect(reviewerOrNull("  ")).toBeNull();
+    expect(reviewerOrNull(" J. Doe ")).toBe("J. Doe");
+  });
+});
+
+describe("own data size", () => {
+  it("counts key and JSON bytes in UTF-8", () => {
+    expect(recordBytes("ab", { a: 1 })).toBe(2 + '{"a":1}'.length);
+    expect(recordBytes("k", "한")).toBe(1 + 5); // quotes + 3 bytes
+    expect(sumRecordBytes([["a", 1], ["b", 22]])).toBe(2 + 3);
+  });
+  it("counts only non-blank note pages", () => {
+    expect(countNotePages({ 1: "x", 2: "  ", 3: "y" })).toBe(2);
+    expect(countNotePages(undefined)).toBe(0);
+  });
+});

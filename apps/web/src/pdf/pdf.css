@@ -159,3 +159,52 @@
   z-index: 6;
   pointer-events: none;
 }
+
+/* Area selection (§4.6): overlay over the PDF container while the mode is on. */
+.prAreaLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+.prAreaBox {
+  position: absolute;
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+}
+/* Touch tablets (iPad): mode button in a bottom toolbar over the PDF. */
+.prAreaBar {
+  position: absolute;
+  left: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 9;
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--pane-bg);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+}
+.prAreaBar .prBtn { min-height: 44px; padding: 0 16px; }
+
+/* ---- Touch / phone (§2.2, §4.5) ---------------------------------------------------------------- */
+@media (pointer: coarse) {
+  .prBtn { min-width: 36px; height: 36px; }
+  .prSelect, .prPageInput, .prFindInput { height: 36px; font-size: 16px; /* no iOS focus zoom */ }
+}
+@media (max-width: 767px) {
+  .prFindInput { width: 7.5em; }
+  .prFind { flex: 1 1 14em; }
+  .prFind .prFindInput { flex: 1; min-width: 0; }
+  .prPdf__toolbar { gap: 4px; }
+}
+/* The Quote button sits at the bottom of the PDF area (which ends at the top of the notes sheet), clear of
+   the iOS selection menu. */
+.app--phone .prQuoteBtn--fixed { bottom: 12px; }

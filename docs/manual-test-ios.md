@@ -60,6 +60,19 @@ Run each item in both the Safari tab and the Home Screen app, unless noted.
 - [ ] 설정에서 PDF 보관이 "경로와 메모만"이면 iOS는 파일명을 보여 주고 다시 선택을 요청한다. / With "Path and notes only", iOS shows the file name and asks you to choose the file again.
 - [ ] Open the app from the Home Screen icon: it runs standalone, and notes survive closing and reopening.
 
+### A8. Notes 시트 동작 (자동 테스트로 확인할 수 없는 부분) / Notes sheet behavior (not coverable by CI)
+- [ ] 손잡이(시트 맨 위 막대)를 손가락으로 끌면 접힘 / 절반 / 전체 중 가까운 높이로 붙는다. 시트 머리의 `▾` `▴` 버튼도 같은 일을 한다. / Dragging the handle (the bar at the top of the sheet) with a finger snaps to collapsed / half / full. The `▾` `▴` buttons in the header do the same.
+- [ ] 접힌 시트에서 현재 페이지(`12p`)와 메모 첫 줄이 보이고, 시트 머리를 탭하면 절반으로 열린다. / The collapsed sheet shows the page (`12p`) and the first line of the note; tapping the header opens it to half.
+- [ ] 시트 머리를 좌우로 쓸어 넘기면(손가락 스와이프) 페이지가 바뀌고 PDF도 따라온다. 세로로 끌면 시트 높이만 바뀐다. 시트 안에서 세로 스크롤이 페이지 전체를 끌어당기지(고무줄) 않는다. / A finger swipe left/right on the sheet header changes the page and the PDF follows; a vertical drag only resizes the sheet. Scrolling inside the sheet does not rubber-band the whole page.
+- [ ] 메모 입력란을 탭해 화상 키보드를 올리면 시트가 키보드 위로 올라오고 입력 중인 줄이 가려지지 않는다. 키보드를 내리면 원래 높이로 돌아온다. 한글 조합 중에도 같다. / Tap the editor to raise the on-screen keyboard: the sheet moves above the keyboard and the line being typed stays visible. Dismissing the keyboard restores the height. Same while composing Korean.
+- [ ] 입력란 탭 시 Safari가 화면을 확대하지 않는다(입력 글꼴 16px 이상). / Safari does not zoom the page when the editor is tapped (input font is 16px or larger).
+- [ ] 노치 / 홈 인디케이터가 있는 기기에서 시트 바닥과 PDF 위쪽 도구 막대가 안전 영역에 가려지지 않는다(브라우저 탭과 홈 화면 앱 모두, 가로 방향 포함). / On devices with a notch / home indicator, the bottom of the sheet and the top PDF toolbar are not hidden by the safe area (Safari tab and Home Screen app, also in landscape).
+- [ ] `⋯` 메뉴에서 복사 / 저장 / 가져오기 / 전체 보기 / 정보가 동작한다. 저장은 공유 시트를 연다. / The `⋯` menu offers Copy / Save / Import / Full view / About; Save opens the share sheet.
+- [ ] ☰ 아웃라인은 아래에서 올라오는 목록 시트로 열리고, 항목을 탭하면 닫히며 해당 페이지로 이동한다. / ☰ Outline opens as a list sheet from the bottom; tapping an entry closes it and goes to that page.
+- [ ] 가로로 돌린 iPhone(폭 768px 이상이어도 높이 500px 미만)에서도 시트 레이아웃이 유지된다. / A landscape iPhone (even when 768 px or wider, as long as it is under 500 px tall) keeps the sheet layout.
+- [ ] 이 기기에서는 창 분리, 영역 선택, 보기 좋은 편집 모드, 여백 마커 버튼이 보이지 않는다. 줄 번호 오버레이 기본값은 꺼짐. / No pane-detach, area-selection, pretty-editor or margin-marker controls are visible. The line number overlay is off by default.
+- [ ] Drag the handle, swipe the header, raise the keyboard, rotate the device, and check the safe areas as described above.
+
 ---
 
 ## B. iPad Safari
@@ -86,6 +99,10 @@ Run each item in both the Safari tab and the Home Screen app, unless noted.
 
 ### B5. Safari 분할 보기 / Safari Split View
 - [ ] Safari 분할 보기(Split View)에서 다른 앱과 나란히 열어도 메모가 유지되고 인용이 동작한다. / In Safari Split View next to another app, notes are kept and quoting works.
+
+### B6. 세로 방향 상하 분할 / Portrait stacked split
+- [ ] 세로로 들면 위에 PDF, 아래에 Notes가 쌓이고, 가운데 가로 경계를 끌어 높이를 바꿀 수 있다(외장 키보드가 있으면 ↑ ↓ 키도). 폭이 768px 미만인 iPad(예: 분할 보기)는 iPhone 시트 레이아웃으로 바뀐다. / In portrait the PDF is on top and Notes below, and the horizontal divider can be dragged (or moved with the ↑ ↓ keys on an external keyboard). An iPad narrower than 768 px (for example in Split View) switches to the iPhone sheet layout.
+- [ ] Rotate the iPad: side-by-side in landscape, stacked in portrait; notes and the PDF position are kept.
 
 ---
 

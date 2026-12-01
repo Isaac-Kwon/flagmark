@@ -16,6 +16,8 @@ export interface DocMeta {
   numPages: number;
   lastPage: number;
   lastOpened: number;
+  /** True when the notes had unexported changes at the last save (recent list marker). */
+  unexported?: boolean;
 }
 
 /** Notes + document metadata storage, keyed by (PDF sha256, review id). */
@@ -26,7 +28,30 @@ export interface NotesStore {
   getDocMeta(sha256: string): Promise<DocMeta | null>;
   putDocMeta(meta: DocMeta): Promise<void>;
   listDocMeta(): Promise<DocMeta[]>;
+  /** sha256 -> number of pages with notes. */
+  listNotesCounts(): Promise<Record<string, number>>;
+  /** Remove notes, metadata and stored location of one document. */
+  deleteDocument(sha256: string): Promise<void>;
+  /** Remove every note, metadata and stored location (PDF copies are separate: PdfCopyStore). */
+  clearAll(): Promise<void>;
+  /** Bytes of our own records (JSON length of notes and metadata), never navigator.storage.estimate (12.2). */
+  dataSize(): Promise<number>;
+  /** Backend specific PDF location (FileSystemFileHandle, path) for the path-and-notes mode. */
+  putLocator(sha256: string, locator: unknown): Promise<void>;
+  getLocator(sha256: string): Promise<unknown | null>;
+  deleteLocator(sha256: string): Promise<void>;
+  clearLocators(): Promise<void>;
   close(): void;
+}
+
+/** Copies of PDF bytes kept on this device ("keep a copy" mode, 7.1): OPFS, falling back to IndexedDB. */
+export interface PdfCopyStore {
+  put(sha256: string, blob: Blob): Promise<boolean>;
+  get(sha256: string): Promise<Blob | null>;
+  delete(sha256: string): Promise<void>;
+  clear(): Promise<void>;
+  /** sha256 -> byte size of every stored copy. */
+  sizes(): Promise<Record<string, number>>;
 }
 
 /** A PDF the app can open. `getBlob` may be lazy (e.g. file handle, path, Dropbox). */
@@ -43,4 +68,8 @@ export interface PdfSource {
   /** Ask the user for a PDF. Resolves null when cancelled. Must be called from a user gesture. */
   pick(): Promise<PdfHandle | null>;
   fromFile(file: File): PdfHandle;
+  /** True when pick() can return a location that survives a reload (File System Access handle, Electron path). */
+  readonly canPersistLocation: boolean;
+  /** Reopen a stored location. Needs a user gesture (permission prompt). Null when it cannot be opened. */
+  fromLocator(locator: unknown): Promise<PdfHandle | null>;
 }

@@ -1,6 +1,7 @@
 // Service worker registration, offline-readiness status (C1) and the update system (C2, §12.3).
 import { offlineStatus } from "./status";
 import { initUpdates } from "./updates";
+import { platform } from "../platform/electron";
 
 export { offlineStatus } from "./status";
 export type { OfflineState, OfflineStatus } from "./status";
@@ -11,6 +12,7 @@ const MSG_PROGRESS = "pdf-reviewer:precache-progress";
 
 function canRegister(): boolean {
   if (!import.meta.env.PROD) return false; // never in the Vite dev server
+  if (platform.isElectron) return false; // the shell's app:// protocol handler serves the web layer (§12.4)
   if (!("serviceWorker" in navigator)) return false;
   const { protocol, hostname } = location;
   return protocol === "https:" || hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";

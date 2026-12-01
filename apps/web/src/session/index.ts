@@ -38,6 +38,7 @@ import {
   type StatePatch,
 } from "./protocol";
 import { windowRole } from "./role";
+import { deliverRecall, setRecallForwarder, type RecallMsg } from "../recall/bus";
 
 export { windowRole } from "./role";
 export type { PaneName } from "./protocol";
@@ -241,6 +242,22 @@ function installQuoteRouting(): void {
   });
 }
 
+/** Recall requests (§8.1) go to the window showing the pane that handles them. */
+const recallPane = (m: RecallMsg): PaneName => (m.kind === "highlight" ? "pdf" : "notes");
+
+function installRecallRouting(): void {
+  setRecallForwarder((m) => {
+    if (!linked() || showsPane(recallPane(m))) return false;
+    if (m.kind === "reveal") tryFocus(windowRole.kind === "detached" ? (window.opener as Window | null) : peerWin);
+    post({ type: "recall", recall: m });
+    return true;
+  });
+}
+
+function onRecallMessage(m: RecallMsg): void {
+  if (showsPane(recallPane(m))) deliverRecall(m);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Main window
 
@@ -395,6 +412,9 @@ function onMainMessage(m: Envelope, source: Window | null): void {
     case "quote":
       for (const q of m.quotes) localInsertQuote(q);
       break;
+    case "recall":
+      onRecallMessage(m.recall);
+      break;
     case "attach":
       if (detachedPane.peek()) reattach();
       break;
@@ -536,6 +556,9 @@ function onDetachedMessage(m: Envelope): void {
     case "quote":
       if (windowRole.pane === "notes") for (const q of m.quotes) localInsertQuote(q);
       break;
+    case "recall":
+      onRecallMessage(m.recall);
+      break;
     case "attach-request":
       window.close();
       break;
@@ -592,6 +615,7 @@ export function initSession(): void {
   if (started || typeof window === "undefined" || typeof BroadcastChannel === "undefined") return;
   started = true;
   installQuoteRouting();
+  installRecallRouting();
   installOutgoing();
   initNewWindowHandshake();
   if (windowRole.kind === "detached") initDetached();

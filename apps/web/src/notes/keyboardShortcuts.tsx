@@ -21,6 +21,7 @@ export function openShortcutsDialog(): void {
     ["Alt+PageDown / Alt+PageUp", t("keys.pageNotes", "Notes editor: next / previous page that has notes")],
     ["PageDown / PageUp", t("keys.pdfPage", "PDF pane: next / previous page (Notes follows)")],
     ["Q / Alt+Q", t("keys.quote", "PDF pane: quote the selected text")],
+    ["A / Alt+A", t("keys.area", "PDF pane: toggle area selection mode (Esc cancels)")],
     ["Alt+G", t("keys.goto", "Go to page number")],
     [`${mod}+S`, t("keys.save", "Save the review as .md")],
     [`${mod}+Shift+E`, t("keys.copy", "Copy the review output")],

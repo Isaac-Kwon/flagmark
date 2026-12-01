@@ -3,7 +3,7 @@ import { signal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { parseNote } from "@pdf-reviewer/core";
 import { actions } from "../app/actions";
-import { currentPage, dirtySinceExport, doc, notes, notesReadOnly, pagesWithNotes, pdfViewingPage } from "../app/state";
+import { currentPage, dirtySinceExport, doc, notes, notesReadOnly, pagesWithNotes, pdfViewingPage, showStatus } from "../app/state";
 import { t } from "../app/i18n";
 import { attachEditor, goPageDelta, goPageWithNotes, goToPage } from "./controller";
 import { DialogHost } from "./dialog";
@@ -12,29 +12,24 @@ import type { NotesEditor } from "./editor";
 import { keyName } from "./keys";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
 import { openAbout } from "../about/About";
+import { openSettings } from "../settings/SettingsDialog";
+import { settings, updateSettings } from "../settings/store";
 import { outOfRangePages } from "./pure";
 import { DetachButton } from "../session/DetachButton";
 import { UpdateButton } from "../pwa/UpdateButton";
+import { prettyEditorOn, prettySupported, setPrettyEditor } from "../editor-cm/prefs";
+import { installNotesReveal } from "../recall/notesRecall";
 import "./lifecycle";
 import "./notes.css";
 
-const MONO_KEY = "pdf-reviewer:notes-monospace";
-function loadMono(): boolean {
-  try {
-    return localStorage.getItem(MONO_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-const monospace = signal(loadMono());
-
+// Monospace toggle lives in the settings store (migrated from the legacy notes-monospace key).
+const monospace = {
+  get value(): boolean {
+    return settings.value.monospace;
+  },
+};
 function toggleMono(): void {
-  monospace.value = !monospace.value;
-  try {
-    localStorage.setItem(MONO_KEY, monospace.value ? "1" : "0");
-  } catch {
-    /* storage unavailable */
-  }
+  updateSettings({ monospace: !settings.peek().monospace });
 }
 
 /** PageDown/PageUp (and Alt variants) inside the editor (§6). */
@@ -59,20 +54,53 @@ function hasUnclosedFence(text: string): boolean {
 export function NotesPane() {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cmRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<NotesEditor | null>(null);
+  /** Caret/focus carried over when switching between plain and pretty mode (§8.1). */
+  const handoffRef = useRef<{ cursor: number; focused: boolean } | null>(null);
+  const pretty = prettyEditorOn();
+
+  useEffect(() => installNotesReveal(), []);
 
   useEffect(() => {
-    const ed = new TextareaEditor(taRef.current!);
-    editorRef.current = ed;
-    const offKey = ed.onKeyDown(onEditorKey);
-    const detach = attachEditor(ed);
+    let ed: NotesEditor | null = null;
+    let off: Array<() => void> = [];
+    let cancelled = false;
+    const handoff = handoffRef.current;
+    const mount = (e: NotesEditor) => {
+      ed = e;
+      editorRef.current = e;
+      off = [e.onKeyDown(onEditorKey), attachEditor(e)];
+      if (handoff) {
+        e.setCursor(Math.min(handoff.cursor, e.getValue().length));
+        if (handoff.focused) e.focus();
+      }
+    };
+    if (!pretty) {
+      mount(new TextareaEditor(taRef.current!));
+    } else {
+      // CodeMirror (vendor-codemirror chunk) is loaded only when pretty mode is on (§8.1, §12.3).
+      import("../editor-cm/CodeMirrorEditor").then(
+        (m) => {
+          if (!cancelled && cmRef.current) mount(new m.CodeMirrorEditor(cmRef.current, { page: currentPage.peek().page }));
+        },
+        (err) => {
+          console.error("[notes] pretty editor failed to load", err);
+          showStatus(t("notes.prettyFailed", "The pretty editor could not be loaded; using the plain editor."), "error");
+          if (!cancelled) setPrettyEditor(false);
+        },
+      );
+    }
     return () => {
-      offKey();
-      detach();
-      ed.destroy();
+      cancelled = true;
+      if (ed) {
+        handoffRef.current = { cursor: ed.getCursor(), focused: ed.hasFocus() };
+        off.forEach((f) => f());
+        ed.destroy();
+      }
       editorRef.current = null;
     };
-  }, []);
+  }, [pretty]);
 
   const d = doc.value;
   const page = currentPage.value.page;
@@ -106,6 +134,18 @@ export function NotesPane() {
         </button>
         <span class="notes-spacer" />
         <UpdateButton compact />
+        {prettySupported && (
+          <button
+            type="button"
+            class="btn btn--toggle"
+            data-testid="notes-pretty"
+            aria-pressed={pretty}
+            onClick={() => setPrettyEditor(!pretty)}
+            title={t("notes.pretty", "Pretty mode: render Markdown and quote cards while editing")}
+          >
+            {t("notes.prettyShort", "Pretty")}
+          </button>
+        )}
         <button type="button" class="btn btn--toggle" aria-pressed={monospace.value} onClick={toggleMono} title={t("notes.mono", "Monospace font")}>
           {t("notes.monoShort", "Mono")}
         </button>
@@ -135,11 +175,13 @@ export function NotesPane() {
 
       <textarea
         ref={taRef}
+        hidden={pretty}
         class={monospace.value ? "notes-editor notes-editor--mono" : "notes-editor"}
         aria-label={t("notes.editorLabel", "Notes for page {p}", { p: page })}
         spellcheck={false}
         placeholder={t("notes.placeholder", "Notes for this page (Markdown)")}
       />
+      <div ref={cmRef} class={monospace.value ? "notes-cm notes-cm--mono" : "notes-cm"} hidden={!pretty} />
 
       <div class="notes-foot">
         <span class={dirtySinceExport.value ? "notes-dirty notes-dirty--on" : "notes-dirty"} role="status">
@@ -158,13 +200,16 @@ export function NotesPane() {
         <button type="button" class="btn" onClick={() => fileRef.current?.click()}>
           {t("notes.import", "Import")}
         </button>
+        <button type="button" class="btn btn--icon" data-testid="notes-settings" aria-label={t("settings.title", "Settings")} title={t("settings.title", "Settings")} onClick={() => void openSettings()}>
+          {"⚙"}
+        </button>
         <button type="button" class="btn" onClick={() => void openAbout()}>
           {t("about.button", "About")}
         </button>
         <input
           ref={fileRef}
           type="file"
-          accept=".md,.markdown,text/markdown,text/plain"
+          accept=".md,.markdown,text/markdown,text/plain,.gz,.synctex"
           hidden
           onChange={(e) => {
             const input = e.currentTarget as HTMLInputElement;

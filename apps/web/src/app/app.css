@@ -54,3 +54,24 @@ button { font: inherit; }
 .pane-body--center .open { background: var(--pane-bg); border: 1px solid var(--border); border-radius: 8px; }
 .pane-body--center .open-title { font-size: 22px; }
 .pane--notes .pane-bar { height: 44px; }
+
+/* ---- Mobile layouts (§2.2) ---------------------------------------------------------------------
+   Phone (< 768 px wide): PDF fills the screen above the bottom Notes sheet (src/mobile/MobileSheet).
+   --pdf-bottom is set by the sheet to its collapsed/half height so the PDF ends where the sheet starts. */
+html[data-device="phone"], html[data-device="phone"] body { overscroll-behavior: none; }
+.app--phone { position: relative; display: block; }
+.app--phone > .pane--pdf {
+  position: absolute; inset: 0 0 var(--pdf-bottom, 0px) 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+/* Toasts and the offline badge float above the sheet. */
+.app--phone .status { bottom: calc(var(--sheet-vis-h, 0px) + 12px); max-width: calc(100% - 24px); }
+.app--phone .offline-badge { bottom: calc(var(--sheet-vis-h, 0px) + 4px); }
+/* iPad portrait: PDF on top, Notes below, horizontal resizer (§2.2). */
+.app--stacked { grid-template-columns: 1fr; grid-template-rows: var(--left, 55%) 6px 1fr; }
+.app--stacked > .resizer { cursor: row-resize; }
+/* The static shell in index.html must not flash a two-pane split on phones. */
+@media (max-width: 767px) {
+  .app:not(.app--phone) { grid-template-columns: 1fr; }
+  .app:not(.app--phone) > .resizer, .app:not(.app--phone) > .pane--notes.pane--empty { display: none; }
+}

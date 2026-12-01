@@ -1,6 +1,9 @@
 // About dialog (§1, §7.1, §12.2, §12.7): name, version, license, notices, privacy, shared-origin and store notes.
 import { LANGS, lang, setLang, t, type Lang } from "../app/i18n";
 import { openDialog } from "../notes/dialog";
+import { electronShell } from "../platform/electron";
+import { openGuide } from "../onboarding/Guide";
+import { openSettings } from "../settings/SettingsDialog";
 
 // Language names are shown in their own language and are never translated.
 const LANG_NAMES: Record<Lang, string> = {
@@ -28,6 +31,12 @@ export function openAbout(): Promise<null | true> {
         <p class="about-name">
           <strong>PDF Reviewer</strong>{" "}
           <span data-testid="about-version">{t("about.version", "Web version {v}", { v: webVersion() })}</span>
+          {electronShell && (
+            <>
+              {" · "}
+              <span data-testid="about-shell-version">{t("about.shellVersion", "Desktop app {v}", { v: electronShell.shellVersion })}</span>
+            </>
+          )}
         </p>
         <p>
           <label>
@@ -38,6 +47,14 @@ export function openAbout(): Promise<null | true> {
               ))}
             </select>
           </label>
+        </p>
+        <p>
+          <button type="button" class="btn" onClick={() => void openSettings()}>
+            {t("settings.title", "Settings")}
+          </button>{" "}
+          <button type="button" class="btn" onClick={() => void openGuide()}>
+            {t("settings.showGuide", "Show the quick guide")}
+          </button>
         </p>
         <p>{t("about.license", "License: MIT. Copyright (c) 2026 Minjae Isaac Kwon")}</p>
         <p>

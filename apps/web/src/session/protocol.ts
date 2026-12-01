@@ -38,6 +38,9 @@
 //   detached->main  C attach                      "Attach" pressed; the popup closes itself right after
 //   detached->main  C bye                         popup pagehide (close or reload; main checks win.closed)
 //   main->detached  C attach-request              main's "bring back" button; the popup closes itself
+//   both            C recall {recall}             recall request (§8.1, recall/bus.ts): kind "highlight" is handled
+//                                                 by the window showing the PDF pane, kind "reveal" by the window
+//                                                 showing the Notes pane; the other window ignores it
 //   detached->main  W launch-files {files}        launchQueue/drop files received by a detached window (§12.1)
 //   incoming->opener W want-doc {nonce} / opener->incoming W give-doc {nonce, file}
 //
@@ -53,6 +56,7 @@
 import type { HistoryEntry } from "@pdf-reviewer/core";
 import type { QuoteRequest } from "../app/actions";
 import type { PageSource } from "../app/state";
+import type { RecallMsg } from "../recall/bus";
 
 export type PaneName = "notes" | "pdf";
 
@@ -139,6 +143,7 @@ export type Msg =
   | { type: "goto"; page: number; source: PageSource; seq?: number; ack?: number }
   | { type: "state"; patch: StatePatch }
   | { type: "quote"; quotes: QuoteRequest[] }
+  | { type: "recall"; recall: RecallMsg }
   | { type: "attach" }
   | { type: "bye" }
   | { type: "attach-request" }

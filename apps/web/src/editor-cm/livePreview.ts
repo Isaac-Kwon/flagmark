@@ -1,0 +1,149 @@
+// Live preview model for the pretty editor (§8.1). DOM-free and CodeMirror-free (unit tested): computes WHAT
+// to decorate; editor-cm/CodeMirrorEditor.ts turns it into CM6 decorations. The text itself is never changed.
+//
+//   * Quote blocks (§4.3, parsed by core parseNote: head line + fence + optional latex fence) become one card
+//     each, unless a selection touches the block (then it is shown raw for editing).
+//   * Headings, emphasis, strong emphasis, inline code and list markers are rendered (markers hidden) on lines
+//     that no selection touches; lines with the cursor keep their raw Markdown.
+// Inline syntax comes from @lezer/markdown (CommonMark, same fence rules as the core parser).
+import { parser } from "@lezer/markdown";
+import { parseNote, type QuoteHead } from "@pdf-reviewer/core";
+
+export interface SelRange {
+  from: number;
+  to: number;
+}
+
+export interface CardSpec {
+  /** Offset of the head line start / end of the block's last line (exclusive of its newline). */
+  from: number;
+  to: number;
+  /** 0-based line indices (head line, last line of the block). */
+  headLine: number;
+  endLine: number;
+  head: QuoteHead;
+  /** Quote text (fence content). */
+  text: string;
+  latex?: string;
+}
+
+export type InlineSpec =
+  /** Hide [from, to) (Markdown markers). */
+  | { type: "hide"; from: number; to: number }
+  /** Replace a bullet list marker [from, to) with a bullet glyph. */
+  | { type: "bullet"; from: number; to: number }
+  /** Mark [from, to) with a CSS class. */
+  | { type: "mark"; from: number; to: number; cls: string }
+  /** Line decoration (class) for the line starting at `at`. */
+  | { type: "line"; at: number; cls: string };
+
+export interface LivePreview {
+  cards: CardSpec[];
+  inline: InlineSpec[];
+}
+
+/** Start offset of every line ("\n" separated). */
+export function lineStarts(text: string): number[] {
+  const out = [0];
+  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) out.push(i + 1);
+  return out;
+}
+
+/** 0-based line index containing offset `pos` (binary search over `starts`). */
+export function lineAt(starts: number[], pos: number): number {
+  let lo = 0;
+  let hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (starts[mid] <= pos) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/** Quote blocks of a note as card ranges (all of them, regardless of the cursor). */
+export function quoteCards(text: string): CardSpec[] {
+  const st = parseNote(text);
+  const starts = lineStarts(text);
+  return st.quotes.map((q) => ({
+    from: starts[q.headLine],
+    to: starts[q.endLine] + st.lines[q.endLine].length,
+    headLine: q.headLine,
+    endLine: q.endLine,
+    head: q.head,
+    text: q.fence.content,
+    latex: q.latex?.content,
+  }));
+}
+
+const touches = (s: SelRange, from: number, to: number) => s.from <= to && s.to >= from;
+
+/**
+ * Compute the live preview for `text` given the editor selections (empty list = editor not focused: render
+ * everything).
+ */
+export function computeLivePreview(text: string, selections: SelRange[]): LivePreview {
+  const starts = lineStarts(text);
+  const allCards = quoteCards(text);
+  const cards = allCards.filter((c) => !selections.some((s) => touches(s, c.from, c.to)));
+
+  // Lines that must stay raw: cursor lines and every line of a (rendered or expanded) quote block.
+  const raw = new Set<number>();
+  for (const s of selections) {
+    const a = lineAt(starts, s.from);
+    const b = lineAt(starts, s.to);
+    for (let l = a; l <= b; l++) raw.add(l);
+  }
+  for (const c of allCards) for (let l = c.headLine; l <= c.endLine; l++) raw.add(l);
+  const rawSpan = (from: number, to: number) => {
+    const a = lineAt(starts, from);
+    const b = lineAt(starts, Math.max(from, to - 1));
+    for (let l = a; l <= b; l++) if (raw.has(l)) return true;
+    return false;
+  };
+
+  const inline: InlineSpec[] = [];
+  const tree = parser.parse(text);
+  tree.iterate({
+    enter(n) {
+      const name = n.name;
+      const heading = /^ATXHeading([1-6])$/.exec(name);
+      if (heading) {
+        if (rawSpan(n.from, n.to)) return false;
+        const line = lineAt(starts, n.from);
+        inline.push({ type: "line", at: starts[line], cls: `cm-md-h${heading[1]}` });
+        n.node.getChildren("HeaderMark").forEach((m, i) => {
+          if (i === 0) {
+            // Opening sequence: hide "## " including the following space.
+            const to = text[m.to] === " " || text[m.to] === "\t" ? m.to + 1 : m.to;
+            if (to > m.from) inline.push({ type: "hide", from: m.from, to });
+          } else {
+            // Closing sequence: hide it with the whitespace before it.
+            let from = m.from;
+            while (from > n.from && (text[from - 1] === " " || text[from - 1] === "\t")) from--;
+            if (m.to > from) inline.push({ type: "hide", from, to: m.to });
+          }
+        });
+        return true;
+      }
+      if (name === "Emphasis" || name === "StrongEmphasis" || name === "InlineCode") {
+        if (rawSpan(n.from, n.to)) return false;
+        const markName = name === "InlineCode" ? "CodeMark" : "EmphasisMark";
+        const cls = name === "Emphasis" ? "cm-md-em" : name === "StrongEmphasis" ? "cm-md-strong" : "cm-md-code";
+        inline.push({ type: "mark", from: n.from, to: n.to, cls });
+        for (const m of n.node.getChildren(markName)) if (m.to > m.from) inline.push({ type: "hide", from: m.from, to: m.to });
+        return name !== "InlineCode";
+      }
+      if (name === "ListMark") {
+        if (rawSpan(n.from, n.to)) return false;
+        const list = n.node.parent?.parent?.name;
+        if (list === "BulletList") inline.push({ type: "bullet", from: n.from, to: n.to });
+        else inline.push({ type: "mark", from: n.from, to: n.to, cls: "cm-md-olmark" });
+        return false;
+      }
+      if (name === "FencedCode" || name === "CodeBlock" || name === "HTMLBlock" || name === "CommentBlock") return false;
+      return true;
+    },
+  });
+  return { cards, inline };
+}

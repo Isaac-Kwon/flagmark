@@ -33,6 +33,7 @@ function syncEditor(): void {
   const text = notes.peek().get(page) ?? "";
   if (page !== editorPage || editor.getValue() !== text) {
     editorPage = page;
+    editor.setPage?.(page);
     editor.setValue(text);
     hasCursor = false;
   }
@@ -55,6 +56,7 @@ function onEditorChange(value: string): void {
 export function attachEditor(e: NotesEditor): () => void {
   editor = e;
   editorPage = currentPage.peek().page;
+  e.setPage?.(editorPage);
   e.setValue(notes.peek().get(editorPage) ?? "");
   const offs = [
     e.onChange(onEditorChange),

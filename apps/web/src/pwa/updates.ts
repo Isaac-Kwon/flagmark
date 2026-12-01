@@ -5,10 +5,16 @@ import { listenToWorker, purgeStaleStashes, reportBooted, restoreStashedDocument
 import { summarize } from "./provider";
 import { PwaUpdateProvider } from "./pwaProvider";
 import { initReloadSync } from "./reloadSync";
+import type { ReleaseRef } from "./manifest";
+import type { UpdateProvider } from "./provider";
+import { electronShell } from "../platform/electron";
+import { ElectronUpdateProvider, electronBooted } from "../platform/electronUpdates";
 
 const FOCUS_INTERVAL_MS = 6 * 3600 * 1000;
 
-export const updateProvider = new PwaUpdateProvider();
+/** PWA: service worker + Cache Storage. Electron (§12.4): web layer + shell rows, served by the main process. */
+export const updateProvider: UpdateProvider & { readonly running: ReleaseRef | null; lastCheck: number; noteSwitched(id: string): void } =
+  electronShell ? new ElectronUpdateProvider(electronShell) : new PwaUpdateProvider();
 
 /** The update modal is open in this window. */
 export const updateModalOpen = signal(false);
@@ -45,15 +51,20 @@ export function initUpdates(registered: Promise<unknown>): void {
   void purgeStaleStashes();
   if (!running) return; // dev server: no release identity, no update checks
   initReloadSync({ onSwitched: (id) => updateProvider.noteSwitched(id) });
-  listenToWorker(running);
+  if (!electronShell) listenToWorker(running);
   addEventListener("keydown", onKeyDown);
   addEventListener("focus", () => {
     if (Date.now() - updateProvider.lastCheck >= FOCUS_INTERVAL_MS) void updateProvider.check();
   });
   void (async () => {
     await Promise.all([registered.catch(() => {}), restored]);
-    await reportBooted(running).catch(() => {});
-    navigator.serviceWorker?.addEventListener("controllerchange", () => void sayHello(running));
+    if (electronShell) {
+      // The shell's fallback watchdog waits for this (§12.4); no service worker exists in Electron.
+      await electronBooted(electronShell, running).catch(() => {});
+    } else {
+      await reportBooted(running).catch(() => {});
+      navigator.serviceWorker?.addEventListener("controllerchange", () => void sayHello(running));
+    }
     await updateProvider.check();
   })();
 }

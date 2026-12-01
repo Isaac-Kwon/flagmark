@@ -1,0 +1,20 @@
+% SyncTeX fixture (spec 10.1): a small project with one \input'ed chapter.
+% Build: bash fixtures/synctex/build.sh
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=30mm]{geometry}
+\pagestyle{plain}
+\begin{document}
+
+\section*{SyncTeX Fixture}
+
+This document exercises the optional SyncTeX support of the PDF reviewer.
+The main file only holds the title and pulls in the chapter below.
+
+\input{ch/intro}
+
+\section*{Closing Remarks}
+
+The closing section lives in the main file again.
+Quotes taken from here must point back at main.tex instead of the chapter.
+
+\end{document}

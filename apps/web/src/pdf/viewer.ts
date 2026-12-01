@@ -7,6 +7,8 @@ import { currentPage, notesEditorFocused, pagesWithNotes, pdfViewingPage, setCur
 import { isSmallTouchDevice, loadPdfjs, openPdf, PDFJS_BASE, type Pdfjs } from "./pdfjs";
 import { getPageLines, getPageText, setLineCacheDocument } from "./lineCache";
 import { tagTextLayer } from "./selection";
+import { isPhone, isTablet } from "../mobile/device";
+import { installPdfRecall } from "../recall/pdfRecall";
 
 /** Line number overlay toggle (§3). Default off on small touch devices (§2.3). */
 export const lineOverlayEnabled = signal(!isSmallTouchDevice());
@@ -65,6 +67,8 @@ export class PdfViewerController {
   /** True while a programmatic scroll is settling; the next debounce tick is swallowed. */
   private programmatic = false;
   private lastQuery = "";
+  /** Per-page DOM decorators (recall highlights / margin markers, §8.1); re-run after every page render. */
+  readonly pageDecorators = new Set<(pageDiv: HTMLDivElement, page: number) => void>();
 
   constructor(
     readonly container: HTMLDivElement,
@@ -113,7 +117,9 @@ export class PdfViewerController {
       annotationMode: lib.AnnotationMode.ENABLE,
       annotationEditorMode: lib.AnnotationEditorType.DISABLE,
       imageResourcesPath: `${PDFJS_BASE}web/images/`,
-      maxCanvasPixels: isSmallTouchDevice() ? 4096 * 1024 : undefined,
+      // iOS caps canvases at ~16.7 M px and kills tabs that use too much memory: phones get 4 M px,
+      // tablets 16 M px (§3). pdf.js itself keeps at most ~10 rendered pages in its buffer.
+      maxCanvasPixels: isPhone.peek() || isSmallTouchDevice() ? 4096 * 1024 : isTablet.peek() ? 4096 * 4096 : undefined,
     });
     linkService.setViewer(viewer);
     this.eventBus = eventBus;
@@ -133,6 +139,7 @@ export class PdfViewerController {
     eventBus.on("pagerendered", (e: LayerEvent) => {
       void this.ensureOverlay(e.source.div, e.pageNumber);
       this.applyMarker(e.source.div, e.pageNumber);
+      for (const fn of this.pageDecorators) fn(e.source.div, e.pageNumber);
     });
     eventBus.on(
       "updatefindmatchescount",
@@ -168,6 +175,7 @@ export class PdfViewerController {
     // Initial position = current page (e.g. last position restored by the document lifecycle).
     const initial = currentPage.peek().page;
     if (initial > 1) this.scrollToPage(initial);
+    this.disposers.push(installPdfRecall(this));
     // Follow the shared current page (§5). "pdf-scroll" originates here and is never fed back.
     this.disposers.push(
       effect(() => {
@@ -222,6 +230,16 @@ export class PdfViewerController {
     // Warm the line cache so quoting can run synchronously within the user gesture.
     void getPageLines(e.pageNumber).catch(() => {});
     void this.ensureOverlay(pv.div, e.pageNumber);
+  }
+
+  /** Page view element (exists for every page, rendered or not), or null when out of range. */
+  getPageDiv(page: number): HTMLDivElement | null {
+    if (!this.viewer || page < 1 || page > this.viewer.pagesCount) return null;
+    return this.pageDiv(page);
+  }
+
+  get pagesCount(): number {
+    return this.viewer?.pagesCount ?? 0;
   }
 
   private pageDiv(page: number): HTMLDivElement {
@@ -323,6 +341,22 @@ export class PdfViewerController {
     this.programmatic = true;
     this.restartScrollTimer();
     v.scrollPageIntoView({ pageNumber: p });
+  }
+
+  /**
+   * Programmatic scroll so that the fraction `yFrac` (0 = top, 1 = bottom) of `page` sits at 30% of the
+   * viewport height (recall, §8.1). Does not feed back into the shared current page (§6).
+   */
+  scrollToPagePoint(page: number, yFrac: number): void {
+    const v = this.viewer;
+    if (!v || page < 1 || page > v.pagesCount) return;
+    this.scrollToPage(page);
+    const c = this.container.getBoundingClientRect();
+    const r = this.pageDiv(page).getBoundingClientRect();
+    const y = r.top - c.top + Math.max(0, Math.min(1, yFrac)) * r.height;
+    this.programmatic = true;
+    this.restartScrollTimer();
+    this.container.scrollTop = Math.max(0, this.container.scrollTop + y - this.container.clientHeight * 0.3);
   }
 
   private restartScrollTimer(): void {

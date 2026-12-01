@@ -1,0 +1,43 @@
+/* Accessibility settings (§1): font scale (--font-scale) and high contrast; settings/onboarding/recent UI. */
+:root { --font-scale: 1; --editor-font-size: calc(15px * var(--font-scale)); }
+.notes, .dlg, .open { font-size: calc(1rem * var(--font-scale)); }
+.notes .notes-editor { font-size: var(--editor-font-size); }
+.notes .notes-editor--mono { font-size: calc(14px * var(--font-scale)); }
+
+:root[data-contrast="high"] {
+  --bg: #ffffff; --fg: #000000; --muted: #1f2937; --border: #000000; --accent: #0030c0; --pane-bg: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-contrast="high"] {
+    --bg: #000000; --fg: #ffffff; --muted: #e5e7eb; --border: #ffffff; --accent: #8ec5ff; --pane-bg: #000000;
+  }
+}
+:root[data-contrast="high"] .btn,
+:root[data-contrast="high"] .dlg { border-width: 2px; border-style: solid; border-color: var(--border); }
+:root[data-contrast="high"] .btn--primary,
+:root[data-contrast="high"] .btn--toggle[aria-pressed="true"] { color: var(--pane-bg); }
+:root[data-contrast="high"] *:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.set-form { display: grid; gap: 10px; }
+.set-row { display: grid; gap: 4px; }
+.set-row > label, .set-row > .set-label { font-weight: 600; }
+.set-row input[type="text"], .set-row select { padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--pane-bg); color: var(--fg); font: inherit; }
+.set-check { display: flex; gap: 8px; align-items: center; }
+.set-hint { color: var(--muted); font-size: 0.85em; margin: 0; }
+.set-group { border-top: 1px solid var(--border); padding-top: 8px; }
+
+.guide-card { width: 100%; text-align: left; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--pane-bg); }
+.guide-card h2 { margin: 0 0 6px; font-size: 1.1em; }
+.guide-steps { margin: 0 0 8px; padding-left: 1.3em; }
+.guide-name { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.guide-name input { padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--pane-bg); color: var(--fg); font: inherit; }
+
+.recent { width: 100%; text-align: left; }
+.recent h2 { font-size: 1.05em; margin: 0 0 6px; }
+.recent-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.recent-item { display: flex; gap: 6px; align-items: stretch; }
+.recent-open { flex: 1; text-align: left; display: grid; gap: 2px; }
+.recent-name { font-weight: 600; overflow-wrap: anywhere; }
+.recent-meta { color: var(--muted); font-size: 0.85em; }
+.recent-unsaved { color: #b45309; font-weight: 600; }
+.recent-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: 0.85em; }

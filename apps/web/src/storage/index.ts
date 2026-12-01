@@ -3,10 +3,12 @@ import { showStatus } from "../app/state";
 import { t } from "../app/i18n";
 import { IdbNotesStore } from "./idb";
 import { BrowserPdfSource } from "./browserPdfSource";
-import { clearPending, mergePending, readPending } from "./pending";
-import type { NotesStore, PdfSource, StoredNotes } from "./types";
+import { DevicePdfCopies } from "./pdfCopies";
+import { PENDING_PREFIX, clearPending, mergePending, readPending } from "./pending";
+import type { NotesStore, PdfCopyStore, PdfSource, StoredNotes } from "./types";
 
 export * from "./types";
+export { attachLocator, supportsFileHandles } from "./browserPdfSource";
 
 /** IndexedDB store that first folds in a localStorage pending snapshot left by an interrupted save (§7.1). */
 class PendingAwareStore extends IdbNotesStore {
@@ -27,6 +29,20 @@ class PendingAwareStore extends IdbNotesStore {
     }
     return merged;
   }
+
+  override async deleteDocument(sha256: string): Promise<void> {
+    clearPending(sha256);
+    await super.deleteDocument(sha256);
+  }
+
+  override async clearAll(): Promise<void> {
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith(PENDING_PREFIX)) localStorage.removeItem(k);
+    } catch {
+      /* ignore */
+    }
+    await super.clearAll();
+  }
 }
 
 export const notesStore: NotesStore = new PendingAwareStore(() =>
@@ -34,6 +50,9 @@ export const notesStore: NotesStore = new PendingAwareStore(() =>
 );
 
 export const pdfSource: PdfSource = new BrowserPdfSource();
+
+/** PDF copies kept on this device (default storage mode, §7.1). */
+export const pdfCopies: PdfCopyStore = new DevicePdfCopies();
 
 /** Ask the browser not to evict our data (§7.1). Best effort. */
 export function requestPersistentStorage(): void {
@@ -43,5 +62,3 @@ export function requestPersistentStorage(): void {
     /* ignore */
   }
 }
-
-// TODO(C2): stash PDF bytes in OPFS right before an app reload/update and restore them after (§7.1 session-only policy).

@@ -1,4 +1,5 @@
-// Notes editor abstraction (§8). C1 implementation: <textarea>. A CodeMirror implementation can replace it.
+// Notes editor abstraction (§8). Plain mode: <textarea> (below). Pretty mode (§8.1): editor-cm/CodeMirrorEditor.ts,
+// lazily loaded; both must produce byte-identical text for the same edits.
 export interface NotesEditor {
   getValue(): string;
   /** Replace the whole text and reset undo history. Only used on page switch / external changes. */
@@ -20,6 +21,13 @@ export interface NotesEditor {
    * after `compositionend`, or after blur -> focus when it does not arrive within `timeoutMs`.
    */
   commitComposition(timeoutMs?: number): Promise<void>;
+  /** Page whose note is shown (set before setValue on page switches; pretty mode shows it on quote cards). */
+  setPage?(page: number): void;
+  /**
+   * Bring the quote block [from, to) into view (recall, §8.1). Plain mode selects the head line [from, headEnd);
+   * pretty mode scrolls to the card and flashes it without expanding it.
+   */
+  revealQuote?(from: number, headEnd: number, to: number): void;
   destroy(): void;
 }
 
@@ -116,13 +124,19 @@ export class TextareaEditor implements NotesEditor {
     }
   }
 
-  private scrollCaretIntoView(): void {
+  revealQuote(from: number, headEnd: number): void {
+    this.el.focus({ preventScroll: true });
+    this.el.setSelectionRange(from, headEnd);
+    this.scrollCaretIntoView(true);
+  }
+
+  private scrollCaretIntoView(center = false): void {
     const el = this.el;
     const before = el.value.slice(0, el.selectionEnd);
     const line = before.split("\n").length - 1;
     const lh = parseFloat(getComputedStyle(el).lineHeight) || 20;
     const y = line * lh;
-    if (y < el.scrollTop || y > el.scrollTop + el.clientHeight - lh * 2) el.scrollTop = Math.max(0, y - el.clientHeight / 2);
+    if (center || y < el.scrollTop || y > el.scrollTop + el.clientHeight - lh * 2) el.scrollTop = Math.max(0, y - el.clientHeight / 2);
   }
 
   focus(): void {

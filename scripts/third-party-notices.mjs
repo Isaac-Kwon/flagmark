@@ -20,7 +20,24 @@ const sections = [];
 const add = (title, meta, text) => sections.push(`${BAR}\n${title}\n${meta}\n${BAR}\n\n${text}\n`);
 
 // 1. npm packages that end up in the production bundle (apps/web dependencies, transitively).
-const npmPkgs = ["preact", "@preact/signals", "@preact/signals-core"];
+const npmPkgs = [
+  "preact",
+  "@preact/signals",
+  "@preact/signals-core",
+  // Pretty editor (§8.1, vendor-codemirror chunk) and its transitive dependencies.
+  "@codemirror/state",
+  "@codemirror/view",
+  "@codemirror/commands",
+  "@codemirror/language",
+  "@lezer/common",
+  "@lezer/highlight",
+  "@lezer/lr",
+  "@lezer/markdown",
+  "@marijn/find-cluster-break",
+  "style-mod",
+  "w3c-keyname",
+  "crelt",
+];
 for (const name of npmPkgs) {
   const dir = pkgDir(name);
   const pkg = JSON.parse(rd(join(dir, "package.json")));

@@ -8,6 +8,7 @@ import { dirname, resolve } from "node:path";
 import { manifestPlugin } from "./build/manifest-plugin.ts";
 import { BUILD_PLACEHOLDER, releasePlugin } from "./build/release-plugin.ts";
 import { noticesPlugin } from "./build/notices-plugin.ts";
+import { CSP } from "./build/csp.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -17,19 +18,9 @@ const PDFJS_VERSION: string = JSON.parse(
 const APP_VERSION: string = JSON.parse(readFileSync(resolve(here, "package.json"), "utf8")).version;
 const BASE_PATH = process.env.BASE_PATH ?? "/pdf-reviewer/";
 
-// Spec §7.2. Injected as <meta> only in production builds (dev server needs ws: for HMR).
-export const CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval'",
-  "worker-src 'self' blob:",
-  "img-src 'self' blob: data:",
-  "font-src 'self' blob: data:",
-  "style-src 'self' 'unsafe-inline'",
-  "connect-src 'self' https: blob: data:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'none'",
-].join("; ");
+// Spec §7.2. Injected as <meta> only in production builds (dev server needs ws: for HMR). The string lives in
+// build/csp.ts so the Electron shell sends the identical policy as a response header (§12.4).
+export { CSP };
 
 function copyPdfjs(): Plugin {
   return {
@@ -110,6 +101,13 @@ export default defineConfig({
         // hashes (and their cached blobs) stable across releases (§12.3).
         codeSplitting: {
           groups: [
+            // Pretty editor (§8.1): only reachable through a dynamic import, so it loads lazily; the release
+            // manifest still precaches it for offline use (§12.3).
+            {
+              name: "vendor-codemirror",
+              test: /node_modules[\\/](@codemirror|@lezer|@marijn|style-mod|w3c-keyname|crelt)[\\/]/,
+              priority: 3,
+            },
             { name: "vendor-preact", test: /node_modules[\\/](preact|@preact[\\/]signals(-core)?)[\\/]/, priority: 2 },
             { name: "vendor", test: /node_modules[\\/]/, priority: 1 },
           ],

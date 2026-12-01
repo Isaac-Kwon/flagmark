@@ -1,0 +1,14 @@
+\documentclass[a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{lipsum}
+\usepackage{pgffor}
+\begin{document}
+\foreach \n in {1,...,60}{%
+\section*{Long fixture, page \n}
+Marker sentence for page \n: the quick brown fox jumps over the lazy dog.
+
+\lipsum[1-2]
+
+\begin{center}\rule{0.8\textwidth}{40pt}\end{center}
+\newpage}
+\end{document}
