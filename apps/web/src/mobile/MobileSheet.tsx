@@ -150,13 +150,12 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
     stopGesture.current?.();
     const el = rootRef.current;
     if (!el) return;
-    const g = { id: e.pointerId, x: e.clientX, y: e.clientY, startH: height, h: height, axis: null as "x" | "y" | null, onButton: !!target.closest("button"), raf: 0 };
+    const g = { id: e.pointerId, x: e.clientX, y: e.clientY, startH: height, h: height, axis: null as "x" | "y" | null, onButton: !!target.closest("button") };
     const clampH = (h: number) => Math.max(heights.collapsed, Math.min(dragBoxH, h));
     // The drag never renders or changes layout: the sheet is laid out once at dragBoxH and only its transform
-    // moves (compositor-only), at most once per frame. Re-rendering the notes and re-laying out the editor and
-    // the page on every pointermove made the drag lag on iPhone.
+    // moves (compositor-only; the browser coalesces the writes per frame). Re-rendering the notes and re-laying
+    // out the editor and the page on every pointermove made the drag lag on iPhone.
     const paint = () => {
-      g.raf = 0;
       el.style.transform = `translateY(${Math.round(dragBoxH - g.h)}px)`;
     };
     const move = (ev: PointerEvent) => {
@@ -177,13 +176,12 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
       }
       if (g.axis === "y") {
         g.h = clampH(g.startH - dy);
-        if (!g.raf) g.raf = requestAnimationFrame(paint);
+        paint();
       }
     };
     const end = (ev: PointerEvent, cancelled: boolean) => {
       if (ev.pointerId !== g.id) return;
       stopGesture.current?.();
-      if (g.raf) cancelAnimationFrame(g.raf);
       const dx = ev.clientX - g.x;
       const dy = ev.clientY - g.y;
       if (g.axis === "y") {
@@ -208,13 +206,20 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
     };
     const up = (ev: PointerEvent) => end(ev, false);
     const cancel = (ev: PointerEvent) => end(ev, true);
+    // A held mouse passing over the PDF would select its text, and the next press on the header would start a
+    // native drag of that selection, which stops pointer events (the sheet then sticks mid-drag).
+    const noNative = (ev: Event) => ev.preventDefault();
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
+    document.addEventListener("selectstart", noNative, true);
+    document.addEventListener("dragstart", noNative, true);
     stopGesture.current = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
+      document.removeEventListener("selectstart", noNative, true);
+      document.removeEventListener("dragstart", noNative, true);
       stopGesture.current = null;
     };
   };
