@@ -19,3 +19,5 @@ apps/web/public/THIRD_PARTY_NOTICES.txt
 # Local sample documents. samples/private/ holds PERSONAL documents: never commit, copy, upload or quote them.
 samples/
 samples/private/
+# synctex fixtures are test data and must be committed
+!fixtures/**/*.synctex.gz
