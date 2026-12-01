@@ -20,10 +20,11 @@ import { detachedPane, windowRole } from "../session";
 import { Icon } from "../app/Icon";
 import { IconButton } from "../app/IconButton";
 import { ThemeToggle } from "../app/ThemeToggle";
-import { UpdateButton } from "../pwa/UpdateButton";
 import { prettyEditorOn, prettySupported, setPrettyEditor } from "../editor-cm/prefs";
 import { installNotesReveal } from "../recall/notesRecall";
 import "./lifecycle";
+import "./menu";
+import { updateAttention } from "../pwa/UpdateButton";
 import "./notes.css";
 
 // Monospace toggle lives in the settings store (migrated from the legacy notes-monospace key).
@@ -134,7 +135,6 @@ export function NotesPane() {
           <IconButton icon="chevrons-right" label={t("notes.nextNotes", "Next page with notes")} onClick={() => void goPageWithNotes(1)} disabled={!hasNextNotes} />
         </span>
         <span class="notes-spacer" />
-        <UpdateButton compact />
         <span class="tb-group">
           {prettySupported && (
             <button
@@ -203,7 +203,13 @@ export function NotesPane() {
         <IconButton icon="download" variant="plain" label={t("notes.save", "Save")} text={t("notes.save", "Save")} onClick={() => void actions.saveOutput()} />
         <IconButton icon="copy" variant="primary" label={t("notes.copy", "Copy")} text={t("notes.copy", "Copy")} onClick={() => void actions.copyOutput()} />
         <span class="notes-foot-sep" aria-hidden="true" />
-        <IconButton icon="sliders" label={t("settings.title", "Settings")} data-testid="notes-settings" onClick={() => void openSettings()} />
+        <IconButton
+          icon="sliders"
+          label={t("settings.title", "Settings")}
+          class={updateAttention.value ? "has-update-dot" : undefined}
+          data-testid="notes-settings"
+          onClick={() => void openSettings()}
+        />
         <IconButton icon="info" label={t("about.button", "About")} onClick={() => void openAbout()} />
         <input
           ref={fileRef}

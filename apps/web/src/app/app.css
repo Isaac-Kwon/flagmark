@@ -1,4 +1,7 @@
-/* App shell: split layout, resizer, empty-pane shell, toasts, offline badge (§2.1). Tokens: tokens.css. */
+/* App shell: menubar on top (menu/menu.css), split layout, resizer, empty-pane shell, toasts, offline badge (§2.1).
+   Tokens: tokens.css. */
+.app-shell { height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+.app-shell > .app { flex: 1; min-height: 0; height: auto; }
 .app {
   height: 100%;
   display: grid;

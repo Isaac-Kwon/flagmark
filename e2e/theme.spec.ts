@@ -2,7 +2,7 @@
 // <html data-theme / data-accent> switch without reload and persist across reloads.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openFixture } from "./c1-helpers";
+import { openFixture, openSettingsDialog, runMenu } from "./c1-helpers";
 
 const html = (page: Page) => page.locator("html");
 const bodyBg = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -15,7 +15,7 @@ test("settings: theme and accent apply immediately and persist across reload", a
   await expect(html(page)).toHaveAttribute("data-accent", "blue");
   const lightBg = await bodyBg(page);
 
-  await page.getByTestId("open-settings").click();
+  await openSettingsDialog(page);
   const dlg = page.getByRole("dialog", { name: "Settings" });
   await dlg.getByTestId("set-theme-dark").check();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
@@ -32,18 +32,18 @@ test("settings: theme and accent apply immediately and persist across reload", a
   expect(stored).toMatchObject({ theme: "dark", accent: "green" });
 });
 
-test("toolbar toggle cycles system → light → dark on the open screen and in the PDF toolbar", async ({ page }) => {
+test("View ▸ Theme on the open screen; the PDF toolbar toggle cycles system → light → dark", async ({ page }) => {
   await page.goto("./");
-  const toggle = page.getByTestId("theme-toggle");
-  await expect(toggle).toHaveAttribute("aria-label", /Theme: System/);
-  await toggle.click();
+  // The open screen's bar has no app buttons any more: the theme is in the menubar.
+  await runMenu(page, "view", "sub:view.theme", "view.theme.light");
   await expect(html(page)).toHaveAttribute("data-theme", "light");
-  await toggle.click();
-  await expect(html(page)).toHaveAttribute("data-theme", "dark");
-  await expect(toggle).toHaveAttribute("title", /Theme: Dark/);
 
   await openFixture(page, "ko-xelatex.pdf", { goto: false });
   const pdfToggle = page.locator(".prPdf__toolbar").getByTestId("theme-toggle");
+  await expect(pdfToggle).toHaveAttribute("aria-label", /Theme: Light/);
+  await pdfToggle.click();
+  await expect(html(page)).toHaveAttribute("data-theme", "dark");
+  await expect(pdfToggle).toHaveAttribute("title", /Theme: Dark/);
   await pdfToggle.click();
   await expect(html(page)).toHaveAttribute("data-theme", "system");
   await page.reload();
@@ -52,8 +52,8 @@ test("toolbar toggle cycles system → light → dark on the open screen and in 
 
 test("high contrast stays an independent layer on top of the theme", async ({ page }) => {
   await page.goto("./");
-  await page.getByTestId("theme-toggle").click(); // light
-  await page.getByTestId("open-settings").click();
+  await runMenu(page, "view", "sub:view.theme", "view.theme.light");
+  await openSettingsDialog(page);
   await page.getByTestId("set-contrast").check();
   await expect(html(page)).toHaveAttribute("data-contrast", "high");
   await expect(html(page)).toHaveAttribute("data-theme", "light");

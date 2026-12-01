@@ -77,4 +77,4 @@ export function initPwa(): void {
 }
 
 export { OfflineBadge } from "./OfflineBadge";
-export { UpdateButton } from "./UpdateButton";
+export { UpdateModalHost, updateAttention } from "./UpdateButton";

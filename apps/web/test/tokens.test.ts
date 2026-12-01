@@ -3,17 +3,18 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ACCENTS, THEME_MODES } from "../src/settings/schema";
+import { ACCENTS, THEME_MODES, UI_STYLES } from "../src/settings/schema";
 
-const css = readFileSync(resolve(import.meta.dirname, "../src/app/tokens.css"), "utf8");
+const read = (f: string) => readFileSync(resolve(import.meta.dirname, "../src/app", f), "utf8");
+const css = read("tokens.css");
 
 /** Declarations of the first rule whose selector is exactly `selector` (whitespace-normalised). */
-function block(selector: string): string[] {
-  const i = css.indexOf(`${selector} {`);
+function block(selector: string, src = css): string[] {
+  const i = src.indexOf(`${selector} {`);
   if (i < 0) throw new Error(`no rule for ${selector}`);
-  const start = css.indexOf("{", i) + 1;
-  const end = css.indexOf("}", start);
-  return css
+  const start = src.indexOf("{", i) + 1;
+  const end = src.indexOf("}", start);
+  return src
     .slice(start, end)
     .split(";")
     .map((d) => d.replace(/\s+/g, " ").trim())
@@ -41,5 +42,17 @@ describe("design tokens", () => {
   });
   it("theme modes are system, light and dark", () => {
     expect([...THEME_MODES]).toEqual(["system", "light", "dark"]);
+  });
+  it("ui styles: the dark colour blocks (explicit + system) are identical, and the styles are overleaf, macos, notion", () => {
+    expect([...UI_STYLES]).toEqual(["overleaf", "macos", "notion"]);
+    for (const st of UI_STYLES.filter((x) => x !== "overleaf")) {
+      const src = read(`styles/${st}.css`);
+      const explicit = block(`:root[data-style="${st}"][data-theme="dark"]:not([data-contrast="high"])`, src);
+      expect(block(`:root[data-style="${st}"]:not([data-theme="light"]):not([data-contrast="high"])`, src)).toEqual(explicit);
+      // every colour the light block sets is also set (or deliberately left to tokens.css) in dark: same token names.
+      const light = names(block(`:root[data-style="${st}"]:not([data-contrast="high"])`, src));
+      const dark = new Set(names(explicit));
+      expect(light.filter((n) => !dark.has(n))).toEqual([]);
+    }
   });
 });

@@ -137,7 +137,8 @@ export function UpdateModal({ provider, onClose }: { provider: UpdateProvider; o
               ? t("update.checking", "Checking for updates…")
               : failed
                 ? failed.error
-                : t("update.upToDate", "You are using the latest version ({v}).", { v: layers[0]?.current ?? "" })}
+                : // "Up to date" is only shown as the answer to a check in Settings ▸ Updates.
+                  t("update.noneWaiting", "No update is waiting. Check for updates in Settings ▸ Updates.")}
           </p>
         )}
         <div class="dlg-actions">

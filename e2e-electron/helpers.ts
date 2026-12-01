@@ -49,11 +49,26 @@ export async function launch(opts: { userData: string; env?: Record<string, stri
 /** Wait until the page's update system reported "booted" to the shell (it then runs its first check). */
 export async function waitBooted(app: ElectronApplication, page: Page): Promise<void> {
   await expect
-    .poll(() => page.evaluate(() => document.querySelector('[data-testid="update-check"], [data-testid="update-button"]') !== null), {
+    .poll(() => page.evaluate(() => document.querySelector('[data-testid="menubar"]') !== null), {
       timeout: 20_000,
     })
     .toBe(true);
   void app;
+}
+
+/** Help ▸ Check for updates… opens Settings ▸ Updates (there is no update button in the bars). */
+export async function openUpdatesSettings(page: Page): Promise<void> {
+  await page.locator('.menubar-item[data-menu="help"]').click();
+  await page.locator('.menu [data-cmd="help.updates"]').click();
+  await expect(page.getByTestId("set-updates")).toBeVisible();
+}
+
+/** Settings ▸ Updates → the "Update" button (shown once a check found a release) opens the update modal. */
+export async function openUpdateModal(page: Page, opts: { check?: boolean } = {}): Promise<void> {
+  await openUpdatesSettings(page);
+  if (opts.check) await page.getByTestId("update-check").click();
+  await page.getByTestId("update-button").click({ timeout: 20_000 });
+  await expect(page.getByTestId("update-modal")).toBeVisible();
 }
 
 /** Open a fixture through the real "Open a PDF" button (file chooser) and wait for its text layer. */

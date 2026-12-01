@@ -1,0 +1,20 @@
+// Canonical shortcut specs shared by the menu items and the shortcut table (§6) so both always show the same keys.
+// Display form: formatShortcut() in ./registry (Cmd / Option on macOS).
+export const SHORTCUTS = {
+  save: "Mod+S",
+  copy: "Mod+Shift+E",
+  gotoPage: "Alt+G",
+  quote: "Q",
+  quoteAlt: "Alt+Q",
+  area: "A",
+  areaAlt: "Alt+A",
+  update: "Alt+U",
+  help: "?",
+  nextPage: "PageDown",
+  prevPage: "PageUp",
+  nextNotes: "Alt+PageDown",
+  prevNotes: "Alt+PageUp",
+  undo: "Mod+Z",
+  redo: "Mod+Shift+Z",
+  menubar: "F10",
+} as const;

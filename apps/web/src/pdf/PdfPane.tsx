@@ -14,9 +14,8 @@ import { quoteArea } from "./area";
 import { AreaLayer } from "./areaLayer";
 import { quoteSelection, textLayerSelectionRange } from "./quote";
 import { lineOverlayEnabled, PdfViewerController } from "./viewer";
+import { pdfMenuApi } from "./menu";
 import { DetachButton } from "../session/DetachButton";
-import { detachedPane } from "../session";
-import { UpdateButton } from "../pwa/UpdateButton";
 import { Icon, type IconName } from "../app/Icon";
 import { IconButton } from "../app/IconButton";
 import { ThemeToggle, themeModeLabel } from "../app/ThemeToggle";
@@ -228,6 +227,28 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
       },
     });
   }, []);
+
+  // ---- menubar (pdf/menu.ts): publish this pane's controls ------------------------------------------
+  useEffect(() => {
+    if (!ctrl) return;
+    const api = {
+      ctrl,
+      outlineOpen,
+      setOutlineOpen,
+      areaMode,
+      setAreaMode: (on: boolean) => setAreaMode(on && !isPhone.peek()),
+      canQuote: () => !!containerRef.current && !!textLayerSelectionRange(containerRef.current),
+      quote: () => {
+        if (!containerRef.current) return;
+        setQuotePos(null);
+        void quoteSelection(containerRef.current);
+      },
+    };
+    pdfMenuApi.value = api;
+    return () => {
+      if (pdfMenuApi.peek() === api) pdfMenuApi.value = null;
+    };
+  }, [ctrl, outlineOpen, areaMode]);
 
   // ---- "page has no text" note for the current pdf.js page ------------------------------------
   const pdfPage = ctrl?.pageNumber.value ?? 1;
@@ -485,8 +506,6 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
         </span>
 
         <span class="detach-slot tb-group">
-          {/* The update button normally lives in the Notes header; show it here while Notes is detached. */}
-          {detachedPane.value === "notes" && <UpdateButton compact />}
           <span class="prLowB">
             <ThemeToggle />
           </span>

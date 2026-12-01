@@ -2,14 +2,11 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { FIX, openFixture } from "./c1-helpers";
+import { FIX, openFixture, openSettingsDialog } from "./c1-helpers";
 
 const PDF = "ko-xelatex.pdf";
 
-async function openSettings(page: Page) {
-  await page.getByTestId("open-settings").click();
-  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
-}
+const openSettings = (page: Page) => openSettingsDialog(page);
 const closeDialog = (page: Page) => page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
 /** Wait until the PDF copy of the open document is stored (OPFS or the IndexedDB fallback). */

@@ -5,7 +5,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect, type ElectronApplication, type Page } from "@playwright/test";
-import { appVersion, launch, newProfile } from "./helpers";
+import { appVersion, launch, newProfile, openUpdateModal, openUpdatesSettings } from "./helpers";
 import { embeddedManifest, makeRelease, startHost, type Host } from "./fakeRelease";
 
 const EMBEDDED_VERSION = () => embeddedManifest().version;
@@ -24,12 +24,11 @@ function env(host: Host, extra: Record<string, string> = {}): Record<string, str
   return { PDF_REVIEWER_E2E: "1", PDF_REVIEWER_WEB_UPDATE_URL: host.url, PDF_REVIEWER_TEST_PUBKEYS: host.publicKey, ...extra };
 }
 
-/** Manual "Check for updates" and return the modal's status line (no update offered). */
+/** Settings ▸ Updates: [Check for updates] and return the status line (no update offered). */
 async function manualCheckStatus(page: Page): Promise<string> {
-  await page.getByTestId("update-check").first().click();
-  const modal = page.getByTestId("update-modal");
-  await expect(modal).toBeVisible();
-  const status = modal.getByTestId("update-status");
+  await openUpdatesSettings(page);
+  await page.getByTestId("update-check").click();
+  const status = page.getByTestId("set-updates").getByTestId("update-status");
   await expect(status).not.toHaveText(/Checking/, { timeout: 15_000 });
   return (await status.textContent()) ?? "";
 }
@@ -41,8 +40,8 @@ test("a signed newer web release downloads only missing files, applies with Relo
     const rel = makeRelease({ version: "99.0.0" });
     host.release = rel;
     let { app, page } = await launch({ userData: profile, env: env(host) });
-    // The start-up check finds it: header badge -> modal.
-    await page.getByTestId("update-button").click({ timeout: 20_000 });
+    // The start-up check finds it: Settings ▸ Updates -> modal.
+    await openUpdateModal(page);
     const row = page.locator('.upd-layer[data-layer="web"]');
     await expect(row.getByTestId("update-next")).toHaveText("99.0.0");
     await expect(row.getByTestId("update-notes")).toContainText("Test release 99.0.0");
@@ -86,7 +85,7 @@ test("a downloaded web layer that never boots falls back to the embedded layer",
     host.release = rel;
     const { app, page } = await launch({ userData: profile, env: env(host, { PDF_REVIEWER_BOOT_TIMEOUT_MS: "3000" }) });
     try {
-      await page.getByTestId("update-button").click({ timeout: 20_000 });
+      await openUpdateModal(page);
       const row = page.locator('.upd-layer[data-layer="web"]');
       await row.getByTestId("update-start").click();
       await row.getByTestId("update-apply").click({ timeout: 20_000 });
@@ -114,19 +113,19 @@ test("bad signature, unsigned manifest, missing keys, lower version and too-high
     host.signature = "bad";
     let { app, page } = await launch({ userData: profile, env: env(host) });
     expect(await manualCheckStatus(page)).toMatch(/invalid signature/);
-    await page.getByTestId("update-later").click();
+    await page.keyboard.press("Escape");
 
     host.signature = "none";
     expect(await manualCheckStatus(page)).toMatch(/not signed/);
-    await page.getByTestId("update-later").click();
+    await page.keyboard.press("Escape");
 
     host.signature = "good";
     host.release = makeRelease({ version: "0.0.1" });
     expect(await manualCheckStatus(page)).toMatch(/latest version/);
-    await page.getByTestId("update-later").click();
+    await page.keyboard.press("Escape");
 
     host.release = makeRelease({ version: "99.1.0", minShell: 99 });
-    await page.getByTestId("update-check").first().click();
+    await openUpdateModal(page, { check: true });
     const row = page.locator('.upd-layer[data-layer="web"]');
     await expect(row.getByTestId("update-next")).toHaveText("99.1.0");
     await expect(row.getByTestId("update-error")).toContainText("needs a newer desktop app");

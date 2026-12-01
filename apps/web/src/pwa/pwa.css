@@ -1,19 +1,4 @@
-/* Update button and modal (§12.3). Dialog base styles come from notes/notes.css. */
-.update-btn {
-  gap: 6px;
-  min-height: var(--control-h-sm);
-  padding: 0 10px;
-  border-radius: var(--radius-full);
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-fg);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-}
-.update-btn:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-.tb .update-btn, .tb .update-btn:hover:not(:disabled) { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
-.update-btn[data-phase="error"], .tb .update-btn[data-phase="error"] { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+/* Update modal (§12.3). Dialog base styles come from notes/notes.css. */
 /* Layer card: web / shell. */
 .upd-layer { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: var(--space-3) var(--space-4); }
 .upd-layer + .upd-layer { margin-top: var(--space-3); }
@@ -38,3 +23,10 @@
 .upd-layer .dlg-actions { margin-top: var(--space-3); }
 .upd-layer .dlg-actions:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .upd-progress progress::-webkit-progress-value { transition: none; } }
+
+/* A newer release is known (updateAttention): small dot on the Settings gear. Nothing else is shown in the bars. */
+.has-update-dot { position: relative; }
+.has-update-dot::after {
+  content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--warn); box-shadow: 0 0 0 1.5px var(--surface-2); pointer-events: none;
+}

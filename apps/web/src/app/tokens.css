@@ -447,3 +447,29 @@
   --muted: var(--text-muted);
   --pane-bg: var(--surface);
 }
+
+/* ==== Menubar + menus (menu/menu.css; docs/DESIGN.md "Menubar") ====================================
+   Self-contained block: derived from the semantic roles above, so light / dark / high contrast follow
+   automatically. UI style themes (app/styles/*.css) override these names; menu.css uses only these. */
+:root {
+  --menubar-h: 30px;
+  --menubar-bg: color-mix(in srgb, var(--toolbar-bg) 82%, #000000);
+  --menubar-fg: var(--toolbar-fg);
+  --menubar-fg-muted: var(--toolbar-fg-muted);
+  --menubar-hover-bg: var(--toolbar-hover);
+  --menubar-active-bg: var(--toolbar-active);
+  --menubar-border: var(--toolbar-border);
+  --menubar-focus: var(--menubar-fg);
+  --menubar-dot: var(--warn);
+  --menu-bg: var(--surface-raised);
+  --menu-fg: var(--text);
+  --menu-fg-muted: var(--text-muted);
+  --menu-border: var(--border-strong);
+  --menu-shadow: var(--shadow-md);
+  --menu-hover-bg: var(--accent);
+  --menu-hover-fg: var(--accent-fg);
+  --menu-sep: var(--border);
+  --menu-radius: var(--radius-md);
+  --z-menu: 1500;
+}
+/* ==== end Menubar + menus ========================================================================= */

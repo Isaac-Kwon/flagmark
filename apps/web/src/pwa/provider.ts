@@ -20,9 +20,12 @@ export type UpdatePhase =
 
 export interface UpdateLayer {
   id: "web" | "shell";
-  /** Version strings for display ("0.2.0", or "0.2.0 (build abc123)" for a redeploy of the same version). */
+  /** Version strings for display ("0.2.0", or "0.2.0 · abc1234 · 2026-12-01 14:03" for a redeploy of the same version). */
   current: string;
   next: string | null;
+  /** Full identity for Settings ▸ Updates: "0.2.0 · f4d4d03 · 2026-12-01 14:03" (version · build · deploy time). */
+  currentDetail?: string;
+  nextDetail?: string | null;
   phase: UpdatePhase;
   /** Release notes of every skipped version, newest first. */
   notes: ReleaseNote[];

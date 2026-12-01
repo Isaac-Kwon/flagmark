@@ -10,7 +10,7 @@ import { NS, isEnvelope, type Envelope, type Msg } from "./protocol";
 import { windowRole } from "./role";
 
 const PENDING_TTL_MS = 120_000;
-const pendingFiles = new Map<string, File>();
+const pendingFiles = new Map<string, File | Promise<File | null>>();
 const pageId = crypto.randomUUID();
 
 function envelope(msg: Msg): Envelope {
@@ -25,8 +25,11 @@ function tryOpen(nonce: string): Window | null {
   }
 }
 
-/** Open `file` in a new window. Call synchronously from the event handler (popup blockers, §5). */
-export function openInNewWindow(file: File): void {
+/**
+ * Open `file` in a new window. Call synchronously from the event handler (popup blockers, §5). `file` may be a
+ * promise (File ▸ Open recent reads the stored copy while the window opens); pass `name` then.
+ */
+export function openInNewWindow(file: File | Promise<File | null>, name = file instanceof File ? file.name : ""): void {
   const nonce = crypto.randomUUID();
   pendingFiles.set(nonce, file);
   setTimeout(() => pendingFiles.delete(nonce), PENDING_TTL_MS);
@@ -35,7 +38,7 @@ export function openInNewWindow(file: File): void {
   void choiceDialog({
     title: t("newWindow.title", "Open in a new window"),
     message: t("newWindow.message", "{name} will open in a new window, next to the PDF that is already open.", {
-      name: file.name,
+      name,
     }),
     buttons: [
       { id: "open", label: t("newWindow.open", "Open"), primary: true },
@@ -62,10 +65,13 @@ export function initNewWindowHandshake(): void {
     if (e.origin !== location.origin || !isEnvelope(e.data)) return;
     const m = e.data;
     if (m.type === "want-doc") {
-      const file = pendingFiles.get(m.nonce);
-      if (!file || !e.source) return;
+      const pending = pendingFiles.get(m.nonce);
+      const source = e.source as Window | null;
+      if (!pending || !source) return;
       pendingFiles.delete(m.nonce);
-      (e.source as Window).postMessage(envelope({ type: "give-doc", nonce: m.nonce, file }), location.origin);
+      void Promise.resolve(pending).then((file) => {
+        if (file) source.postMessage(envelope({ type: "give-doc", nonce: m.nonce, file }), location.origin);
+      });
     } else if (m.type === "give-doc" && windowRole.kind === "incoming" && m.nonce === windowRole.nonce) {
       // Drop ?open= so that a reload starts clean; from here on this is an ordinary main window.
       history.replaceState(null, "", import.meta.env.BASE_URL);

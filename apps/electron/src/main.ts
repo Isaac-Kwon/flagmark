@@ -301,6 +301,13 @@ app.on("open-file", (e, path) => {
 
 app.on("web-contents-created", (_e, wc) => wireWebContents(wc));
 
+// The web app draws its own menubar (§2.1). On Windows / Linux a native menu (even auto-hidden) would appear when Alt
+// is pressed and steal the Alt / F10 keys the web menubar uses, so app windows have none. macOS keeps the
+// application menu (Cmd+C / Cmd+V / Cmd+Q depend on it).
+app.on("browser-window-created", (_e, win) => {
+  if (process.platform !== "darwin") win.removeMenu();
+});
+
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });

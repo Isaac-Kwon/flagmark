@@ -1,39 +1,22 @@
 // Open / drop screen shown while no document is open (§1, §7.1): lives in the PDF side of the empty
-// two-pane shell. OpenScreenBar fills that side's toolbar (brand + app actions).
+// two-pane shell. OpenScreenBar fills that side's toolbar: the brand and the app actions (theme, shortcuts,
+// settings, about, updates) moved to the menubar (menu/MenuBar.tsx), so only the pane label is left.
 import { useState } from "preact/hooks";
 import { t } from "../app/i18n";
 import { Icon } from "../app/Icon";
-import { IconButton } from "../app/IconButton";
-import { ThemeToggle } from "../app/ThemeToggle";
-import { openAbout } from "../about/About";
 import { DialogHost } from "./dialog";
-import { openShortcutsDialog } from "./keyboardShortcuts";
 import { pickAndOpen } from "./lifecycle";
 import { OnboardingCard } from "../onboarding/Guide";
 import { RecentList } from "../recent/RecentList";
-import { openSettings } from "../settings/SettingsDialog";
-import { UpdateButton } from "../pwa/UpdateButton";
 import "./notes.css";
 
 /** Toolbar content of the empty PDF pane. */
 export function OpenScreenBar() {
   return (
-    <>
-      <h1 class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <Icon name="quote" />
-        </span>
-        PDF Reviewer
-      </h1>
-      <span class="tb-spacer" />
-      <div class="tb-group open-bar-actions">
-        <UpdateButton compact />
-        <ThemeToggle />
-        <IconButton icon="keyboard" label={t("open.shortcuts", "Keyboard shortcuts (?)")} onClick={openShortcutsDialog} />
-        <IconButton icon="sliders" label={t("settings.button", "Settings")} data-testid="open-settings" onClick={() => void openSettings()} />
-        <IconButton icon="info" label={t("about.button", "About")} onClick={() => void openAbout()} />
-      </div>
-    </>
+    <span class="pane-bar-label">
+      <Icon name="file" />
+      {t("detach.panePdf", "PDF")}
+    </span>
   );
 }
 

@@ -7,16 +7,19 @@ import {
   compareVersions,
   computeSizes,
   formatBytes,
+  formatReleased,
   isReleaseManifest,
   isUpdate,
   missingFiles,
   notesBetween,
   noteText,
   recordFromManifest,
+  releaseDetail,
+  releaseLabel,
   type ReleaseManifest,
 } from "../src/pwa/manifest";
 import { summarize, type UpdateLayer } from "../src/pwa/provider";
-import { readReleaseNotes, signManifest } from "../build/release-plugin";
+import { readReleaseNotes, releasedStamp, signManifest } from "../build/release-plugin";
 
 const h = (c: string) => c.repeat(64);
 
@@ -148,5 +151,29 @@ describe("release build helpers", () => {
       const sig = Buffer.from(signManifest(bytes, key), "base64");
       expect(verify(null, bytes, publicKey, sig)).toBe(true);
     }
+  });
+});
+
+describe("release identity (version · build · deploy time)", () => {
+  it("stamps the build time with minutes and timezone; RELEASE_DATE overrides it", () => {
+    expect(releasedStamp(new Date("2026-12-01T05:03:59.123Z"), undefined)).toBe("2026-12-01T05:03Z");
+    expect(releasedStamp(new Date(), "2026-11-30T23:00Z")).toBe("2026-11-30T23:00Z");
+  });
+  it("formats deploy times in local time, keeps date-only values", () => {
+    const iso = "2026-12-01T05:03Z";
+    const d = new Date(iso);
+    const p = (n: number) => String(n).padStart(2, "0");
+    expect(formatReleased(iso)).toBe(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:03`);
+    expect(formatReleased("2026-12-01")).toBe("2026-12-01");
+    expect(formatReleased(undefined)).toBe("");
+  });
+  it("labels add build and time only when the versions are equal", () => {
+    const a = { version: "0.2.0", build: "f4d4d03aaaaa", released: "2026-12-01" };
+    const b = { version: "0.2.0", build: "0123456bbbbb", released: "2026-12-02" };
+    expect(releaseDetail(a)).toBe("0.2.0 · f4d4d03 · 2026-12-01");
+    expect(releaseDetail({ version: "0.2.0", build: "" })).toBe("0.2.0");
+    expect(releaseLabel(b, a)).toBe("0.2.0 · 0123456 · 2026-12-02");
+    expect(releaseLabel({ ...b, version: "0.3.0" }, a)).toBe("0.3.0");
+    expect(releaseLabel(a, null)).toBe("0.2.0");
   });
 });

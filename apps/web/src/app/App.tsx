@@ -1,4 +1,4 @@
-// Top-level layout: PDF pane (left) | resizer | Notes pane (right) (§2.1).
+// Top-level layout (§2.1): the menubar across the top, below it PDF pane (left) | resizer | Notes pane (right).
 // Feature agents fill in PdfPane (src/pdf) and NotesPane (src/notes) and OpenScreen (src/notes/lifecycle).
 import { useRef, useState } from "preact/hooks";
 import { doc, statusMessage } from "./state";
@@ -13,9 +13,21 @@ import { detachedPane, windowRole } from "../session";
 import { DetachedWaiting } from "../session/DetachButton";
 import { isPhone, isPortrait, isTablet } from "../mobile/device";
 import { MobileSheet } from "../mobile/MobileSheet";
+import { MenuBar } from "../menu/MenuBar";
 import "../mobile/lineOverlayDefault";
 
 export function App() {
+  // One-pane windows (detached pane, or the main window while the other pane is detached) get a compact bar.
+  const compact = windowRole.kind === "detached" || detachedPane.value !== null;
+  return (
+    <div class="app-shell">
+      <MenuBar compact={compact} />
+      <AppBody />
+    </div>
+  );
+}
+
+function AppBody() {
   // Share of the first pane (PDF) along the split axis: width (side by side) or height (iPad portrait).
   const [leftPct, setLeftPct] = useState(55);
   const rootRef = useRef<HTMLDivElement>(null);

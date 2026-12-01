@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { manifestPlugin } from "./build/manifest-plugin.ts";
-import { BUILD_PLACEHOLDER, releasePlugin } from "./build/release-plugin.ts";
+import { BUILD_PLACEHOLDER, RELEASED_PLACEHOLDER, releasePlugin } from "./build/release-plugin.ts";
 import { noticesPlugin } from "./build/notices-plugin.ts";
 import { CSP } from "./build/csp.ts";
 
@@ -61,6 +61,8 @@ function htmlMeta(): Plugin {
         if (!ctx.server) {
           // Build id (content hash of the other files) is stamped in by releasePlugin after bundling.
           tags.push({ tag: "meta", attrs: { name: "app-build", content: BUILD_PLACEHOLDER }, injectTo: "head-prepend" as const });
+          // Deploy time, stamped in with the build id (Settings ▸ Updates shows version · build · time).
+          tags.push({ tag: "meta", attrs: { name: "app-released", content: RELEASED_PLACEHOLDER }, injectTo: "head-prepend" as const });
           tags.unshift({
             tag: "meta",
             attrs: { "http-equiv": "Content-Security-Policy", content: CSP } as never,

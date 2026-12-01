@@ -27,6 +27,7 @@ export interface ReleaseManifest {
   version: string;
   /** Content id of this build (hash of every file except index.html). Distinguishes redeploys of one version. */
   build: string;
+  /** Deploy (build) time: ISO timestamp with minutes and timezone. Identifies a redeploy together with `build`. */
   released: string;
   /** Lowest Electron shell API that can run this web layer (§12.4). */
   minShell: number;
@@ -37,6 +38,13 @@ export interface ReleaseManifest {
 export const RELEASE_MANIFEST = "release-manifest.json";
 /** Replaced in dist/index.html by the build id once every other file is final. */
 export const BUILD_PLACEHOLDER = "__APP_BUILD__";
+/** Replaced in dist/index.html by the deploy (build) time, `<meta name="app-released">`. */
+export const RELEASED_PLACEHOLDER = "__APP_RELEASED__";
+
+/** Build time as an ISO timestamp with minutes and timezone ("2026-12-01T05:03Z"); RELEASE_DATE overrides it. */
+export function releasedStamp(now = new Date(), env = process.env.RELEASE_DATE): string {
+  return env?.trim() || `${now.toISOString().slice(0, 16)}Z`;
+}
 export const MIN_SHELL = 1;
 const MAX_NOTES = 10;
 /** Never listed: the manifest itself, its signature, the retired C1 precache list, dotfiles, source maps. */
@@ -110,13 +118,13 @@ export function releasePlugin(opts: { version: string; notesFile: string }): Plu
         const indexPath = join(outDir, "index.html");
         const html = readFileSync(indexPath, "utf8");
         if (!html.includes(BUILD_PLACEHOLDER)) throw new Error(`dist/index.html lacks the ${BUILD_PLACEHOLDER} placeholder`);
-        writeFileSync(indexPath, html.replaceAll(BUILD_PLACEHOLDER, build));
+        // The deploy time goes only into index.html and the manifest, never into bundled JS (hash stability).
+        const released = releasedStamp();
+        writeFileSync(indexPath, html.replaceAll(BUILD_PLACEHOLDER, build).replaceAll(RELEASED_PLACEHOLDER, released));
         const files = [...others, describeFile("index.html", readFileSync(indexPath))].sort((a, b) =>
           a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
         );
         const notes = readReleaseNotes(opts.notesFile);
-        const released =
-          process.env.RELEASE_DATE ?? notes.find((n) => n.version === opts.version)?.date ?? new Date().toISOString().slice(0, 10);
         const manifest: ReleaseManifest = {
           app: "pdf-reviewer",
           channel: "web",

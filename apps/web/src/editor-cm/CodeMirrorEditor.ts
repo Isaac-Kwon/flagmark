@@ -12,7 +12,7 @@
 // ViewPlugin). While an IME composition is active the field only maps its decorations through the changes.
 import { EditorState, Compartment, Prec, StateEffect, StateField, type Extension, type Range } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, highlightActiveLine, keymap, placeholder, type DecorationSet } from "@codemirror/view";
-import { history, historyKeymap, insertNewline, isolateHistory, redo, standardKeymap } from "@codemirror/commands";
+import { history, historyKeymap, insertNewline, isolateHistory, redo, standardKeymap, undo } from "@codemirror/commands";
 import { effect } from "@preact/signals";
 import { doc, history as reviewHistory } from "../app/state";
 import { t } from "../app/i18n";
@@ -377,6 +377,18 @@ export class CodeMirrorEditor implements NotesEditor {
 
   focus(): void {
     this.view.focus();
+  }
+
+  undo(): void {
+    this.view.focus();
+    undo(this.view);
+    this.emit();
+  }
+
+  redo(): void {
+    this.view.focus();
+    redo(this.view);
+    this.emit();
   }
 
   hasFocus(): boolean {

@@ -6,7 +6,7 @@ import { signal } from "@preact/signals";
 import { actions } from "../app/actions";
 import { t } from "../app/i18n";
 import { showStatus } from "../app/state";
-import { compareVersions, isUpdate, notesBetween, releaseId, type ReleaseRef } from "../pwa/manifest";
+import { compareVersions, isUpdate, notesBetween, releaseDetail, releaseId, releaseLabel, type ReleaseRef } from "../pwa/manifest";
 import type { UpdateLayer, UpdateProvider } from "../pwa/provider";
 import { runningRelease } from "../pwa/pwaProvider";
 import { announceSwitched, prepareSession, reloadSessionPeers } from "../pwa/reloadSync";
@@ -57,7 +57,9 @@ export class ElectronUpdateProvider implements UpdateProvider {
     return {
       id,
       current: id === "web" ? (this.running?.version ?? "dev") : this.shell.shellVersion,
+      currentDetail: id === "web" ? (this.running ? releaseDetail(this.running) : "dev") : this.shell.shellVersion,
       next: null,
+      nextDetail: null,
       phase: "idle",
       notes: [],
       sizes: null,
@@ -117,8 +119,9 @@ export class ElectronUpdateProvider implements UpdateProvider {
       const readyElsewhere = r.active.id === latest.id;
       this.nextWebId = latest.id;
       this.patch("web", {
-        current: running.version,
-        next: latest.version === running.version ? `${latest.version} (${latest.build.slice(0, 7)})` : latest.version,
+        current: releaseLabel(running, latest),
+        next: releaseLabel(latest, running),
+        nextDetail: releaseDetail(latest),
         notes: notesBetween(latest.notes, running.version, latest.version),
         progress: null,
         readyElsewhere,
@@ -134,7 +137,7 @@ export class ElectronUpdateProvider implements UpdateProvider {
     if (r.active.id !== releaseId(running) && compareVersions(r.active.version, running.version) >= 0) {
       // Another window already switched to a newer layer: only this window's reload is missing.
       this.nextWebId = r.active.id;
-      this.patch("web", { next: r.active.version, phase: "ready", readyElsewhere: true, error: null, notes: [], progress: null });
+      this.patch("web", { next: r.active.version, nextDetail: r.active.version, phase: "ready", readyElsewhere: true, error: null, notes: [], progress: null });
       return;
     }
     this.nextWebId = null;
@@ -155,6 +158,7 @@ export class ElectronUpdateProvider implements UpdateProvider {
       const size = r.size;
       this.patch("shell", {
         next: r.version,
+        nextDetail: r.version,
         finalAction: r.autoUpdate ? "restart" : "open-download-page",
         // Without self-update there is nothing to download here: the only action opens the download page.
         phase: !r.autoUpdate || r.downloaded ? "ready" : "available",

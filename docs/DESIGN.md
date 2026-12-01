@@ -60,8 +60,8 @@ and may refine its patterns.
   surfaces). Semantic `--accent`, `--accent-text`, `--focus`, `--accent-soft*` derive from them. **High contrast
   ignores the preset** and uses its own fixed accent (the Settings dialog says so).
 - **UI**: Settings dialog → Theme (segmented radio group, `data-testid="set-theme-<mode>"`) and Accent colour
-  (swatches, `set-accent-<name>`). Toolbar quick toggle `data-testid="theme-toggle"`: in the empty-state bar, the PDF
-  toolbar, and the Notes header when this window has no PDF pane (detached notes). Its tooltip / name is
+  (swatches, `set-accent-<name>`). Menubar View ▸ Theme (radio items). Toolbar quick toggle `data-testid="theme-toggle"`: in the
+  PDF toolbar, and the Notes header when this window has no PDF pane (detached notes). Its tooltip / name is
   "Theme: {mode} (switch to {next})".
 - **Chrome colour**: `theme.ts` copies `--toolbar-bg` into `<meta name="theme-color">`; the manifest uses
   `#2e333a` (light toolbar).
@@ -170,9 +170,44 @@ and `.swatch-dot`): real radio inputs keep keyboard and screen-reader behaviour.
 
 **Floating chip** (`.prNote`, `.offline-badge`): pill on `--surface-raised` with `--shadow-md` / `--shadow-sm`.
 
-**Empty state**: the empty PDF pane keeps the dark bar (brand + app actions) over the canvas with the open card,
-onboarding card and recent list; the empty Notes pane shows a quiet icon + hint. `index.html` paints the same bars
+**Empty state**: the empty PDF pane keeps the dark bar (only a "PDF" label: brand and app actions live in the
+menubar) over the canvas with the open card, onboarding card and recent list; the empty Notes pane shows a quiet icon + hint. `index.html` paints the same bars
 before JS runs, so nothing jumps.
+
+**Menubar** (`menu/MenuBar.tsx` + `menu/menu.css`, registry `menu/registry.ts`): full-width bar at the very top of
+every window (split, single / detached pane, empty state), brand on the left, then the top-level menus (File, Edit,
+View, Go, Help, plus menus that tools register). Dropdowns are floating menus with right-aligned shortcut hints,
+separators, check / radio marks and submenus. iPhone: one ☰ button that opens the same registry as a list sheet.
+`menu.css` uses **only** the tokens below (plus the global type / spacing / motion scales); they are defined in ONE
+delimited block at the end of `tokens.css` ("Menubar + menus") and derive from the semantic roles, so they follow
+light / dark / high contrast automatically. UI style themes (`app/styles/*.css`) override them.
+
+- **Registry** (`menu/registry.ts`): `registerCommand({ id, label, shortcut, run, enabled, checked, kind, visible, badge })`
+  where the feature lives (`notes/menu.ts`, `pdf/menu.ts`, `menu/appCommands.ts`), then
+  `registerMenuItems(menuId, ["cmd.id", "-", { submenu: "view.theme", label }], { group, order })`. A submenu is just
+  another menu id; dynamic lists pass a function returning inline items. New tools add a top-level menu with
+  `registerMenu({ id, label, order })` (between Go 40 and Help 90). Shortcut specs (`menu/shortcuts.ts`, "Mod+S") are
+  display only and shared with the shortcut table; the key handling stays with the feature.
+- **Keys**: F10, or Alt pressed and released alone (not on macOS), focuses the bar; ←/→ menus, ↓/↑ items,
+  Home/End, type-ahead, Enter/Space, → / ← submenus, Esc closes and returns focus, Tab leaves. Alt combinations
+  (Alt+G/Q/A/U, Alt+PageUp/Down) never activate it.
+- **Updates**: no update button or badge in any bar. Settings ▸ Updates (`settings/UpdatesSection.tsx`) shows
+  version · build · deploy time, the check and its result; a known update only adds `--menubar-dot` to Help,
+  File ▸ Settings…, Help ▸ Check for updates… and the Notes footer gear (`.has-update-dot`).
+
+| Token | Default | Use |
+| --- | --- | --- |
+| `--menubar-h` | 30px | Height of the menubar |
+| `--menubar-bg` / `--menubar-fg` / `--menubar-fg-muted` | toolbar-bg darkened 18 % / `--toolbar-fg` / `--toolbar-fg-muted` | Bar background, menu titles, brand text / secondary text |
+| `--menubar-hover-bg` / `--menubar-active-bg` | `--toolbar-hover` / `--toolbar-active` | Title under the pointer / title whose menu is open |
+| `--menubar-border` | `--toolbar-border` | Bottom edge of the bar |
+| `--menubar-focus` | `--menubar-fg` | Keyboard focus ring of a menu title |
+| `--menubar-dot` | `--warn` | Attention dot (an update is known) on Help and on Settings… / Check for updates… |
+| `--menu-bg` / `--menu-fg` / `--menu-fg-muted` | `--surface-raised` / `--text` / `--text-muted` | Dropdown surface, item text, shortcut hints and disabled items |
+| `--menu-border` / `--menu-shadow` / `--menu-radius` | `--border-strong` / `--shadow-md` / `--radius-md` | Dropdown outline, elevation, corner radius |
+| `--menu-hover-bg` / `--menu-hover-fg` | `--accent` / `--accent-fg` | Highlighted (hovered or keyboard-focused) item |
+| `--menu-sep` | `--border` | Separator lines between groups |
+| `--z-menu` | 1500 | Layer of open menus (above toasts, below dialogs) |
 
 ## 7. Do / don't
 
@@ -203,7 +238,7 @@ design pass:
    switches, selects using `.field`. Theme/accent controls exist already (keep their `data-testid`s).
 3. **Rematch dialog** (`rematch/*`): status badges → `.badge` variants, list rows with hover, sticky action bar.
 4. **Update modal** (`pwa/UpdateModal.tsx`, pwa.css): progress bar styling with tokens, layer cards, sizes table.
-5. **About** (`about/About.tsx`): brand mark header (same as the empty-state bar), links in `--accent-text`.
+5. **About** (`about/About.tsx`): brand mark header (same as the menubar), links in `--accent-text`.
 6. **Mobile sheet** (`mobile/MobileSheet.tsx`, mobile.css): replace the ◀ ▶ ▲ ▼ ⋯ glyphs with `IconButton`s, make
    the sheet header a compact toolbar, give the ⋯ menu text labels for Settings / About (they are icon-only in the
    footer), consider a dark sheet header to match `.tb`. Phone outline sheet (`.prOutline--sheet`).
@@ -265,3 +300,11 @@ contrast light/dark, iPad landscape (1180 × 820) and phone (390 × 844).
 ⋯ 메뉴의 설정/정보에 텍스트, 어두운 시트 헤더 검토, 휴대폰 목차 시트), CodeMirror 인용 카드 세부, 리콜 표식/하이라이트
 토큰화, iPad 툴바 두 줄 줄바꿈(오버플로 메뉴 검토), PDF 비밀번호/오류 오버레이. 각 변경 후 1440 × 900 라이트/다크
 (ko-xelatex.pdf), 빈 화면, 고대비, iPad 가로(1180 × 820), 휴대폰(390 × 844)을 확인한다.
+
+### UI 스타일 (overleaf | macos | notion)
+테마, 강조색, 고대비와 **독립된** 세 번째 축 `uiStyle`(기본 `overleaf`). `app/theme.ts`가 `<html data-style>`을 렌더 전에 설정하고
+`theme-color`는 `--toolbar-bg`를 따른다. `app/styles/macos.css` / `notion.css`가 토큰(라이트, 다크 명시, 다크 시스템 — 동일 복사본)과 컴포넌트 모양을
+덮어쓰며, 색 블록은 모두 `:not([data-contrast="high"])`로 막아 고대비가 항상 우선한다. 메뉴바 토큰도 스타일별로 덮어쓴다.
+macOS = 밝은 회색 그라디언트 툴바(다크는 그래파이트), 둥근 컨트롤, 알약형 세그먼트, 사이드바형 목차, 부드러운 그림자. Notion = 툴바 띠 없음(페이지와 같은 색),
+테두리 없는 고스트 버튼과 옅은 회색 호버, 얇은 구분선, 넉넉한 여백, 인용 카드는 왼쪽 선 콜아웃. 설정 > 모양 > 스타일에서 CSS 미리보기 타일 세 개로 선택
+(`data-testid="settings-style-<id>"`). 대비 검사는 스타일 x 테마 x 강조색 x 고대비 전부, e2e는 `e2e/ui-style.spec.ts`.

@@ -132,6 +132,20 @@ export async function pickAndOpen(): Promise<void> {
   if (h) await openHandle(h);
 }
 
+/**
+ * File ▸ Open PDF… (must run inside the user gesture). Without a document this window opens it; otherwise the
+ * chosen PDF opens in a new window like a drop does (§5).
+ */
+export async function openPdfFromMenu(): Promise<void> {
+  if (!doc.peek()) return pickAndOpen();
+  const h = await pdfSource.pick();
+  if (!h) return;
+  const blob = await h.getBlob();
+  const file = blob instanceof File ? blob : new File([blob], h.fileName, { type: "application/pdf" });
+  if (h.locator) attachLocator(file, h.locator);
+  await actions.openFile(file);
+}
+
 function onDrop(e: DragEvent): void {
   const files = e.dataTransfer?.files;
   e.preventDefault();

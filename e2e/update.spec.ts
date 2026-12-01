@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openFixture } from "./c1-helpers";
+import { openFixture, runMenu } from "./c1-helpers";
 
 interface RFile {
   path: string;
@@ -162,9 +162,24 @@ function chromiumOnly(browserName: string) {
 
 const appVersion = (page: Page) => page.locator('meta[name="app-version"]').getAttribute("content");
 
+/** Help ▸ Check for updates… opens Settings scrolled to the Updates section. */
+async function openUpdatesSection(page: Page) {
+  await runMenu(page, "help", "help.updates");
+  await expect(page.getByTestId("set-updates")).toBeInViewport();
+}
+
+/** Settings ▸ Updates: [Check for updates], then the "Update" button opens the update modal. */
+async function checkAndOpenModal(page: Page) {
+  await openUpdatesSection(page);
+  await page.getByTestId("update-check").click();
+  await page.getByTestId("update-button").click();
+  await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
+  await expect(page.getByTestId("update-modal")).toBeVisible();
+}
+
 /** Check, download and click Reload in `page`; resolves once `page` runs `version`. */
 async function updateVia(page: Page, version: string) {
-  await page.getByTestId("update-check").click();
+  await checkAndOpenModal(page);
   const modal = page.getByTestId("update-modal");
   await expect(modal.getByTestId("update-next")).toHaveText(version);
   await modal.getByTestId("update-start").click();
@@ -193,12 +208,24 @@ test.describe("PWA update (C2)", () => {
     expect(caches.names).toEqual(["pdf-reviewer-assets"]);
     expect(caches.keys.every((k) => /^__blob\/[0-9a-f]{64}$/.test(k))).toBe(true);
     expect(new Set(caches.keys).size).toBe(new Set(m.files.map((f) => f.sha256)).size);
+    // Settings ▸ Updates: version · build · deploy time; "up to date" only as the answer to a check there.
+    await page.goto("./");
+    await openUpdatesSection(page);
+    const current = page.getByTestId("update-current-release");
+    await expect(current).toContainText(`${m.version} · ${m.build.slice(0, 7)} · `);
+    await expect(current).toHaveText(/ · \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    await expect(page.getByTestId("update-status")).not.toHaveAttribute("data-state", "uptodate");
+    await page.getByTestId("update-check").click();
+    await expect(page.getByTestId("update-status")).toHaveAttribute("data-state", "uptodate");
+    await expect(page.getByTestId("update-status")).toContainText(`latest version (${m.version} · ${m.build.slice(0, 7)}`);
+    await page.keyboard.press("Escape");
+    await expect(page.getByText(/latest version/)).toHaveCount(0);
     // Navigation with a query is answered with the active index.html (§12.3).
     await page.goto("./?pane=notes&session=not-a-real-session-123");
     expect(await appVersion(page)).toBe(m.version);
   });
 
-  test("badge, modal sizes, download, reload restores PDF + page + notes", async ({ page, context, request, browserName }) => {
+  test("Settings ▸ Updates, modal sizes, download, reload restores PDF + page + notes", async ({ page, context, request, browserName }) => {
     chromiumOnly(browserName);
     await installed(page);
     await openFixture(page, "ko-xelatex.pdf", { goto: false });
@@ -209,8 +236,13 @@ test.describe("PWA update (C2)", () => {
 
     const r = await fakeRelease(request, { version: "9.0.0" });
     await serveRelease(context, r);
-    // Menu item "Check for updates" opens the modal with the result.
+    // Settings ▸ Updates: check, the status names the new release, its button opens the modal.
+    await openUpdatesSection(page);
     await page.getByTestId("update-check").click();
+    await expect(page.getByTestId("update-status")).toHaveAttribute("data-state", "available");
+    await expect(page.getByTestId("update-status")).toContainText(`Update available: 9.0.0 · ${r.next.build.slice(0, 7)}`);
+    await expect(page.getByTestId("update-button")).toHaveText("Update");
+    await page.getByTestId("update-button").click();
     const modal = page.getByTestId("update-modal");
     await expect(modal.getByTestId("update-next")).toHaveText("9.0.0");
     await expect(modal.getByTestId("update-current")).toHaveText(r.current.version);
@@ -224,13 +256,14 @@ test.describe("PWA update (C2)", () => {
     await modal.getByTestId("update-later").click();
     await expect(modal).toHaveCount(0);
 
-    // Header badge; Alt+U reopens the modal.
-    await expect(page.getByTestId("update-button")).toHaveText("Update");
+    // No badge in any bar: only a dot on Help and the Settings gear. Alt+U reopens the modal.
+    await expect(page.locator("[data-testid=update-button], [data-testid=update-check]")).toHaveCount(0);
+    await expect(page.locator('.menubar-item[data-menu="help"] .menu-dot')).toBeVisible();
+    await expect(page.getByTestId("notes-settings")).toHaveClass(/has-update-dot/);
     await page.keyboard.press("Alt+u");
     await expect(modal).toBeVisible();
     await modal.getByTestId("update-start").click();
     await expect(modal.getByTestId("update-apply")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("update-button")).toHaveText("Reload to update");
     expect((await appDb(page))!.versions.find((v: { id: string }) => v.id === r.nextId)).toMatchObject({ complete: true });
 
     await modal.getByTestId("update-apply").click();
@@ -257,7 +290,7 @@ test.describe("PWA update (C2)", () => {
     });
     expect(stash).toEqual({ names: [], mark: null });
     // No update is offered any more.
-    await expect(page.getByTestId("update-button")).toHaveCount(0);
+    await expect(page.locator(".menu-dot, .has-update-dot")).toHaveCount(0);
   });
 
   test("interrupted download keeps the old version working and resumes with the missing files only", async ({ page, context, request, issues, browserName }) => {
@@ -268,7 +301,7 @@ test.describe("PWA update (C2)", () => {
     const r = await fakeRelease(request, { version: "9.1.0" });
     const extra = [...r.bodies.keys()].find((p) => p.startsWith("assets/extra-test"))!;
     await serveRelease(context, r, new Set([extra]));
-    await page.getByTestId("update-check").click();
+    await checkAndOpenModal(page);
     const modal = page.getByTestId("update-modal");
     await modal.getByTestId("update-start").click();
     await expect(modal.getByTestId("update-error")).toContainText(extra, { timeout: 30_000 });
@@ -286,7 +319,7 @@ test.describe("PWA update (C2)", () => {
 
     // Network back: the retry downloads only what is missing.
     await serveRelease(context, r);
-    await page.getByTestId("update-check").click();
+    await checkAndOpenModal(page);
     await expect(modal.getByTestId("upd-size-download")).toHaveAttribute("data-bytes", String(r.bodies.get(extra)!.length));
     const downloads: string[] = [];
     page.on("request", (req) => {
@@ -322,7 +355,9 @@ test.describe("PWA update (C2)", () => {
     // The other session was not reloaded; it only shows that a new version is ready.
     expect(await other.evaluate(() => (window as unknown as { __notReloaded?: boolean }).__notReloaded)).toBe(true);
     expect(await appVersion(other)).toBe(r.current.version);
-    await expect(other.getByTestId("update-button")).toHaveText("New version ready", { timeout: 10_000 });
+    await expect(other.locator('.menubar-item[data-menu="help"] .menu-dot')).toBeVisible({ timeout: 10_000 });
+    await openUpdatesSection(other);
+    await expect(other.getByTestId("update-button")).toHaveText("New version ready");
     await other.getByTestId("update-button").click();
     await other.getByTestId("update-apply").click();
     await expect.poll(() => appVersion(other), { timeout: 30_000 }).toBe("9.3.0");
@@ -355,7 +390,7 @@ test.describe("PWA update (C2)", () => {
     await openFixture(page, "ko-xelatex.pdf", { goto: false });
     const r = await fakeRelease(request, { version: "9.2.0", broken: true });
     await serveRelease(context, r);
-    await page.getByTestId("update-check").click();
+    await checkAndOpenModal(page);
     const modal = page.getByTestId("update-modal");
     await modal.getByTestId("update-start").click();
     await modal.getByTestId("update-apply").click({ timeout: 30_000 });

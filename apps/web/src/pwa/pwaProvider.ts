@@ -9,7 +9,9 @@ import {
   isReleaseManifest,
   isUpdate,
   notesBetween,
+  releaseDetail,
   releaseId,
+  releaseLabel,
   type ReleaseManifest,
   type ReleaseRef,
   type VersionRecord,
@@ -29,13 +31,12 @@ export function runningRelease(): ReleaseRef | null {
   const version = meta("app-version");
   const build = meta("app-build");
   if (!version || !build || build.startsWith("__")) return null;
-  return { version, build };
+  const released = meta("app-released");
+  return { version, build, ...(released && !released.startsWith("__") ? { released } : {}) };
 }
 
-function label(r: ReleaseRef, other: ReleaseRef | null): string {
-  // Same version number, different build (a redeploy): show the build so the two can be told apart.
-  return other && other.version === r.version && other.build !== r.build ? `${r.version} (${r.build.slice(0, 7)})` : r.version;
-}
+// Same version number, different build (a redeploy): the label adds build and deploy time (manifest.ts).
+const label = releaseLabel;
 
 export async function swRegistration(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
@@ -95,7 +96,9 @@ export class PwaUpdateProvider implements UpdateProvider {
     return {
       id: "web",
       current: this.running ? this.running.version : "dev",
+      currentDetail: this.running ? releaseDetail(this.running) : "dev",
       next: null,
+      nextDetail: null,
       phase: "idle",
       notes: [],
       sizes: null,
@@ -144,6 +147,7 @@ export class PwaUpdateProvider implements UpdateProvider {
       this.patch({
         next: label(m, running),
         current: label(running, m),
+        nextDetail: releaseDetail(m),
         phase: readyElsewhere || rec?.complete ? "ready" : "available",
         readyElsewhere,
         error: null,

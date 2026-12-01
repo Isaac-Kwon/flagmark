@@ -7,7 +7,6 @@ import { t } from "../app/i18n";
 import { currentPage, dirtySinceExport, doc, notes } from "../app/state";
 import { goPageDelta } from "../notes/controller";
 import { IconButton } from "../app/IconButton";
-import { UpdateButton } from "../pwa/UpdateButton";
 import { keyboardOffset, safeBottom, safeTop, startViewportTracking, visualHeight } from "./viewport";
 import { viewportHeight } from "./device";
 import "./mobile.css";
@@ -262,9 +261,6 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
             {summary || t("mobile.sheet.empty", "Tap to write a note")}
           </span>
           {dirtySinceExport.value && <span class="msheet-dirty" title={t("notes.unsaved", "Unsaved changes (not exported)")} role="status" aria-label={t("notes.unsaved", "Unsaved changes (not exported)")} />}
-          <span class="msheet-update">
-            <UpdateButton compact />
-          </span>
           <IconButton
             icon="chevron-down"
             class="msheet-btn msheet-shorter"

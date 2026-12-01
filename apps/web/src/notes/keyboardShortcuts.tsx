@@ -5,6 +5,8 @@ import { doc } from "../app/state";
 import { t } from "../app/i18n";
 import { isDialogOpen, openDialog } from "./dialog";
 import { isMac, isQuestionMark, keyName } from "./keys";
+import { formatShortcut } from "../menu/registry";
+import { SHORTCUTS } from "../menu/shortcuts";
 
 function isEditableTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
@@ -15,31 +17,35 @@ function isEditableTarget(el: EventTarget | null): boolean {
 
 export function openShortcutsDialog(): void {
   if (isDialogOpen()) return;
-  const mod = isMac() ? "Cmd" : "Ctrl";
+  // Same specs as the menubar items (menu/shortcuts.ts), so the table and the menus always agree.
+  const mac = isMac();
+  const k = (...specs: string[]) => specs.map((s) => formatShortcut(s, mac)).join(" / ");
   const groups: Array<{ title: string; rows: Array<[string, string]> }> = [
     {
       title: t("keys.groupNotes", "Notes editor"),
       rows: [
-        ["PageDown / PageUp", t("keys.page", "Notes editor: next / previous page (PDF follows)")],
-        ["Alt+PageDown / Alt+PageUp", t("keys.pageNotes", "Notes editor: next / previous page that has notes")],
+        [k(SHORTCUTS.nextPage, SHORTCUTS.prevPage), t("keys.page", "Notes editor: next / previous page (PDF follows)")],
+        [k(SHORTCUTS.nextNotes, SHORTCUTS.prevNotes), t("keys.pageNotes", "Notes editor: next / previous page that has notes")],
+        [k(SHORTCUTS.undo, SHORTCUTS.redo), t("keys.undo", "Undo / redo")],
       ],
     },
     {
       title: t("keys.groupPdf", "PDF pane"),
       rows: [
-        ["PageDown / PageUp", t("keys.pdfPage", "PDF pane: next / previous page (Notes follows)")],
-        ["Q / Alt+Q", t("keys.quote", "PDF pane: quote the selected text")],
-        ["A / Alt+A", t("keys.area", "PDF pane: toggle area selection mode (Esc cancels)")],
-        ["Alt+G", t("keys.goto", "Go to page number")],
+        [k(SHORTCUTS.nextPage, SHORTCUTS.prevPage), t("keys.pdfPage", "PDF pane: next / previous page (Notes follows)")],
+        [k(SHORTCUTS.quote, SHORTCUTS.quoteAlt), t("keys.quote", "PDF pane: quote the selected text")],
+        [k(SHORTCUTS.area, SHORTCUTS.areaAlt), t("keys.area", "PDF pane: toggle area selection mode (Esc cancels)")],
+        [k(SHORTCUTS.gotoPage), t("keys.goto", "Go to page number")],
       ],
     },
     {
       title: t("keys.groupGeneral", "General"),
       rows: [
-        [`${mod}+S`, t("keys.save", "Save the review as .md")],
-        [`${mod}+Shift+E`, t("keys.copy", "Copy the review output")],
-        ["Alt+U", t("keys.update", "Open the update dialog (when an update is available)")],
-        ["?", t("keys.help", "Show this table (outside text fields)")],
+        [k(SHORTCUTS.save), t("keys.save", "Save the review as .md")],
+        [k(SHORTCUTS.copy), t("keys.copy", "Copy the review output")],
+        [k(SHORTCUTS.update), t("keys.update", "Open the update dialog (when an update is available)")],
+        [k(SHORTCUTS.help), t("keys.help", "Show this table (outside text fields)")],
+        [mac ? k(SHORTCUTS.menubar) : `${k(SHORTCUTS.menubar)} / Alt`, t("keys.menubar", "Focus the menu bar (arrow keys move, Enter opens, Esc returns)")],
         ["Esc", t("keys.esc", "Close a dialog")],
       ],
     },

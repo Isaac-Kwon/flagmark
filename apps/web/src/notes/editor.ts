@@ -28,6 +28,9 @@ export interface NotesEditor {
    * pretty mode scrolls to the card and flashes it without expanding it.
    */
   revealQuote?(from: number, headEnd: number, to: number): void;
+  /** Edit ▸ Undo / Redo (menubar): focus the editor and step its own history. */
+  undo?(): void;
+  redo?(): void;
   destroy(): void;
 }
 
@@ -141,6 +144,18 @@ export class TextareaEditor implements NotesEditor {
 
   focus(): void {
     this.el.focus();
+  }
+
+  undo(): void {
+    this.el.focus({ preventScroll: true });
+    document.execCommand("undo");
+    this.emit();
+  }
+
+  redo(): void {
+    this.el.focus({ preventScroll: true });
+    document.execCommand("redo");
+    this.emit();
   }
 
   hasFocus(): boolean {

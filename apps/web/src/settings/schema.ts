@@ -16,6 +16,10 @@ export type ThemeMode = (typeof THEME_MODES)[number];
 export const ACCENTS = ["blue", "green", "purple", "orange", "rose", "gray"] as const;
 export type Accent = (typeof ACCENTS)[number];
 
+/** UI style (docs/DESIGN.md "UI styles"): independent of theme / accent / contrast. Applied as <html data-style>. */
+export const UI_STYLES = ["overleaf", "macos", "notion"] as const;
+export type UiStyle = (typeof UI_STYLES)[number];
+
 export interface Settings {
   reviewerName: string;
   /** UI language code as written by app/i18n.ts (null = follow the browser). */
@@ -31,6 +35,7 @@ export interface Settings {
   onboardingDone: boolean;
   theme: ThemeMode;
   accent: Accent;
+  uiStyle: UiStyle;
 }
 
 export const FONT_SCALES = [0.9, 1, 1.15, 1.3, 1.5] as const;
@@ -47,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboardingDone: false,
   theme: "system",
   accent: "blue",
+  uiStyle: "overleaf",
 };
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -81,6 +87,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     onboardingDone: bool(raw.onboardingDone, d.onboardingDone),
     theme: (THEME_MODES as readonly unknown[]).includes(raw.theme) ? (raw.theme as ThemeMode) : d.theme,
     accent: (ACCENTS as readonly unknown[]).includes(raw.accent) ? (raw.accent as Accent) : d.accent,
+    uiStyle: (UI_STYLES as readonly unknown[]).includes(raw.uiStyle) ? (raw.uiStyle as UiStyle) : d.uiStyle,
   };
 }
 

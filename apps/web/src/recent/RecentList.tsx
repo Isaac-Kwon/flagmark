@@ -1,9 +1,10 @@
 // Recent documents (§7.1): reopen from the stored copy / file handle, delete copies and notes, own-data size.
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n";
-import { showStatus } from "../app/state";
+import { doc, showStatus } from "../app/state";
 import { choiceDialog } from "../notes/dialog";
-import { installDocument, openHandle, pickAndOpen } from "../notes/lifecycle";
+import { installDocument, openHandle, openPdfFromMenu, pickAndOpen } from "../notes/lifecycle";
+import { openInNewWindow } from "../session/newWindow";
 import { formatBytes } from "../pwa/manifest";
 import { Icon } from "../app/Icon";
 import { IconButton } from "../app/IconButton";
@@ -11,7 +12,7 @@ import { notesStore, pdfCopies, pdfSource } from "../storage";
 import type { DocMeta } from "../storage";
 import { appSizeBytes } from "./appSize";
 
-interface Entry {
+export interface Entry {
   meta: DocMeta;
   notePages: number;
   copySize: number | null;
@@ -24,6 +25,23 @@ interface Summary {
   appBytes: number | null;
 }
 
+async function toEntries(metas: DocMeta[], counts: Record<string, number>, copies: Record<string, number>): Promise<Entry[]> {
+  return Promise.all(
+    metas.map(async (meta) => ({
+      meta,
+      notePages: counts[meta.sha256] ?? 0,
+      copySize: copies[meta.sha256] ?? null,
+      hasLocator: (await notesStore.getLocator(meta.sha256).catch(() => null)) !== null,
+    })),
+  );
+}
+
+/** Recent documents (File ▸ Open recent). */
+export async function listRecent(): Promise<Entry[]> {
+  const [metas, counts, copies] = await Promise.all([notesStore.listDocMeta(), notesStore.listNotesCounts(), pdfCopies.sizes()]);
+  return toEntries(metas, counts, copies);
+}
+
 async function loadSummary(): Promise<Summary> {
   const [metas, counts, copies, notesBytes, appBytes] = await Promise.all([
     notesStore.listDocMeta(),
@@ -32,16 +50,29 @@ async function loadSummary(): Promise<Summary> {
     notesStore.dataSize(),
     appSizeBytes(),
   ]);
-  const entries = await Promise.all(
-    metas.map(async (meta) => ({
-      meta,
-      notePages: counts[meta.sha256] ?? 0,
-      copySize: copies[meta.sha256] ?? null,
-      hasLocator: (await notesStore.getLocator(meta.sha256).catch(() => null)) !== null,
-    })),
-  );
+  const entries = await toEntries(metas, counts, copies);
   const copiesBytes = Object.values(copies).reduce((a, b) => a + b, 0);
   return { entries, notesBytes, copiesBytes, appBytes };
+}
+
+/**
+ * File ▸ Open recent. With no document open this is openEntry(); otherwise the entry opens in a new window (§5):
+ * synchronously (user gesture) with its stored copy delivered when the new window asks for it, or through the
+ * file chooser when no copy is stored.
+ */
+export function openRecent(e: Entry): void {
+  if (!doc.peek()) {
+    void openEntry(e);
+    return;
+  }
+  if (e.copySize !== null) {
+    const { sha256, fileName } = e.meta;
+    const file = pdfCopies.get(sha256).then((b) => (b ? new File([b], fileName, { type: "application/pdf" }) : null));
+    openInNewWindow(file, fileName);
+    return;
+  }
+  showStatus(t("recent.pickAgain", "Select {name} to continue. Notes are restored when the file matches.", { name: e.meta.fileName }));
+  void openPdfFromMenu();
 }
 
 /** Reopen a listed document: stored copy, else stored file handle, else ask for the file again. */

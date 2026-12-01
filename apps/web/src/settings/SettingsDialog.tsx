@@ -6,10 +6,12 @@ import { openGuide } from "../onboarding/Guide";
 import { lineOverlayEnabled } from "../pdf/viewer";
 import { notesStore, pdfCopies, pdfSource } from "../storage";
 import { formatBytes } from "../pwa/manifest";
-import { ACCENTS, FONT_SCALES, THEME_MODES, type Accent, type PdfStorageMode } from "./schema";
+import { ACCENTS, FONT_SCALES, THEME_MODES, UI_STYLES, type Accent, type PdfStorageMode } from "./schema";
+import { uiStyleLabel } from "../app/uiStyle";
 import { Icon, type IconName } from "../app/Icon";
 import { themeModeLabel } from "../app/ThemeToggle";
 import { settings, updateSettings } from "./store";
+import { UpdatesSection, requestSettingsSection } from "./UpdatesSection";
 
 // Language names are shown in their own language and are never translated.
 export const LANG_NAMES: Record<Lang, string> = {
@@ -47,6 +49,24 @@ function AppearanceRows() {
   const s = settings.value;
   return (
     <>
+      <Row label={t("uiStyle.label", "Style")} labelId="set-style-label">
+        <div class="style-tiles" role="radiogroup" aria-labelledby="set-style-label" data-testid="set-style">
+          {UI_STYLES.map((id) => (
+            <label class="style-tile" key={id}>
+              <input type="radio" name="set-style" value={id} data-testid={`settings-style-${id}`} checked={s.uiStyle === id} onChange={() => updateSettings({ uiStyle: id })} />
+              <span class="style-prev" data-prev={id} aria-hidden="true">
+                <span class="style-prev__bar"><i /><i /><i /></span>
+                <span class="style-prev__main">
+                  <span class="style-prev__side" />
+                  <span class="style-prev__doc"><b /><b /><b /></span>
+                  <span class="style-prev__notes"><b /><b /><u /></span>
+                </span>
+              </span>
+              <span class="style-tile__name">{uiStyleLabel(id)}</span>
+            </label>
+          ))}
+        </div>
+      </Row>
       <Row label={t("theme.label", "Theme")} labelId="set-theme-label">
         <div class="seg" role="radiogroup" aria-labelledby="set-theme-label" data-testid="set-theme">
           {THEME_MODES.map((m) => (
@@ -216,6 +236,8 @@ function SettingsBody(props: { close: () => void }) {
           )}
         </Section>
 
+        <UpdatesSection close={props.close} />
+
         <Section title={t("settings.advanced", "Advanced")} id="set-h-advanced">
           <Row label={t("settings.guide", "Quick guide")}>
             <button type="button" class="btn" onClick={() => openGuide()}>
@@ -233,6 +255,8 @@ function SettingsBody(props: { close: () => void }) {
   );
 }
 
-export function openSettings(): Promise<null | true> {
+/** `section: "updates"` scrolls to Settings ▸ Updates (Help ▸ Check for updates…). */
+export function openSettings(opts: { section?: "updates" } = {}): Promise<null | true> {
+  if (opts.section) requestSettingsSection(opts.section);
   return openDialog<true>(t("settings.title", "Settings"), (close) => <SettingsBody close={() => close(true)} />, { medium: true });
 }

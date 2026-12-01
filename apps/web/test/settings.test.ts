@@ -16,6 +16,15 @@ describe("settings schema", () => {
     expect(s.reviewerName).toBe("");
     expect(s.monospace).toBe(true);
   });
+  it("uiStyle defaults to overleaf, accepts the known styles and ignores junk", () => {
+    expect(DEFAULT_SETTINGS.uiStyle).toBe("overleaf");
+    expect(normalizeSettings({}).uiStyle).toBe("overleaf");
+    expect(normalizeSettings({ uiStyle: "macos" }).uiStyle).toBe("macos");
+    expect(normalizeSettings({ uiStyle: "notion" }).uiStyle).toBe("notion");
+    expect(normalizeSettings({ uiStyle: "windows95" }).uiStyle).toBe("overleaf");
+    expect(normalizeSettings({ uiStyle: 3 }).uiStyle).toBe("overleaf");
+    expect(parseRaw(mergeIntoRaw(JSON.stringify({ theme: "dark" }), { uiStyle: "notion" }))).toEqual({ theme: "dark", uiStyle: "notion" });
+  });
   it("merge keeps keys written by other modules", () => {
     const raw = JSON.stringify({ lang: "ko", prettyEditor: true, other: 1 });
     const out = parseRaw(mergeIntoRaw(raw, { reviewerName: "J. Doe", fontScale: 1.3 }));

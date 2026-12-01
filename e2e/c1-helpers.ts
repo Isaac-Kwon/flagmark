@@ -18,3 +18,22 @@ export async function openFixture(page: Page, name: string, opts: { goto?: boole
 export const notesPageLabel = (page: Page) => page.locator(".notes-page");
 /** The PDF toolbar page input. */
 export const pdfPageInput = (page: Page) => page.locator("input.prPageInput");
+
+/**
+ * Run a menubar command by ids: `runMenu(page, "file", "file.settings")`, submenus by their key:
+ * `runMenu(page, "view", "sub:view.theme", "view.theme.dark")` (ids: src/menu/*.ts, notes/menu.ts, pdf/menu.ts).
+ */
+export async function runMenu(page: Page, menu: string, ...items: string[]) {
+  await page.locator(`.menubar-item[data-menu="${menu}"]`).click();
+  for (const [i, id] of items.entries()) {
+    const item = page.locator(`.menu [data-cmd="${id}"]`);
+    if (i < items.length - 1) await item.hover();
+    else await item.click();
+  }
+}
+
+/** Settings dialog through File ▸ Settings… (the empty-state bar no longer has a gear). */
+export async function openSettingsDialog(page: Page) {
+  await runMenu(page, "file", "file.settings");
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+}

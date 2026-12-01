@@ -56,6 +56,29 @@ export interface VersionRecord {
 export interface ReleaseRef {
   version: string;
   build: string;
+  /** Deploy (build) time, ISO with minutes and timezone (older releases: a date only). */
+  released?: string;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** Deploy time for display: local "YYYY-MM-DD HH:MM"; a date-only value as is; "" when unknown. */
+export function formatReleased(iso: string | null | undefined): string {
+  if (!iso) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** Full identity of a release for people: "0.2.0 · f4d4d03 · 2026-12-01 14:03" (parts that are unknown are left out). */
+export function releaseDetail(r: ReleaseRef): string {
+  return [r.version, r.build ? r.build.slice(0, 7) : "", formatReleased(r.released)].filter(Boolean).join(" · ");
+}
+
+/** Label of `r` shown next to `other`: the version, or the full detail when both have the same version (a redeploy). */
+export function releaseLabel(r: ReleaseRef, other: ReleaseRef | null): string {
+  return other && other.version === r.version && other.build !== r.build ? releaseDetail(r) : r.version;
 }
 
 export const releaseId = (r: ReleaseRef): string => `${r.version}+${r.build}`;

@@ -1,10 +1,10 @@
 // About dialog (§1, §7.1, §12.2, §12.7) and the generated third-party notices.
 import { test, expect } from "./fixtures";
-import { openFixture } from "./c1-helpers";
+import { openFixture, runMenu } from "./c1-helpers";
 
-test("About dialog from the open screen and the notes pane", async ({ page, request }) => {
+test("About dialog from the menubar (Help ▸ About) and the notes pane", async ({ page, request }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "About" }).click();
+  await runMenu(page, "help", "help.about");
   let dlg = page.getByRole("dialog", { name: /About PDF Reviewer/ });
   await expect(dlg).toBeVisible();
   const version = await page.locator('meta[name="app-version"]').getAttribute("content");

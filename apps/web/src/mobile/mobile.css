@@ -42,12 +42,8 @@
 .msheet-summary--empty { color: var(--toolbar-fg-muted); font-style: italic; }
 .msheet:not([data-snap="collapsed"]) .msheet-summary { visibility: hidden; }
 .msheet-dirty { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
-.msheet-update { display: inline-flex; flex: none; }
-.msheet-update:empty { display: none; }
-.msheet-update .btn { height: var(--control-h-touch); }
 /* Collapsed: the summary needs the room, so the size buttons wait until the sheet is open. */
 .msheet[data-snap="collapsed"] .msheet-shorter { display: none; }
-.msheet[data-snap="collapsed"] .msheet-update { display: none; }
 
 .msheet-body { flex: 1; min-height: 0; position: relative; border-top: 1px solid var(--toolbar-border); }
 /* The clipped, inert editor keeps a real size so it stays laid out (and measurable) while collapsed. */
