@@ -14,9 +14,11 @@ import { suggestionBlock } from "../draft";
 import type { QuoteTarget } from "../entry";
 import { answerInsertion } from "../inline/model";
 import { enqueue, registerJobKind, type JobKindDef } from "../jobs";
-import { AUTO_LANGUAGE, TRANSLATE_LANGUAGES, translateLanguage } from "../languages";
+import type { AiProvider } from "../config";
+import { AUTO_LANGUAGE, TRANSLATE_LANGUAGES, translateLanguage, type TranslateLanguage } from "../languages";
+import { translateTargets } from "../store";
 import { cleanPlainAnswer, commentAt, quoteBlockAt, relocateRange, translatePrompt } from "../tasks";
-import { ProviderSelect, SentPreview, useProviderChoice } from "../ui";
+import { ProviderSelect, SentPreview, chooseProvider, useProviderChoice } from "../ui";
 import { excerpt } from "./polish";
 import "./kinds.css";
 
@@ -68,6 +70,9 @@ const STORE_KEY = "pdf-reviewer:ai-translate";
 type Pair = { from: string; to: string };
 
 function defaultPair(what: TranslateWhat): Pair {
+  // The first preset target language (AI settings) when there is one.
+  const preset = translateTargets.peek()[0];
+  if (preset) return { from: AUTO_LANGUAGE, to: preset };
   const ui = translateLanguage(lang.peek()) ? lang.peek() : "en";
   // Quotes: read the document in the interface language. Notes: comments usually go to the author in English.
   return what === "quote" ? { from: AUTO_LANGUAGE, to: ui } : { from: AUTO_LANGUAGE, to: "en" };
@@ -234,15 +239,69 @@ function captureTarget(quote?: QuoteTarget, scope: TranslateScope = "any"): Targ
   return { page, cursor: sel.from, quote: c.quote, lines: c.lines, choices };
 }
 
+async function enqueueTranslate(target: Target, choice: Choice, pair: Pair, provider: AiProvider, sent?: string): Promise<void> {
+  const d: TranslateData = {
+    page: target.page,
+    what: choice.what,
+    cursor: target.cursor,
+    from: choice.from,
+    to: choice.to,
+    text: choice.text,
+    quote: target.quote,
+    lines: target.lines,
+    fromLang: pair.from,
+    toLang: pair.to,
+    result: null,
+    applied: false,
+  };
+  if (sent === undefined) {
+    const p = await promptFor(d);
+    sent = `${p.system}\n\n---\n\n${p.user}`;
+  }
+  const toName = translateLanguage(pair.to)?.native ?? pair.to;
+  enqueue<TranslateData>({
+    kind: "translate",
+    title: t("ai.tr.title", "Translate"),
+    subtitle: `p. ${d.page} · → ${toName} · “${excerpt(d.text)}”`,
+    page: d.page,
+    provider,
+    data: d,
+    sent,
+  });
+}
+
+/**
+ * One-click "Translate → <preset language>": no window; the source language is detected and the first choice is
+ * translated (what the user pointed at, see captureTarget).
+ */
+export async function quickTranslate(to: string, quote?: QuoteTarget, scope: TranslateScope = "any"): Promise<void> {
+  const target = captureTarget(quote, scope);
+  if (!target) return;
+  const choice = target.choices[0];
+  if (!choice) {
+    showStatus(t("ai.tr.nothing", "Nothing to translate: select text, or put the cursor in a comment."));
+    return;
+  }
+  const provider = await chooseProvider("translate", t("ai.tr.title", "Translate"));
+  if (!provider) return;
+  await enqueueTranslate(target, choice, { from: AUTO_LANGUAGE, to }, provider);
+}
+
+/** Language picker: the preset target languages (AI settings) first, every other language under "(Other)". */
 function LanguageSelect(props: { id: string; value: string; auto?: boolean; onChange: (code: string) => void; testid: string }) {
+  const presets = translateTargets.value;
+  const option = (l: TranslateLanguage) => (
+    <option value={l.code} key={l.code}>
+      {l.native}
+    </option>
+  );
+  const pinned = TRANSLATE_LANGUAGES.filter((l) => presets.includes(l.code)).sort((a, b) => presets.indexOf(a.code) - presets.indexOf(b.code));
+  const rest = TRANSLATE_LANGUAGES.filter((l) => !presets.includes(l.code));
   return (
     <select id={props.id} class="field field--sm" data-testid={props.testid} value={props.value} onChange={(e) => props.onChange((e.currentTarget as HTMLSelectElement).value)}>
       {props.auto && <option value={AUTO_LANGUAGE}>{t("ai.tr.auto", "Detect language")}</option>}
-      {TRANSLATE_LANGUAGES.map((l) => (
-        <option value={l.code} key={l.code}>
-          {l.native}
-        </option>
-      ))}
+      {pinned.map(option)}
+      {pinned.length ? <optgroup label={t("ai.tr.otherGroup", "(Other)")}>{rest.map(option)}</optgroup> : rest.map(option)}
     </select>
   );
 }
@@ -271,30 +330,7 @@ function TranslateCompose(props: { target: Target; close: () => void }) {
   const send = () => {
     if (!provider || same) return;
     savePair(choice.what, pair);
-    const d: TranslateData = {
-      page: target.page,
-      what: choice.what,
-      cursor: target.cursor,
-      from: choice.from,
-      to: choice.to,
-      text: choice.text,
-      quote: target.quote,
-      lines: target.lines,
-      fromLang: pair.from,
-      toLang: pair.to,
-      result: null,
-      applied: false,
-    };
-    const toName = translateLanguage(pair.to)?.native ?? pair.to;
-    enqueue<TranslateData>({
-      kind: "translate",
-      title: t("ai.tr.title", "Translate"),
-      subtitle: `p. ${d.page} · → ${toName} · “${excerpt(d.text)}”`,
-      page: d.page,
-      provider,
-      data: d,
-      sent,
-    });
+    void enqueueTranslate(target, choice, pair, provider, sent);
     props.close();
   };
   const swap = () => {

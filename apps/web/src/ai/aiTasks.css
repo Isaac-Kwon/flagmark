@@ -13,3 +13,8 @@
   .ai-task__name { grid-column: 1 / -1; font-weight: 600; }
   .ai-task__err { grid-column: 1 / -1; }
 }
+
+/* Preset Translate targets */
+.ai-trt { margin: var(--space-3) 0 0; }
+.ai-trt__row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.ai-trt__row .field { min-width: 10rem; }

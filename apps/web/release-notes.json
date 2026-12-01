@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.7.0",
+    "date": "2026-12-02",
+    "en": "Translate: set up to two languages in AI settings (AI per task ▸ Translation languages) to translate into with one click: “Translate → 한국어” in the AI menu and the right-click menus, no window. Other languages are under “Translate (other)…”, and the Translate window lists your languages first and the rest under “(Other)”.",
+    "ko": "번역: AI 설정(AI per task ▸ 번역 언어)에서 번역 언어를 두 개까지 정해 두면 AI 메뉴와 우클릭 메뉴의 “번역 → 한국어” 같은 항목으로 창 없이 바로 번역합니다. 그 밖의 언어는 “번역 (그 외)…”에서 고르고, 번역 창의 언어 목록도 정한 언어가 먼저, 나머지는 “(그 외)” 아래에 나옵니다."
+  },
+  {
     "version": "0.6.1",
     "date": "2026-12-01",
     "en": "The API key field in AI settings no longer offers saved passwords or asks to save the key as a password.",

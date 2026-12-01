@@ -420,6 +420,55 @@ test("Translate: the comment's Markdown is translated between the chosen languag
   await expect(dlg.getByTestId("ai-tr-swap")).toBeDisabled();
 });
 
+test("Translate: preset target languages (AI settings) give one-click items; other languages sit under '(Other)'", async ({ page }) => {
+  await seedProvider(page, OLLAMA, { quickAccess: { contextMenu: true, selection: false } });
+  const bodies = await mockOllama(page, "어떤 통계 검정을 썼나요?");
+  await openFixture(page, "en-lineno.pdf");
+
+  // Set two targets in AI settings; a code can be chosen only once.
+  await runMenu(page, "ai", "ai.settings");
+  await page.getByTestId("ai-translate-target-1").selectOption("ko");
+  await page.getByTestId("ai-translate-target-2").selectOption("en");
+  await expect(page.getByTestId("ai-translate-target-2").locator('option[value="ko"]')).toBeDisabled();
+  await page.getByTestId("ai-settings-close").click();
+  await expect(page.getByTestId("ai-settings-dialog")).toBeHidden();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pdf-reviewer:ai") ?? "{}").translateTargets)).toEqual(["ko", "en"]);
+
+  // AI menu: one item per target, then the window for other languages.
+  await page.locator('.menubar-item[data-menu="ai"]').click();
+  await expect(page.locator('.menu [data-cmd="ai.translateTo1"]')).toContainText("한국어");
+  await expect(page.locator('.menu [data-cmd="ai.translateTo2"]')).toContainText("English");
+  await expect(page.locator('.menu [data-cmd="ai.translate"]')).toContainText("(other)");
+  await page.keyboard.press("Escape");
+
+  // Right-click on the comment text: "Translate → 한국어" runs right away on the comment (source detected).
+  await writeComment(page, "line 2\n```\nThe offset is calibrated once.\n```\n\nWhich statistical test was used?\n");
+  const lastLine = await ta(page).evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+    return parseFloat(cs.paddingTop) + lh * 5 + lh / 2 - el.scrollTop;
+  });
+  await ta(page).click({ button: "right", position: { x: 40, y: lastLine } });
+  const menu = page.getByTestId("ai-quick-menu");
+  await expect(menu.locator('[data-testid="ai-quick-item"][data-action="translate-to"]')).toHaveCount(2);
+  await expect(menu.locator('[data-testid="ai-quick-item"][data-action="translate"]')).toContainText("(other)");
+  await menu.locator('[data-testid="ai-quick-item"][data-action="translate-to"]').first().click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const row = strip(page, "translate");
+  await expect(row).toContainText("→ 한국어");
+  await row.getByTestId("ai-sum-apply").click();
+  await expect(ta(page)).toHaveValue("line 2\n```\nThe offset is calibrated once.\n```\n\n어떤 통계 검정을 썼나요?\n");
+  expect(JSON.stringify(bodies[0])).toContain("into Korean (detect its language)");
+  expect(JSON.stringify(bodies[0])).toContain("<text>\\nWhich statistical test was used?\\n</text>");
+
+  // The window lists the targets first and every other language under "(Other)".
+  await runMenu(page, "ai", "ai.translate");
+  const to = page.getByTestId("ai-tr-to");
+  await expect(to.locator("> option")).toHaveText(["한국어", "English"]);
+  await expect(to.locator("optgroup")).toHaveAttribute("label", "(Other)");
+  await expect(to.locator('optgroup option[value="de"]')).toHaveCount(1);
+});
+
 test("Translate: a PDF selection (quick menu) is translated into the chosen language and added to the note with its quote", async ({ page }) => {
   await seedProvider(page, OLLAMA, { quickAccess: { contextMenu: false, selection: true } });
   const bodies = await mockOllama(page, "비교기 오프셋은 한 번 보정된다");

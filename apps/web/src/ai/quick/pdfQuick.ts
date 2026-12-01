@@ -2,7 +2,8 @@
 import { t } from "../../app/i18n";
 import { currentPage } from "../../app/state";
 import { quoteSelection, selectionQuoteTargets, textLayerSelectionRange } from "../../pdf/quote";
-import { can, startAsk, startCheck, startDraftForPage, startTranslate, type QuoteTarget } from "../entry";
+import { can, startAsk, startCheck, startDraftForPage, startTranslate, startTranslateTo, translateToLabel, type QuoteTarget } from "../entry";
+import { translateTargets } from "../store";
 import { openQuickMenu, type QuickItem } from "./QuickMenu";
 
 /**
@@ -37,7 +38,15 @@ export function openPdfQuickMenu(x: number, y: number, root: HTMLElement): void 
   if (hasSel) {
     items.push(
       { label: t("ai.quick.explain", "Explain"), action: "explain", disabled: !ask, run: withTarget(root, (q) => startAsk("explain", q)) },
-      { label: t("ai.quick.translate2", "Translate…"), action: "translate", disabled: !ask, run: withTarget(root, (q) => startTranslate(q)) },
+      ...translateTargets.value.map(
+        (code): QuickItem => ({ label: translateToLabel(code), action: "translate-to", disabled: !ask, run: withTarget(root, (q) => startTranslateTo(code, q)) }),
+      ),
+      {
+        label: translateTargets.value.length ? t("ai.quick.translateOther", "Translate (other)…") : t("ai.quick.translate2", "Translate…"),
+        action: "translate",
+        disabled: !ask,
+        run: withTarget(root, (q) => startTranslate(q)),
+      },
       { label: t("ai.quick.askAbout", "Ask about this…"), action: "ask", disabled: !ask, run: withTarget(root, (q) => startAsk(undefined, q)) },
       { separator: true },
       { label: t("pdf.quote", "Quote"), shortcut: "Q", action: "quote", run: () => void quoteSelection(root) },

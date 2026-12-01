@@ -1,10 +1,11 @@
 // "AI per task" rows of the AI settings modal: each task can use its own provider and model (docs/LLM.md A.4).
 import { useState } from "preact/hooks";
 import { t } from "../app/i18n";
-import { AI_TASK_KINDS, type AiTaskKind } from "./config";
+import { AI_TASK_KINDS, MAX_TRANSLATE_TARGETS, type AiTaskKind } from "./config";
+import { TRANSLATE_LANGUAGES } from "./languages";
 import { listModels } from "./client";
 import { providerLabel } from "./jobs";
-import { aiConfig, defaultProvider, providerById, providerUsable, setTaskSetting, taskSetting } from "./store";
+import { aiConfig, defaultProvider, providerById, providerUsable, setTaskSetting, setTranslateTargets, taskSetting, translateTargets } from "./store";
 import { taskName } from "./ui";
 import "./aiTasks.css";
 
@@ -90,6 +91,49 @@ function TaskRow(props: { kind: AiTaskKind }) {
   );
 }
 
+/**
+ * Preset Translate targets (up to two): each becomes a one-click "Translate → <language>" item in the AI menu and
+ * the right-click menus, and comes first in the Translate window's language lists (the rest under "(Other)").
+ */
+function TranslateTargets() {
+  const cur = translateTargets.value;
+  const set = (i: number, code: string) => {
+    const next = [...cur];
+    if (code) next[i] = code;
+    else next.splice(i, 1);
+    setTranslateTargets(next.filter(Boolean));
+  };
+  // The second picker appears once the first is set.
+  const slots = Math.min(MAX_TRANSLATE_TARGETS, cur.length + 1);
+  return (
+    <div class="ai-trt" role="group" aria-labelledby="ai-trt-h" data-testid="ai-translate-targets">
+      <p class="set-label" id="ai-trt-h">
+        {t("ai.set.trTargets", "Translation languages")}
+      </p>
+      <p class="set-hint">{t("ai.set.trTargetsHint", "Up to two languages to translate into with one click (Translate → …). Others stay in the Translate window under “(Other)”.")}</p>
+      <div class="ai-trt__row">
+        {Array.from({ length: slots }, (_, i) => (
+          <select
+            key={i}
+            class="field field--sm"
+            data-testid={`ai-translate-target-${i + 1}`}
+            aria-label={t("ai.set.trTarget", "Translation language {n}", { n: i + 1 })}
+            value={cur[i] ?? ""}
+            onChange={(e) => set(i, (e.currentTarget as HTMLSelectElement).value)}
+          >
+            <option value="">{t("ai.set.trTargetNone", "None")}</option>
+            {TRANSLATE_LANGUAGES.map((l) => (
+              <option value={l.code} key={l.code} disabled={cur.includes(l.code) && cur[i] !== l.code}>
+                {l.native}
+              </option>
+            ))}
+          </select>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function AiTaskSettings() {
   if (!aiConfig.value.providers.length) return null;
   return (
@@ -101,6 +145,7 @@ export function AiTaskSettings() {
           <TaskRow kind={k} key={k} />
         ))}
       </ul>
+      <TranslateTargets />
     </div>
   );
 }

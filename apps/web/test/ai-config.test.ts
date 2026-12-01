@@ -28,7 +28,7 @@ const prov = (over: Partial<AiProvider> = {}): AiProvider => ({
 
 describe("parseAiConfig", () => {
   it("returns an empty config for null, invalid JSON and non-objects", () => {
-    const empty = { providers: [], defaultId: null, quickAccess: { contextMenu: false, selection: false }, tasks: {} };
+    const empty = { providers: [], defaultId: null, quickAccess: { contextMenu: false, selection: false }, tasks: {}, translateTargets: [] };
     expect(parseAiConfig(null)).toEqual(empty);
     expect(parseAiConfig("{nope")).toEqual(empty);
     expect(parseAiConfig("[1,2]")).toEqual(empty);
@@ -83,12 +83,24 @@ describe("parseAiConfig", () => {
   });
 });
 
+describe("translate targets", () => {
+  it("keeps known, distinct codes, at most two; round-trips", () => {
+    const raw = { providers: [prov()], translateTargets: ["ko", "xx", "ko", 5, "en", "de"] };
+    expect(parseAiConfig(JSON.stringify(raw)).translateTargets).toEqual(["ko", "en"]);
+    expect(parseAiConfig(JSON.stringify({ providers: [prov()] })).translateTargets).toEqual([]);
+    expect(parseAiConfig(JSON.stringify({ providers: [prov()], translateTargets: "ko" })).translateTargets).toEqual([]);
+    const cfg = parseAiConfig(JSON.stringify(raw));
+    expect(parseAiConfig(serializeAiConfig(cfg)).translateTargets).toEqual(["ko", "en"]);
+  });
+});
+
 describe("serializeAiConfig", () => {
   const cfg: AiConfig = {
     providers: [prov({ id: "a" }), prov({ id: "b", rememberKey: false })],
     defaultId: "a",
     quickAccess: { contextMenu: true, selection: false },
     tasks: {},
+    translateTargets: ["ko"],
   };
   it("keeps keys only of providers that are remembered", () => {
     const out = JSON.parse(serializeAiConfig(cfg));
@@ -111,6 +123,7 @@ describe("serializeAiConfig", () => {
       defaultId: "p1",
       quickAccess: { contextMenu: true, selection: true },
       tasks: { polish: { use: "p1", model: "small-model" }, check: { use: "ask", model: "" } },
+      translateTargets: ["ko", "en"],
     };
     expect(parseAiConfig(serializeAiConfig(c))).toEqual(c);
   });

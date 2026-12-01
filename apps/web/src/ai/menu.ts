@@ -8,9 +8,9 @@ import { SHORTCUTS } from "../menu/shortcuts";
 import { isPhone } from "../mobile/device";
 import { windowRole } from "../session/role";
 import { openAiPanelWindow, panelWindowOpen } from "./bridge";
-import { can, hasDoc, startAsk, startCheck, startDraft, startPolish, startTranslate } from "./entry";
+import { can, hasDoc, startAsk, startCheck, startDraft, startPolish, startTranslate, startTranslateTo, translateToLabel } from "./entry";
 import { aiPanelShown, toggleAiPanel } from "./panel/panelState";
-import { aiConfigured } from "./store";
+import { aiConfigured, translateTargets } from "./store";
 import { openAiSettings } from "./ui";
 
 export const AI_MENU = "ai";
@@ -56,9 +56,22 @@ export function registerAiMenu(): void {
     enabled: can.ask,
     run: () => startAsk(),
   });
+  // One-click targets set in AI settings (up to two), then the window for any other language.
+  for (const i of [0, 1]) {
+    registerCommand({
+      id: `ai.translateTo${i + 1}`,
+      label: () => translateToLabel(translateTargets.value[i] ?? ""),
+      visible: () => configured() && !!translateTargets.value[i],
+      enabled: can.ask,
+      run: () => {
+        const code = translateTargets.peek()[i];
+        if (code) startTranslateTo(code);
+      },
+    });
+  }
   registerCommand({
     id: "ai.translate",
-    label: () => t("ai.menu.translate", "Translate…"),
+    label: () => (translateTargets.value.length ? t("ai.menu.translateOther", "Translate (other)…") : t("ai.menu.translate", "Translate…")),
     visible: configured,
     enabled: can.ask,
     run: () => startTranslate(),
@@ -101,7 +114,7 @@ export function registerAiMenu(): void {
     run: openAiSettings,
   });
   registerMenuItems(AI_MENU, ["ai.setup"], { group: "setup", order: 1 });
-  registerMenuItems(AI_MENU, ["ai.polish", "ai.ask", "ai.translate"], { group: "comment", order: 10 });
+  registerMenuItems(AI_MENU, ["ai.polish", "ai.ask", "ai.translateTo1", "ai.translateTo2", "ai.translate"], { group: "comment", order: 10 });
   registerMenuItems(AI_MENU, ["ai.check", "ai.draft"], { group: "document", order: 20 });
   registerMenuItems(AI_MENU, ["ai.panel", "ai.panelWindow"], { group: "panel", order: 30 });
   registerMenuItems(AI_MENU, ["ai.settings"], { group: "settings", order: 90 });

@@ -1,9 +1,11 @@
 // Entry points of the AI tasks (docs/LLM.md A.4) for the AI menu, its shortcuts, the right-click menu and the
 // button at a selection. The task modules (kinds/*) load on first use (own chunks); this file stays small.
 import { parseNote } from "@pdf-reviewer/core";
+import { t } from "../app/i18n";
 import { doc, notes, notesReadOnly } from "../app/state";
 import { getEditor } from "../notes/controller";
 import { pdfTextAvailable } from "./docText";
+import { translateLanguage } from "./languages";
 import { quoteBlockAt, type AskPreset } from "./tasks";
 
 /** Quoted PDF text an Ask is about (from a PDF selection): page, its lines (§4.4) and the text. */
@@ -50,6 +52,16 @@ export function startAsk(preset?: Exclude<AskPreset, "custom">, quote?: QuoteTar
  */
 export function startTranslate(quote?: QuoteTarget, scope: "any" | "note" | "quote" = "any"): void {
   void import("./kinds/translate").then((m) => m.openTranslateDialog(quote, scope));
+}
+
+/** Translate into a preset target language (AI settings) right away: no window, source language detected. */
+export function startTranslateTo(to: string, quote?: QuoteTarget, scope: "any" | "note" | "quote" = "any"): void {
+  void import("./kinds/translate").then((m) => m.quickTranslate(to, quote, scope));
+}
+
+/** "Translate → 한국어" style label of a preset target (language names stay in their own language). */
+export function translateToLabel(code: string): string {
+  return t("ai.quick.translateTo", "Translate → {language}", { language: translateLanguage(code)?.native ?? code });
 }
 
 /**

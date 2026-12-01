@@ -1,5 +1,6 @@
 // AI provider configuration (docs/LLM.md A.1–A.2): types, presets and the localStorage JSON (`pdf-reviewer:ai`).
 // Pure (no DOM): unit tested in test/ai-config.test.ts.
+import { translateLanguage } from "./languages";
 
 export const AI_STORAGE_KEY = "pdf-reviewer:ai";
 
@@ -62,12 +63,26 @@ export interface AiConfig {
   quickAccess: AiQuickAccess;
   /** Per-task choice of provider / model; missing tasks follow the default AI. */
   tasks: Partial<Record<AiTaskKind, AiTaskSetting>>;
+  /** Preset Translate target languages (codes, at most MAX_TRANSLATE_TARGETS): one-click "Translate → …" items. */
+  translateTargets: string[];
+}
+
+export const MAX_TRANSLATE_TARGETS = 2;
+
+/** Known, distinct language codes, at most MAX_TRANSLATE_TARGETS. */
+export function cleanTranslateTargets(v: unknown): string[] {
+  const out: string[] = [];
+  for (const c of Array.isArray(v) ? v : []) {
+    if (typeof c === "string" && translateLanguage(c) && !out.includes(c)) out.push(c);
+    if (out.length === MAX_TRANSLATE_TARGETS) break;
+  }
+  return out;
 }
 
 export const NO_QUICK_ACCESS: AiQuickAccess = { contextMenu: false, selection: false };
 
 export function emptyAiConfig(): AiConfig {
-  return { providers: [], defaultId: null, quickAccess: { ...NO_QUICK_ACCESS }, tasks: {} };
+  return { providers: [], defaultId: null, quickAccess: { ...NO_QUICK_ACCESS }, tasks: {}, translateTargets: [] };
 }
 
 export interface AiPreset {
@@ -199,7 +214,7 @@ export function parseAiConfig(json: string | null): AiConfig {
     const model = typeof v.model === "string" && use !== "default" && use !== "ask" ? v.model.trim() : "";
     if (use !== "default") tasks[k] = { use, model };
   }
-  return { providers, defaultId, quickAccess, tasks };
+  return { providers, defaultId, quickAccess, tasks, translateTargets: cleanTranslateTargets(raw.translateTargets) };
 }
 
 /**
@@ -212,6 +227,7 @@ export function serializeAiConfig(cfg: AiConfig, keysElsewhere = false): string 
     defaultId: cfg.defaultId,
     quickAccess: cfg.quickAccess,
     tasks: cfg.tasks,
+    translateTargets: cfg.translateTargets,
   });
 }
 

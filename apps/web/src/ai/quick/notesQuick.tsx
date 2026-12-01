@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../app/i18n";
 import { notesReadOnly } from "../../app/state";
 import { getEditor } from "../../notes/controller";
-import { can, notesRegion, startAsk, startPolish, startTranslate } from "../entry";
-import { quickContextMenu, quickSelection } from "../store";
+import { can, notesRegion, startAsk, startPolish, startTranslate, startTranslateTo, translateToLabel } from "../entry";
+import { quickContextMenu, quickSelection, translateTargets } from "../store";
 import { textareaCaretRect } from "./caret";
 import { openQuickMenu, type QuickItem } from "./QuickMenu";
 import "./quick.css";
@@ -20,6 +20,19 @@ async function pasteFromClipboard(): Promise<void> {
 }
 
 /**
+ * Translate items: one "Translate → <language>" per preset target (AI settings), then the window for any other
+ * language ("… (other)…" when presets exist).
+ */
+function translateItems(scope: "note" | "quote", label: string, otherLabel: string): QuickItem[] {
+  const presets = translateTargets.value;
+  const disabled = !can.ask();
+  return [
+    ...presets.map((code): QuickItem => ({ label: translateToLabel(code), action: "translate-to", disabled, run: () => startTranslateTo(code, undefined, scope) })),
+    { label: presets.length ? otherLabel : label, action: "translate", disabled, run: () => startTranslate(undefined, scope) },
+  ];
+}
+
+/**
  * The menu depends on where the selection / caret is. In a quote block: actions on that quote (or the selected
  * part of it). In the Markdown the user wrote: actions on the selection or the comment text, no quote actions.
  */
@@ -29,7 +42,7 @@ function buildItems(hasSel: boolean): QuickItem[] {
     notesRegion() === "quote"
       ? [
           { label: t("ai.quick.explainQuote", "Explain the quote"), action: "explain", disabled: !can.ask(), run: () => startAsk("explain") },
-          { label: t("ai.quick.translateQuote", "Translate the quote…"), action: "translate", disabled: !can.ask(), run: () => startTranslate(undefined, "quote") },
+          ...translateItems("quote", t("ai.quick.translateQuote", "Translate the quote…"), t("ai.quick.translateQuoteOther", "Translate the quote (other)…")),
           { label: t("ai.quick.askQuote", "Ask about this quote…"), shortcut: "Alt+K", action: "ask", disabled: !can.ask(), run: () => startAsk() },
           { separator: true },
         ]
@@ -41,12 +54,9 @@ function buildItems(hasSel: boolean): QuickItem[] {
             disabled: !can.polish(),
             run: () => startPolish(),
           },
-          {
-            label: hasSel ? t("ai.quick.translateSel", "Translate selection…") : t("ai.quick.translateComment", "Translate comment…"),
-            action: "translate",
-            disabled: !can.ask(),
-            run: () => startTranslate(undefined, "note"),
-          },
+          ...(hasSel
+            ? translateItems("note", t("ai.quick.translateSel", "Translate selection…"), t("ai.quick.translateSelOther", "Translate selection (other)…"))
+            : translateItems("note", t("ai.quick.translateComment", "Translate comment…"), t("ai.quick.translateCommentOther", "Translate comment (other)…"))),
           { separator: true },
         ];
   if (hasSel) {

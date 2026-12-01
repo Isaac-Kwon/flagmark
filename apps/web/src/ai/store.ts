@@ -5,6 +5,7 @@ import { computed, signal } from "@preact/signals";
 import { electronShell } from "../platform/electron";
 import {
   AI_STORAGE_KEY,
+  cleanTranslateTargets,
   emptyAiConfig,
   normalizeBaseUrl,
   parseAiConfig,
@@ -155,6 +156,13 @@ export function taskProvider(kind: AiTaskKind): AiProvider | null {
   if (s.use === "ask") return null;
   const p = s.use === "default" ? defaultProvider() : providerById(s.use);
   return providerUsable(p) ? withTaskModel(kind, p) : null;
+}
+
+/** Preset Translate targets (cleaned: known codes, distinct, at most two). */
+export const translateTargets = computed(() => aiConfig.value.translateTargets);
+
+export function setTranslateTargets(codes: readonly string[]): void {
+  persist({ ...aiConfig.peek(), translateTargets: cleanTranslateTargets(codes) });
 }
 
 export function setQuickAccess(changes: Partial<AiQuickAccess>): void {
