@@ -1,0 +1,98 @@
+\documentclass[11pt]{article}
+% Unicode engines use their OpenType (TU) default fonts, as usual; the
+% `protrusion' document tests T1 fonts with protrusion under all engines.
+\ifdefined\Umathcode\else\usepackage[T1]{fontenc}\fi
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage[source=embed]{reviewable} %REVIEWABLE
+\reviewabledoc{article-test} %REVIEWABLE
+\reviewableversion{abc1234} %REVIEWABLE
+
+\title{A Reviewable Test Article}
+\author{Test Author}
+\date{1 December 2026}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+This first paragraph of the main file starts right after a heading, so
+its indentation box is removed by \verb|\@afterheading|. It contains
+enough words to wrap over several lines in the output, which lets the
+test compare line positions with and without the package.
+
+\noindent ``Typographic quotes at the start'' of a paragraph that starts
+with \verb|\noindent| check that character protrusion is unchanged by the
+invisible markers. The rest of the paragraph is ordinary text, with a
+fi-ligature and a ffl-ligature in words such as office and baffling.
+
+% An empty \noindent paragraph must stay invisible.  Not with XeTeX: with
+% microtype's protrusion active XeTeX needs non-removable \vadjust markers
+% (README, limitations).
+\ifdefined\XeTeXrevision\else\noindent\fi
+
+An empty \verb|\noindent| paragraph is above this one; it must stay
+invisible. Footnotes are typeset from an argument.\footnote{This footnote
+text is read as a macro argument, so its line range is the end line.}
+The text continues after the footnote mark for a little while longer.
+
+\section{Displays}
+\begin{equation}
+  E = mc^2 + \int_0^1 f(x)\,dx
+\end{equation}
+The display above directly follows a heading. This sentence follows it
+in the same paragraph, and then the paragraph ends normally here.
+
+A paragraph that ends with a display:
+\begin{align}
+  a &= b + c \\
+  d &= e + f
+\end{align}
+
+Here is an unnumbered display \[ x^2 + y^2 = z^2 \] inside a paragraph,
+followed by two consecutive displays,
+\begin{gather}
+  \alpha + \beta = \gamma
+\end{gather}
+\begin{equation*}
+  \sum_{k=1}^n k = \frac{n(n+1)}{2}
+\end{equation*}
+and the paragraph ends after them with this last line of text.
+
+\begin{itemize}
+  \item A first list item with enough text to wrap around onto a second
+    line of the output so the list indentation is exercised properly.
+  \item A second item.
+    \begin{enumerate}
+      \item A nested item.
+    \end{enumerate}
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \rule{0.5\linewidth}{2cm}
+  \caption{A long caption is typeset as a paragraph when it does not fit
+    on one line; this caption is long enough to wrap onto a second line.}
+  \label{fig:rule}
+\end{figure}
+
+\begin{quote}
+  A quotation is a list environment with margins on both sides; its text
+  wraps inside narrower lines than the main text column.
+\end{quote}
+
+{\centering A centred paragraph has a stretchable left skip.\par}
+
+\begin{tabular}{p{4cm}p{4cm}}
+  Paragraph text in a tabular p column that wraps. & Second cell.
+\end{tabular}
+
+\input{chapters/intro}
+
+\section{Conclusion}
+The conclusion paragraph is the last one in the main file. See
+Figure~\ref{fig:rule}.
+\include{chapters/appendix}
+\end{document}

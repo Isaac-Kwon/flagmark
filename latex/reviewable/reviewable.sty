@@ -1,0 +1,1895 @@
+% SPDX-License-Identifier: MIT
+% Copyright (c) 2026 Minjae Isaac Kwon
+%
+% reviewable.sty -- make a LaTeX PDF "reviewable" by PDF Reviewer.
+%
+% The package embeds an invisible source map (`reviewable-map.json') in the
+% PDF.  The map lists boxes in PDF coordinates (bp, origin bottom-left) with
+% the source file and line range that produced them, so that a reviewer who
+% quotes text in the PDF can cite `src chapters/ch07.tex:140-147' without
+% needing a SyncTeX file.  See README.md for the user documentation.
+%
+% Design overview (stage L2, paragraph granularity, all three engines):
+%
+%  * Recording (pass N).  The kernel's `para/begin' and `para/end' hooks put
+%    a position marker at the start and at the end of each paragraph: a
+%    position record (`\zref@savepos' plus a deferred \write to the aux
+%    file).  The deferred writes are expanded when the page is shipped out,
+%    so the aux file receives x/y (sp) and the absolute page number
+%    (\ReadonlyShipoutCounter, the value of zref's `abspage' property).  The
+%    source file (\CurrentFile, made relative; generated files read with
+%    \@input are tracked too and never recorded) and the lines (\inputlineno)
+%    are written immediately at the end of each paragraph.  Display math
+%    (\dollardollar@begin/@end, i.e. equation, equation*, \[ \], align,
+%    gather, multline, flalign, alignat, ...) gets markers of its own:
+%    before the display (end of the preceding text line), inside plain
+%    displays (\vadjust: bottom of the display box) and after it.  beamer
+%    frames are read as macro arguments, so in beamer one box per slide (the
+%    whole page) is recorded with the frame's line range.
+%
+%  * Layout invariance.  Nothing visible is added and no line or page
+%    breakpoint changes.  The start marker is removable (see `Markers' for
+%    the per-engine forms that also keep microtype's character protrusion):
+%    a paragraph that would otherwise be empty (`\noindent\par', the empty
+%    text after a display that ends a paragraph, ...) is cleaned up so that
+%    TeX still discards it, and trailing glue is removed exactly as TeX's
+%    \par would.  Nothing is recorded inside the output routine (headers,
+%    footers, float placement).
+%
+%  * Map (pass N+1).  When the aux file of the previous run is read back at
+%    \begin{document}, the boxes are computed (a paragraph gives one box per
+%    page/column it spans, x from the column's left margin over \linewidth)
+%    and written to `\jobname-reviewable-map.json', which is then attached in
+%    the same run as `reviewable-map.json' (embedfile with pdfTeX/LuaTeX,
+%    dvipdfmx specials with XeTeX, the l3 pdfmanagement interface when
+%    \DocumentMetadata is used).  The map only depends on the previous aux
+%    file and contains no time stamps and no absolute paths, so latexmk
+%    converges as usual.
+%
+% Requirements: LaTeX kernel 2021-06-01 or newer (paragraph hooks) and PDF
+% output (pdfLaTeX/LuaLaTeX in PDF mode, XeLaTeX).  Otherwise the package
+% silently does nothing (one info line in the log).
+%
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{reviewable}[2026/12/01 v0.1.0 Source map for PDF Reviewer]
+%
+% ---------------------------------------------------------------------------
+% Public commands that exist in every mode (also when the package disables
+% itself), so that documents keep compiling everywhere.
+%   \reviewabledoc{<id>}      document id in the map (default: \jobname)
+%   \reviewableversion{<v>}   optional version string (e.g. a git commit)
+%   \reviewmark{<id>}         marker inserted by `reviewable-merge --mark';
+%                             prints nothing in this version (L3 draws it).
+% ---------------------------------------------------------------------------
+\providecommand\reviewabledoc[1]{\gdef\reviewable@doc{#1}}
+\providecommand\reviewableversion[1]{\gdef\reviewable@version{#1}}
+\providecommand\reviewmark[1]{}
+\providecommand\reviewable@doc{}
+\providecommand\reviewable@version{}
+\@onlypreamble\reviewabledoc
+\@onlypreamble\reviewableversion
+% Records read back from the aux file; no-ops unless the package is active.
+\providecommand\reviewable@pt[5]{}
+\providecommand\reviewable@meta[8]{}
+\providecommand\reviewable@page[6]{}
+\providecommand\reviewable@frame[7]{}
+\providecommand\reviewable@corner[2]{}
+%
+% ---------------------------------------------------------------------------
+% Kernel check: the paragraph hooks appeared in LaTeX 2021-06-01.  Older
+% formats (which may not even contain expl3) only get the commands above.
+% ---------------------------------------------------------------------------
+% Options are key-value pairs read below; never report them as unknown
+% (in particular when the package disables itself before reading them).
+\AtEndOfPackage{\let\@unprocessedoptions\relax}
+\@ifl@t@r\fmtversion{2021/06/01}{}{%
+  \PackageInfo{reviewable}{LaTeX kernel older than 2021-06-01;\MessageBreak
+    the package does nothing}%
+  \endinput}
+%
+\ExplSyntaxOn
+%
+% ---------------------------------------------------------------------------
+% Options (key-value only).  Only the package's *local* option list is
+% read, so class-global options such as `final' or `review' (or even a
+% global `mode=...') never reach these keys.
+% ---------------------------------------------------------------------------
+\str_new:N \l__reviewable_mode_str
+\str_new:N \l__reviewable_source_str
+\tl_new:N  \l__reviewable_tmpa_tl
+\keys_define:nn { reviewable }
+  {
+    mode   .choices:nn = { review , final }
+      { \str_set:Nx \l__reviewable_mode_str { \l_keys_choice_tl } } ,
+    mode   .initial:n  = review ,
+    source .choices:nn = { none , embed }
+      { \str_set:Nx \l__reviewable_source_str { \l_keys_choice_tl } } ,
+    source .initial:n  = none ,
+  }
+\tl_clear:N \l__reviewable_tmpa_tl
+\cs_if_exist:cTF { @raw@opt@ \@currname . \@currext }
+  { \tl_set_eq:Nc \l__reviewable_tmpa_tl { @raw@opt@ \@currname . \@currext } }
+  {
+    \cs_if_exist:cT { opt@ \@currname . \@currext }
+      { \tl_set_eq:Nc \l__reviewable_tmpa_tl { opt@ \@currname . \@currext } }
+  }
+\keys_set:nV { reviewable } \l__reviewable_tmpa_tl
+% The local options have been handled here; LaTeX must not report them.
+\AtEndOfPackage { \cs_set_eq:NN \@unprocessedoptions \scan_stop: }
+%
+% ---------------------------------------------------------------------------
+% Should we do anything at all?
+% ---------------------------------------------------------------------------
+\bool_new:N \l__reviewable_enabled_bool
+\bool_set_true:N \l__reviewable_enabled_bool
+\str_if_eq:VnT \l__reviewable_mode_str { final }
+  {
+    \bool_set_false:N \l__reviewable_enabled_bool
+    \PackageInfo { reviewable } { mode=final:~ the~ package~ does~ nothing }
+  }
+\bool_if:NT \l__reviewable_enabled_bool
+  {
+    % (\sys_if_output_pdf: is only set up at \begin{document}.  In LuaTeX
+    % \tex_pdfoutput:D is \outputmode.)
+    \sys_if_engine_xetex:F
+      {
+        \cs_if_exist:NTF \tex_pdfoutput:D
+          {
+            \int_compare:nNnF { \tex_pdfoutput:D } > { 0 }
+              { \bool_set_false:N \l__reviewable_enabled_bool }
+          }
+          { \bool_set_false:N \l__reviewable_enabled_bool }
+        \bool_if:NF \l__reviewable_enabled_bool
+          { \PackageInfo { reviewable } { DVI~ mode:~ the~ package~ does~ nothing } }
+      }
+  }
+\bool_if:NF \l__reviewable_enabled_bool { \ExplSyntaxOff \endinput }
+%
+% ---------------------------------------------------------------------------
+% Dependencies.
+% ---------------------------------------------------------------------------
+\RequirePackage { zref-savepos , zref-abspage }
+\bool_new:N \g__reviewable_ltpdf_bool
+\cs_if_exist:NT \IfPDFManagementActiveTF
+  { \IfPDFManagementActiveTF { \bool_gset_true:N \g__reviewable_ltpdf_bool } { } }
+% embedfile supports pdfTeX and LuaTeX only; XeTeX uses dvipdfmx specials.
+\bool_if:NF \g__reviewable_ltpdf_bool
+  { \sys_if_engine_xetex:F { \RequirePackage { embedfile } } }
+%
+% Text extraction quality with pdfLaTeX: ToUnicode maps for ligatures and
+% symbols (no effect on the layout), unless the document has chosen.
+\sys_if_engine_pdftex:T
+  {
+    \int_compare:nNnT { \tex_pdfgentounicode:D } = { 0 }
+      {
+        \group_begin:
+          \ExplSyntaxOff
+          \input { glyphtounicode.tex }
+        \group_end:
+        \int_gset:Nn \tex_pdfgentounicode:D { 1 }
+      }
+  }
+%
+% ---------------------------------------------------------------------------
+% Variables.
+% ---------------------------------------------------------------------------
+\bool_new:N \g__reviewable_rec_bool       % recording (from \begin{document})
+\bool_new:N \l__reviewable_inoutput_bool  % true inside the output routine
+\bool_new:N \g__reviewable_beamer_bool
+\bool_new:N \g__reviewable_vdisplay_bool  % a display starts a paragraph
+\bool_new:N \g__reviewable_plaindisplay_bool
+\bool_new:N \l__reviewable_unsafe_bool
+\int_new:N  \g__reviewable_id_int
+\seq_new:N  \g__reviewable_stack_seq       % open paragraphs
+\seq_new:N  \g__reviewable_math_seq        % open displays
+\seq_new:N  \g__reviewable_input_seq       % open \input's: {parent}{line}
+\tl_new:N   \g__reviewable_curfile_tl      % relative path or empty
+\tl_new:N   \g__reviewable_vdisplay_tl     % math id waiting for its paragraph
+\tl_new:N   \g__reviewable_envline_tl      % line of \begin{<math env>}
+\tl_new:N   \g__reviewable_vpoint_tl       % math id waiting for \everydisplay
+\prop_new:N \g__reviewable_files_prop      % classification cache
+\tl_new:N   \l__reviewable_entry_tl
+\tl_new:N   \l__reviewable_key_tl
+\tl_new:N   \l__reviewable_file_tl
+\tl_new:N   \l__reviewable_tmpb_tl
+\str_new:N  \l__reviewable_tmp_str
+\box_new:N  \l__reviewable_tmp_box
+\@ifclassloaded { beamer } { \bool_gset_true:N \g__reviewable_beamer_bool } { }
+%
+\prg_new_conditional:Npnn \__reviewable_if_rec: { p , T , F , TF }
+  {
+    \bool_lazy_and:nnTF
+      { \g__reviewable_rec_bool }
+      { ! \l__reviewable_inoutput_bool }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+%
+% ---------------------------------------------------------------------------
+% Source files.  Only real sources are recorded: extension .tex/.ltx/.latex,
+% a relative path (below the main directory, or `../'), characters that are
+% safe in the aux file, and the file must exist relative to the working
+% directory (which excludes files found in texmf trees).
+% ---------------------------------------------------------------------------
+\clist_const:Nn \c__reviewable_ext_clist { tex , ltx , latex }
+% Is string #1 an item of clist #2 (compared as strings, i.e. ignoring
+% category codes)?
+\prg_new_protected_conditional:Npnn \__reviewable_str_in_clist:nN #1#2 { T , F , TF }
+  {
+    \bool_set_false:N \l__reviewable_found_bool
+    \clist_map_inline:Nn #2
+      {
+        \str_if_eq:nnT {#1} {##1}
+          { \bool_set_true:N \l__reviewable_found_bool \clist_map_break: }
+      }
+    \bool_if:NTF \l__reviewable_found_bool { \prg_return_true: } { \prg_return_false: }
+  }
+\prg_generate_conditional_variant:Nnn \__reviewable_str_in_clist:nN { V } { T , F , TF }
+\bool_new:N \l__reviewable_found_bool
+% #1 = path, #2 = name, #3 = result tl (relative path or empty)
+\cs_new_protected:Npn \__reviewable_classify:nnN #1#2#3
+  {
+    \str_set:Nx \l__reviewable_tmp_str { \tl_if_blank:nF {#1} { #1 / } #2 }
+    \tl_clear:N #3
+    \str_if_empty:NF \l__reviewable_tmp_str
+      {
+        % strip leading "./"
+        \bool_until_do:nn
+          {
+            ! \str_if_eq_p:ee
+              { \str_range:Nnn \l__reviewable_tmp_str { 1 } { 2 } } { ./ }
+          }
+          {
+            \str_set:Nx \l__reviewable_tmp_str
+              { \str_range:Nnn \l__reviewable_tmp_str { 3 } { -1 } }
+          }
+        \__reviewable_check_unsafe:N \l__reviewable_tmp_str
+        \bool_if:NF \l__reviewable_unsafe_bool
+          {
+            \__reviewable_ext:VN \l__reviewable_tmp_str \l__reviewable_key_tl
+            \__reviewable_str_in_clist:VNT \l__reviewable_key_tl \c__reviewable_ext_clist
+              {
+                \file_if_exist:nT { ./ \l__reviewable_tmp_str }
+                  { \tl_set:NV #3 \l__reviewable_tmp_str }
+              }
+          }
+      }
+  }
+% Absolute paths, drive letters and characters that would break the aux
+% file or JSON are rejected.
+\cs_new_protected:Npn \__reviewable_check_unsafe:N #1
+  {
+    \bool_set_false:N \l__reviewable_unsafe_bool
+    \clist_map_inline:nn
+      {
+        \c_backslash_str , \c_percent_str , \c_hash_str ,
+        \c_left_brace_str , \c_right_brace_str , " , :
+      }
+      {
+        \exp_args:NNx \str_if_in:NnT #1 {##1}
+          { \bool_set_true:N \l__reviewable_unsafe_bool \clist_map_break: }
+      }
+    \str_if_eq:eeT { \str_head:N #1 } { / }
+      { \bool_set_true:N \l__reviewable_unsafe_bool }
+  }
+\cs_new_protected:Npn \__reviewable_ext:nN #1#2
+  {
+    \seq_set_split:Nnn \l_tmpa_seq { . } {#1}
+    \int_compare:nNnTF { \seq_count:N \l_tmpa_seq } > { 1 }
+      {
+        \tl_set:Nx #2 { \seq_item:Nn \l_tmpa_seq { -1 } }
+        \tl_set:Nx #2 { \exp_args:NV \str_lowercase:n #2 }
+      }
+      { \tl_clear:N #2 }
+  }
+\cs_generate_variant:Nn \__reviewable_ext:nN { V }
+% Classify the file that is being input right now (cached).  In the main
+% file \CurrentFile is empty: it is \jobname.tex.
+\cs_new_protected:Npn \__reviewable_classify_current:N #1
+  {
+    \tl_set:Nx \l__reviewable_entry_tl
+      { \tl_to_str:o { \CurrentFilePath } / \tl_to_str:o { \CurrentFile } }
+    \prop_get:NVNF \g__reviewable_files_prop \l__reviewable_entry_tl #1
+      {
+        \tl_if_empty:oTF { \CurrentFile }
+          { \__reviewable_classify:nnN { } { \c_sys_jobname_str .tex } #1 }
+          {
+            \exp_args:Nxx \__reviewable_classify:nnN
+              { \tl_to_str:o { \CurrentFilePath } }
+              { \tl_to_str:o { \CurrentFile } } #1
+          }
+        \prop_gput:NVV \g__reviewable_files_prop \l__reviewable_entry_tl #1
+      }
+  }
+\cs_generate_variant:Nn \tl_to_str:n { o }
+\cs_generate_variant:Nn \tl_if_empty:nTF { o }
+% Track the current file and, for each open \input, the line in the parent
+% (needed when a paragraph ends in another file than it began in).
+\cs_new_protected:Npn \__reviewable_file_before:
+  {
+    \bool_if:NT \g__reviewable_rec_bool
+      {
+        \seq_gpush:Nx \g__reviewable_input_seq
+          { { \g__reviewable_curfile_tl } { \int_use:N \tex_inputlineno:D } }
+        \__reviewable_classify_current:N \l__reviewable_file_tl
+        \tl_gset_eq:NN \g__reviewable_curfile_tl \l__reviewable_file_tl
+      }
+  }
+\cs_new_protected:Npn \__reviewable_file_after:
+  {
+    \bool_if:NT \g__reviewable_rec_bool
+      {
+        \seq_gpop:NNT \g__reviewable_input_seq \l__reviewable_entry_tl
+          { \tl_gset:Nx \g__reviewable_curfile_tl { \tl_head:N \l__reviewable_entry_tl } }
+      }
+  }
+% Generated files (.toc, .lof, .bbl, .ind, ...) are read with \@input, which
+% runs no file hooks (\CurrentFile is not updated either): track them too,
+% so that their paragraphs are not attributed to the file that reads them.
+\cs_new_protected:Npn \__reviewable_raw_before:n #1
+  {
+    \bool_if:NT \g__reviewable_rec_bool
+      {
+        \seq_gpush:Nx \g__reviewable_input_seq
+          { { \g__reviewable_curfile_tl } { \int_use:N \tex_inputlineno:D } }
+        \__reviewable_classify:nnN { } {#1} \l__reviewable_file_tl
+        \tl_gset_eq:NN \g__reviewable_curfile_tl \l__reviewable_file_tl
+      }
+  }
+\cs_new_protected:Npn \__reviewable_patch_raw_input:
+  {
+    \cs_set_eq:NN \__reviewable_kernel_input:n \@input
+    \cs_set_protected:Npn \@input ##1
+      {
+        \__reviewable_raw_before:n {##1}
+        \__reviewable_kernel_input:n {##1}
+        \__reviewable_file_after:
+      }
+  }
+% Last line (into #1) of a paragraph that began in file #2 at line #3 and
+% ends now.  Same file: \inputlineno.  #2 still open (it \input another file
+% in the middle of the paragraph): the line of that \input.  Otherwise #2
+% has ended (typically a chapter file without a trailing blank line): 0,
+% which the map turns into "last line of #2".
+\cs_new_protected:Npn \__reviewable_set_end_line:Nnn #1#2#3
+  {
+    \tl_if_eq:NnTF \g__reviewable_curfile_tl {#2}
+      { \tl_set:Nx #1 { \int_use:N \tex_inputlineno:D } }
+      {
+        \tl_set:Nn #1 { 0 }
+        \seq_map_inline:Nn \g__reviewable_input_seq
+          { \__reviewable_set_end_line_aux:Nnnn #1 {#2} ##1 }
+        \int_compare:nNnT {#1} < {#3} { \tl_set:Nn #1 { 0 } }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_set_end_line_aux:Nnnn #1#2#3#4
+  { \str_if_eq:nnT {#2} {#3} { \tl_set:Nn #1 {#4} \seq_map_break: } }
+%
+% ---------------------------------------------------------------------------
+% Markers.
+% ---------------------------------------------------------------------------
+% A position record for id #1, tag #2 (both literal).  The \write is
+% expanded at shipout, after \zref@savepos has stored the position: x and y
+% in sp from the bottom-left page corner, and the absolute page number.
+\cs_new_protected:Npn \__reviewable_point:nn #1#2
+  {
+    \zref@savepos
+    \tex_write:D \@auxout
+      {
+        \token_to_str:N \reviewable@pt {#1} {#2}
+          { \int_use:N \tex_lastxpos:D } { \int_use:N \tex_lastypos:D }
+          { \int_use:N \ReadonlyShipoutCounter }
+      }
+  }
+\cs_generate_variant:Nn \__reviewable_point:nn { x }
+%
+% Markers at the start of a line must not change character protrusion
+% (microtype), and markers that may end up alone in an otherwise empty
+% paragraph must be removable, so that TeX can still discard it.  What the
+% engines skip when they look for the first character of a line differs
+% (tested with microtype):
+%   pdfTeX:  a zero-size \hbox holding the whatsits is skipped -> style `b';
+%   LuaTeX:  bare whatsits are skipped, a box holding them is not -> style
+%            `l' (bare whatsits; removed with Lua when needed);
+%   XeTeX:   only adjust material is skipped -> with active protrusion
+%            (\XeTeXprotrudechars > 0) style `v': the records go into
+%            \vadjust, i.e. into the vertical list below the line (tags in
+%            upper case: the y value is the bottom of the line).  Such a
+%            marker cannot be removed, so with style `v' the records after
+%            displays are left out (see README, limitations).  Without
+%            protrusion XeTeX uses style `b'.
+% Every removable marker ends with a penalty that is not a legal breakpoint
+% (>= 10000) and identifies it.
+\int_const:Nn \c__reviewable_penalty_int { 10007 }
+\cs_new:Npn \__reviewable_style:
+  {
+    \sys_if_engine_luatex:TF { l }
+      {
+        \sys_if_engine_xetex:TF
+          { \int_compare:nNnTF { \tex_protrudechars:D } > { 0 } { v } { b } }
+          { b }
+      }
+  }
+% Start marker (removable unless style `v'); #1 id, #2 tag, #3 tag (`v').
+\cs_new_protected:Npn \__reviewable_marker:nnn #1#2#3
+  {
+    \exp_args:Ne \str_case:nnF { \__reviewable_style: }
+      {
+        { v } { \tex_vadjust:D { \__reviewable_point:nn {#1} {#3} } }
+        { l }
+          {
+            \__reviewable_point:nn {#1} {#2}
+            \tex_penalty:D \c__reviewable_penalty_int
+          }
+      }
+      {
+        \tex_hbox:D { \__reviewable_point:nn {#1} {#2} }
+        \tex_penalty:D \c__reviewable_penalty_int
+      }
+  }
+\cs_generate_variant:Nn \__reviewable_marker:nnn { x }
+% End-of-line marker (never alone in a list): #1 id, #2 tag, #3 tag (`v').
+\cs_new_protected:Npn \__reviewable_end_marker:nnn #1#2#3
+  {
+    \str_if_eq:eeTF { \__reviewable_style: } { v }
+      { \tex_vadjust:D { \__reviewable_point:nn {#1} {#3} } }
+      { \__reviewable_point:nn {#1} {#2} }
+  }
+\cs_generate_variant:Nn \__reviewable_end_marker:nnn { x }
+% True when the current list is empty or holds nothing but one of our
+% removable markers (\lastnodetype is -1 for an empty list).
+\prg_new_conditional:Npnn \__reviewable_if_marker_last: { TF }
+  {
+    \int_compare:nNnTF { \tex_lastnodetype:D } < { 0 }
+      { \prg_return_true: }
+      {
+        \int_compare:nNnTF { \tex_lastnodetype:D } = { 13 }
+          {
+            \int_compare:nNnTF { \tex_lastpenalty:D } = { \c__reviewable_penalty_int }
+              { \prg_return_true: } { \prg_return_false: }
+          }
+          { \prg_return_false: }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_remove_marker:
+  {
+    \int_compare:nNnT { \tex_lastnodetype:D } = { 13 }
+      {
+        \tex_unpenalty:D
+        \sys_if_engine_luatex:TF
+          { \lua_now:n { reviewable_drop_marker() } }
+          { \box_set_to_last:N \l__reviewable_tmp_box }
+      }
+  }
+% LuaTeX: remove the two whatsits (savepos, write) at the end of the
+% current list.
+\sys_if_engine_luatex:T
+  {
+    \lua_now:n
+      {
+        reviewable_drop_marker = function () ~
+          local~top = tex.nest.top ~
+          local~whatsit = node.id('whatsit') ~
+          for~i~=~1,~2~do ~
+            local~t = top.tail ~
+            if~not~t~or~not~(t.id == whatsit)~then~return~end ~
+            local~p = t.prev ~
+            node.remove(top.head, t) ~
+            top.tail = p ~
+            node.free(t) ~
+          end ~
+        end
+      }
+  }
+%
+% Geometry written with each record (all in sp): hsize, linewidth,
+% totalleftmargin, leftskip (natural), leftskip stretchable (0/1), strut
+% height, strut depth, columnwidth, columnsep.
+\cs_new:Npn \__reviewable_geometry:
+  {
+    \int_eval:n { \tex_hsize:D } ,
+    \int_eval:n { \linewidth } ,
+    \int_eval:n { \@totalleftmargin } ,
+    \int_eval:n { \tex_leftskip:D } ,
+    \int_compare:nNnTF { \tex_gluestretch:D \tex_leftskip:D } = { 0 } { 0 } { 1 } ,
+    \int_eval:n { \box_ht:N \strutbox } ,
+    \int_eval:n { \box_dp:N \strutbox } ,
+    \int_eval:n { \columnwidth } ,
+    \int_eval:n { \columnsep }
+  }
+% \reviewable@meta{id}{kind}{file}{line0}{line1}{begin-ref}{end-ref}{geometry}
+\cs_new_protected:Npn \__reviewable_meta:nnnnnnn #1#2#3#4#5#6#7
+  {
+    \iow_now:Nx \@auxout
+      {
+        \token_to_str:N \reviewable@meta
+          {#1} {#2} {#3} {#4} {#5} {#6} {#7} { \__reviewable_geometry: }
+      }
+  }
+%
+% ---------------------------------------------------------------------------
+% Paragraphs.  Stack entries: {depth}{id}{line0}{file}{begin-ref}{last
+% display}; id 0 = not recorded (output routine, generated file, beamer).
+% begin-ref = display id when the paragraph begins with a display.
+%
+% `depth' is the number of open \vbox/\vtop groups when the paragraph
+% began (counted through \everyvbox).  It pairs `para/end' with the right
+% entry even when a paragraph ends without `para/begin' (e.g. microtype
+% re-typesets footnote text in a trial \vbox) or begins without ever
+% reaching `para/end' (a raw \vbox{text} without \par).
+% ---------------------------------------------------------------------------
+\int_new:N \g__reviewable_depth_int
+\cs_new_protected:Npn \__reviewable_vbox_begin:
+  {
+    \int_gincr:N \g__reviewable_depth_int
+    \tex_aftergroup:D \__reviewable_vbox_end:
+  }
+\cs_new_protected:Npn \__reviewable_vbox_end:
+  { \int_gdecr:N \g__reviewable_depth_int }
+% Pop the entry of the paragraph that ends at the current depth into #1
+% (entries of deeper paragraphs that never ended are dropped).  False when
+% this paragraph did not start through `para/begin'.
+\bool_new:N \l__reviewable_pop_bool
+\prg_new_protected_conditional:Npnn \__reviewable_stack_pop:N #1 { T , TF }
+  {
+    \__reviewable_stack_pop_aux:N #1
+    \bool_if:NTF \l__reviewable_pop_bool { \prg_return_true: } { \prg_return_false: }
+  }
+\cs_new_protected:Npn \__reviewable_stack_pop_aux:N #1
+  {
+    \bool_set_false:N \l__reviewable_pop_bool
+    \seq_get:NNT \g__reviewable_stack_seq #1
+      {
+        \int_compare:nNnTF { \tl_head:N #1 } > \g__reviewable_depth_int
+          {
+            \seq_gpop:NN \g__reviewable_stack_seq #1
+            \__reviewable_stack_pop_aux:N #1
+          }
+          {
+            \int_compare:nNnT { \tl_head:N #1 } = \g__reviewable_depth_int
+              {
+                \seq_gpop:NN \g__reviewable_stack_seq #1
+                \bool_set_true:N \l__reviewable_pop_bool
+              }
+          }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_para_begin:
+  {
+    \bool_lazy_all:nTF
+      {
+        { \__reviewable_if_rec_p: }
+        { ! \g__reviewable_beamer_bool }
+        { ! \tl_if_empty_p:N \g__reviewable_curfile_tl }
+      }
+      {
+        \int_gincr:N \g__reviewable_id_int
+        \bool_if:NTF \g__reviewable_vdisplay_bool
+          {
+            % `$$' in vertical mode started this paragraph: it begins with
+            % the display.  No marker: the pre-display part must stay as it
+            % is, so that TeX can discard it when it is empty.
+            \bool_gset_false:N \g__reviewable_vdisplay_bool
+            \seq_gpush:Nx \g__reviewable_stack_seq
+              {
+                { \int_use:N \g__reviewable_depth_int }
+                { \int_use:N \g__reviewable_id_int }
+                { \int_use:N \tex_inputlineno:D }
+                { \g__reviewable_curfile_tl }
+                { \g__reviewable_vdisplay_tl }
+                { \g__reviewable_vdisplay_tl }
+              }
+          }
+          {
+            \__reviewable_marker:xnn { \int_use:N \g__reviewable_id_int } { b } { B }
+            \seq_gpush:Nx \g__reviewable_stack_seq
+              {
+                { \int_use:N \g__reviewable_depth_int }
+                { \int_use:N \g__reviewable_id_int }
+                { \int_use:N \tex_inputlineno:D }
+                { \g__reviewable_curfile_tl }
+                { 0 } { 0 }
+              }
+          }
+      }
+      {
+        \bool_gset_false:N \g__reviewable_vdisplay_bool
+        \seq_gpush:Nx \g__reviewable_stack_seq
+          { { \int_use:N \g__reviewable_depth_int } {0}{0}{}{0}{0} }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_para_end:
+  {
+    \__reviewable_stack_pop:NT \l__reviewable_entry_tl
+      { \exp_after:wN \__reviewable_para_end:nnnnnn \l__reviewable_entry_tl }
+  }
+\cs_new_protected:Npn \__reviewable_para_end:nnnnnn #1#2#3#4#5#6
+  {
+    \int_compare:nNnF {#2} = { 0 }
+      {
+        % TeX's \par removes one trailing glue item (the kernel has already
+        % removed one before this hook).  Remove it here, before the end
+        % marker, so that the result is the same as without the package.
+        \tex_unskip:D
+        \__reviewable_set_end_line:Nnn \l__reviewable_tmpb_tl {#4} {#3}
+        \__reviewable_if_marker_last:TF
+          {
+            % The list is empty or only one of our removable markers is
+            % left: the paragraph is empty, or the text after its last
+            % display is empty.  Remove the marker so that TeX discards the
+            % list as it would without the package; nothing may be added.
+            % The paragraph then ends with its last display.  An empty list
+            % without any recorded display means the text went before a
+            % display that was not recorded (plain $$, or a kernel without
+            % \dollardollar@begin): keep the paragraph; its end is then
+            % estimated from the next recorded position.
+            \int_compare:nNnTF { \tex_lastnodetype:D } < { 0 }
+              {
+                \__reviewable_meta:nnnnnnn {#2} { para } {#4} {#3}
+                  { \l__reviewable_tmpb_tl } {#5} {#6}
+              }
+              {
+                \__reviewable_remove_marker:
+                \int_compare:nNnF {#6} = { 0 }
+                  {
+                    \__reviewable_meta:nnnnnnn {#2} { para } {#4} {#3}
+                      { \l__reviewable_tmpb_tl } {#5} {#6}
+                  }
+              }
+          }
+          {
+            \__reviewable_end_marker:nnn {#2} { e } { E }
+            \__reviewable_meta:nnnnnnn {#2} { para } {#4} {#3}
+              { \l__reviewable_tmpb_tl } {#5} { 0 }
+          }
+      }
+  }
+%
+% ---------------------------------------------------------------------------
+% Display math.  Math stack entries: {id}{line0}{file}; id 0 = not recorded.
+% ---------------------------------------------------------------------------
+\clist_const:Nn \c__reviewable_plain_envs_clist
+  { equation , equation* , displaymath }
+\clist_const:Nn \c__reviewable_math_envs_clist
+  {
+    equation , equation* , displaymath ,
+    align , align* , alignat , alignat* , flalign , flalign* ,
+    gather , gather* , multline , multline* ,
+    xalignat , xalignat* , xxalignat
+  }
+% Called just before `$$' (via \dollardollar@begin or the \[ wrapper).
+\cs_new_protected:Npn \__reviewable_dd_begin:
+  {
+    \tl_set_eq:NN \l__reviewable_tmpb_tl \g__reviewable_envline_tl
+    \tl_gclear:N \g__reviewable_envline_tl
+    \bool_lazy_all:nTF
+      {
+        { \__reviewable_if_rec_p: }
+        { ! \g__reviewable_beamer_bool }
+        { ! \mode_if_math_p: }
+        { ! \tl_if_empty_p:N \g__reviewable_curfile_tl }
+      }
+      {
+        \mode_if_vertical:TF
+          { \__reviewable_dd_begin_v: }
+          {
+            \mode_if_inner:TF
+              { \seq_gpush:Nn \g__reviewable_math_seq { {0}{0}{} } }
+              { \__reviewable_dd_begin_h: }
+          }
+      }
+      { \seq_gpush:Nn \g__reviewable_math_seq { {0}{0}{} } }
+    \bool_gset_false:N \g__reviewable_plaindisplay_bool
+  }
+\cs_new_protected:Npn \__reviewable_dd_new:
+  {
+    \int_gincr:N \g__reviewable_id_int
+    \seq_gpush:Nx \g__reviewable_math_seq
+      {
+        { \int_use:N \g__reviewable_id_int }
+        {
+          \tl_if_empty:NTF \l__reviewable_tmpb_tl
+            { \int_use:N \tex_inputlineno:D } { \l__reviewable_tmpb_tl }
+        }
+        { \g__reviewable_curfile_tl }
+      }
+    \__reviewable_str_in_clist:VNT \@currenvir \c__reviewable_plain_envs_clist
+      { \bool_gset_true:N \g__reviewable_plaindisplay_bool }
+    \bool_if:NT \g__reviewable_plaindisplay_bool
+      { \tl_gset:Nx \g__reviewable_vpoint_tl { \int_use:N \g__reviewable_id_int } }
+  }
+\cs_new_protected:Npn \__reviewable_dd_begin_v:
+  {
+    \__reviewable_dd_new:
+    \bool_gset_true:N \g__reviewable_vdisplay_bool
+    \tl_gset:Nx \g__reviewable_vdisplay_tl { \int_use:N \g__reviewable_id_int }
+  }
+\cs_new_protected:Npn \__reviewable_dd_begin_h:
+  {
+    \__reviewable_stack_pop:NTF \l__reviewable_entry_tl
+      { \exp_after:wN \__reviewable_dd_begin_h:nnnnnn \l__reviewable_entry_tl }
+      { \seq_gpush:Nn \g__reviewable_math_seq { {0}{0}{} } }
+  }
+\cs_new_protected:Npn \__reviewable_dd_begin_h:nnnnnn #1#2#3#4#5#6
+  {
+    \int_compare:nNnTF {#2} = { 0 }
+      {
+        \seq_gpush:Nn \g__reviewable_stack_seq { {#1}{#2}{#3}{#4}{#5}{#6} }
+        \seq_gpush:Nn \g__reviewable_math_seq { {0}{0}{} }
+      }
+      {
+        \__reviewable_dd_new:
+        % TeX removes one trailing glue item before a display.
+        \tex_unskip:D
+        \__reviewable_if_marker_last:TF
+          {
+            % Nothing (but our marker) before the display: remove it so
+            % that TeX still discards the empty pre-display part, and add
+            % nothing.  If it was the paragraph's begin marker, the
+            % paragraph begins with this display.
+            \__reviewable_remove_marker:
+            \int_compare:nNnTF {#6} = { 0 }
+              {
+                \seq_gpush:Nx \g__reviewable_stack_seq
+                  {
+                    {#1}{#2}{#3}{#4}
+                    { \int_use:N \g__reviewable_id_int }
+                    { \int_use:N \g__reviewable_id_int }
+                  }
+              }
+              {
+                \seq_gpush:Nx \g__reviewable_stack_seq
+                  { {#1}{#2}{#3}{#4}{#5} { \int_use:N \g__reviewable_id_int } }
+              }
+          }
+          {
+            \__reviewable_end_marker:xnn { \int_use:N \g__reviewable_id_int } { t } { T }
+            \seq_gpush:Nx \g__reviewable_stack_seq
+              { {#1}{#2}{#3}{#4}{#5} { \int_use:N \g__reviewable_id_int } }
+          }
+      }
+  }
+% \everydisplay: inside a plain display (never an alignment display, where
+% nothing may precede \halign) a \vadjust records the bottom of the display
+% box: adjust material is appended right after the display box.
+\cs_new_protected:Npn \__reviewable_everydisplay:
+  {
+    \tl_if_empty:NF \g__reviewable_vpoint_tl
+      {
+        \tex_vadjust:D { \__reviewable_point:xn { \g__reviewable_vpoint_tl } { v } }
+        \tl_gclear:N \g__reviewable_vpoint_tl
+      }
+  }
+% Called right after the closing `$$' (TeX is back in horizontal mode).
+\cs_new_protected:Npn \__reviewable_dd_after:
+  {
+    \tl_gclear:N \g__reviewable_vpoint_tl
+    \tl_gclear:N \g__reviewable_envline_tl
+    \seq_gpop:NNT \g__reviewable_math_seq \l__reviewable_entry_tl
+      { \exp_after:wN \__reviewable_dd_after:nnn \l__reviewable_entry_tl }
+  }
+\cs_new_protected:Npn \__reviewable_dd_after:nnn #1#2#3
+  {
+    \int_compare:nNnF {#1} = { 0 }
+      {
+        \__reviewable_set_end_line:Nnn \l__reviewable_tmpb_tl {#3} {#2}
+        \__reviewable_meta:nnnnnnn {#1} { math } {#3} {#2}
+          { \l__reviewable_tmpb_tl } { 0 } { 0 }
+        \bool_lazy_all:nT
+          {
+            { \mode_if_horizontal_p: }
+            { ! \mode_if_inner_p: }
+            { ! \str_if_eq_p:ee { \__reviewable_style: } { v } }
+          }
+          { \__reviewable_marker:nnn {#1} { a } { a } }
+      }
+  }
+%
+% ---------------------------------------------------------------------------
+% beamer: one box per slide (the whole page) with the frame's line range.
+% \begin{frame} gives line0 (env/frame/before); when the first slide starts
+% the body has been collected, so \inputlineno is the \end{frame} line.
+% ---------------------------------------------------------------------------
+\tl_new:N \g__reviewable_frame_tl         % {id}{file}{line0}{line1}
+\tl_new:N \g__reviewable_frame_pending_tl % {file}{line0}
+\tl_new:N \g__reviewable_ship_frame_tl    % frame of the slide shipped next
+\cs_new_protected:Npn \__reviewable_frame_env:
+  {
+    \bool_lazy_and:nnT { \__reviewable_if_rec_p: } { \g__reviewable_beamer_bool }
+      {
+        \tl_gset:Nx \g__reviewable_frame_pending_tl
+          { { \g__reviewable_curfile_tl } { \int_use:N \tex_inputlineno:D } }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_slide_begin:
+  {
+    \bool_lazy_and:nnT { \__reviewable_if_rec_p: } { \g__reviewable_beamer_bool }
+      {
+        \cs_if_exist:NT \beamer@framestartpage
+          {
+            \tl_if_empty:NT \beamer@framestartpage
+              { % first slide of a frame
+                \int_gincr:N \g__reviewable_id_int
+                \tl_if_empty:NT \g__reviewable_frame_pending_tl
+                  { % \frame{...} command form: no \begin{frame} line
+                    \tl_gset:Nx \g__reviewable_frame_pending_tl
+                      { { \g__reviewable_curfile_tl } { \int_use:N \tex_inputlineno:D } }
+                  }
+                \tl_gset:Nx \g__reviewable_frame_tl
+                  {
+                    { \int_use:N \g__reviewable_id_int }
+                    \exp_not:V \g__reviewable_frame_pending_tl
+                    { \int_use:N \tex_inputlineno:D }
+                  }
+                \tl_gclear:N \g__reviewable_frame_pending_tl
+              }
+          }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_slide_end:
+  {
+    \bool_lazy_and:nnT { \__reviewable_if_rec_p: } { \g__reviewable_beamer_bool }
+      { \tl_gset_eq:NN \g__reviewable_ship_frame_tl \g__reviewable_frame_tl }
+  }
+%
+% ---------------------------------------------------------------------------
+% Shipout (`shipout' hook: the absolute page counter has been stepped):
+% page geometry for every page, frame records in beamer.
+% ---------------------------------------------------------------------------
+\cs_new:Npn \__reviewable_page_height:
+  {
+    \int_eval:n { \tex_pageheight:D }
+  }
+\cs_new:Npn \__reviewable_page_width:
+  {
+    \int_eval:n { \tex_pagewidth:D }
+  }
+\cs_new_protected:Npn \__reviewable_shipout:
+  {
+    \bool_if:NT \g__reviewable_rec_bool
+      {
+        \int_set:Nn \l_tmpa_int { \__reviewable_page_height: }
+        \int_compare:nNnT \l_tmpa_int < { 1 }
+          {
+            \sys_if_engine_xetex:TF
+              { \int_set:Nn \l_tmpa_int { \g__reviewable_xdv_height_dim } }
+              { \int_set:Nn \l_tmpa_int { \paperheight } }
+          }
+        \int_set:Nn \l_tmpb_int { \__reviewable_page_width: }
+        \int_compare:nNnT \l_tmpb_int < { 1 }
+          { \int_set:Nn \l_tmpb_int { \paperwidth } }
+        \bool_if:NTF \g__reviewable_beamer_bool
+          {
+            % \reviewable@frame{page}{id}{file}{line0}{line1}{width}{height}
+            \tl_if_empty:NF \g__reviewable_ship_frame_tl
+              {
+                \iow_now:Nx \@auxout
+                  {
+                    \token_to_str:N \reviewable@frame
+                      { \int_use:N \ReadonlyShipoutCounter }
+                      \exp_not:V \g__reviewable_ship_frame_tl
+                      { \int_use:N \l_tmpb_int } { \int_use:N \l_tmpa_int }
+                  }
+                \tl_gclear:N \g__reviewable_ship_frame_tl
+              }
+          }
+          {
+            % \reviewable@page{page}{text left}{text top}{text bottom}
+            %                 {text width}{y shift}
+            % y shift: XeTeX measures \pdflastypos from \pdfpageheight;
+            % when that is 0 (no hyperref or geometry) the origin is
+            % elsewhere, while the PDF page has the paper height.  Then the
+            % last field is the paper height and a position record of the
+            % page's top-left corner (\reviewable@corner, from the
+            % shipout/background hook) gives the shift.
+            \iow_now:Nx \@auxout
+              {
+                \token_to_str:N \reviewable@page
+                  { \int_use:N \ReadonlyShipoutCounter }
+                  {
+                    \int_eval:n
+                      {
+                        \tex_dimexpr:D 1in \scan_stop: + \tex_hoffset:D +
+                        \legacy_if:nTF { @twoside }
+                          {
+                            \int_if_odd:nTF { \c@page }
+                              { \oddsidemargin } { \evensidemargin }
+                          }
+                          { \oddsidemargin }
+                      }
+                  }
+                  {
+                    \int_eval:n
+                      {
+                        \l_tmpa_int - \tex_dimexpr:D 1in \scan_stop:
+                        - \tex_voffset:D - \topmargin - \headheight - \headsep
+                      }
+                  }
+                  {
+                    \int_eval:n
+                      {
+                        \l_tmpa_int - \tex_dimexpr:D 1in \scan_stop:
+                        - \tex_voffset:D - \topmargin - \headheight - \headsep
+                        - \textheight
+                      }
+                  }
+                  { \int_eval:n { \textwidth } }
+                  {
+                    \bool_lazy_and:nnTF
+                      { \sys_if_engine_xetex_p: }
+                      { \int_compare_p:nNn { \__reviewable_page_height: } = { 0 } }
+                      { \int_use:N \l_tmpa_int }
+                      { 0 }
+                  }
+              }
+          }
+      }
+  }
+%
+% ---------------------------------------------------------------------------
+% Reading the previous run's records (first aux read only).
+% ---------------------------------------------------------------------------
+\prop_new:N \g__reviewable_pt_prop     % id/tag -> {x}{y}{page}
+\prop_new:N \g__reviewable_page_prop   % page -> {left}{top}{bottom}{tw}{shift}
+\seq_new:N  \g__reviewable_meta_seq
+\seq_new:N  \g__reviewable_frame_seq
+\cs_new_protected:Npn \__reviewable_read_pt:nnnnn #1#2#3#4#5
+  {
+    \exp_args:Nnnx \__reviewable_read_pt_aux:nnnnn {#1} {#2} {#3}
+      { \int_eval:n { #4 + \__reviewable_yshift:n {#5} } } {#5}
+  }
+\prop_new:N \g__reviewable_corner_prop  % page -> y of the top-left corner
+\cs_new:Npn \__reviewable_yshift:n #1
+  {
+    \int_compare:nNnTF { \__reviewable_page_val:nnn {#1} { 5 } { 0 } } = { 0 }
+      { 0 }
+      {
+        \prop_if_in:NnTF \g__reviewable_corner_prop {#1}
+          {
+            \__reviewable_page_val:nnn {#1} { 5 } { 0 }
+            - \prop_item:Nn \g__reviewable_corner_prop {#1}
+          }
+          { 0 }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_read_corner:nn #1#2
+  { \prop_gput:Nnn \g__reviewable_corner_prop {#1} {#2} }
+\cs_set_eq:NN \reviewable@corner \__reviewable_read_corner:nn
+% XeTeX without \pdfpageheight: record the page's top-left corner.
+\cs_new_protected:Npn \__reviewable_corner:
+  {
+    \bool_lazy_and:nnT
+      { \g__reviewable_rec_bool }
+      { \int_compare_p:nNn { \__reviewable_page_height: } = { 0 } }
+      {
+        \put (0,0)
+          {
+            \zref@savepos
+            \tex_write:D \@auxout
+              {
+                \token_to_str:N \reviewable@corner
+                  { \int_use:N \ReadonlyShipoutCounter }
+                  { \int_use:N \tex_lastypos:D }
+              }
+          }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_read_pt_aux:nnnnn #1#2#3#4#5
+  {
+    \prop_gput_if_new:Nnn \g__reviewable_pt_prop { #1/#2 } { {#3}{#4}{#5} }
+    \tl_if_exist:cF { g__reviewable_onpage_#5_tl }
+      { \tl_new:c { g__reviewable_onpage_#5_tl } }
+    \tl_gput_right:cn { g__reviewable_onpage_#5_tl } { { {#3}{#4} } }
+  }
+\cs_new_protected:Npn \__reviewable_read_meta:nnnnnnnn #1#2#3#4#5#6#7#8
+  { \seq_gput_right:Nn \g__reviewable_meta_seq { {#1}{#2}{#3}{#4}{#5}{#6}{#7}{#8} } }
+\cs_new_protected:Npn \__reviewable_read_page:nnnnnn #1#2#3#4#5#6
+  { \prop_gput:Nnn \g__reviewable_page_prop {#1} { {#2}{#3}{#4}{#5}{#6} } }
+\cs_new_protected:Npn \__reviewable_read_frame:nnnnnnn #1#2#3#4#5#6#7
+  { \seq_gput_right:Nn \g__reviewable_frame_seq { {#1}{#2}{#3}{#4}{#5}{#6}{#7} } }
+\cs_set_eq:NN \reviewable@pt    \__reviewable_read_pt:nnnnn
+\cs_set_eq:NN \reviewable@meta  \__reviewable_read_meta:nnnnnnnn
+\cs_set_eq:NN \reviewable@page  \__reviewable_read_page:nnnnnn
+\cs_set_eq:NN \reviewable@frame \__reviewable_read_frame:nnnnnnn
+%
+% ---------------------------------------------------------------------------
+% Building the map.
+% ---------------------------------------------------------------------------
+% sp -> bp with two decimals (1 bp = 65781.76 sp, so bp*100 = sp*625/411136;
+% e-TeX computes a*b/c with a double-length intermediate).
+\cs_new:Npn \__reviewable_bp:n #1
+  { \exp_args:Nf \__reviewable_bp_aux:n { \int_eval:n { (#1) * 625 / 411136 } } }
+\cs_new:Npn \__reviewable_bp_aux:n #1
+  {
+    \int_compare:nNnT {#1} < { 0 } { - }
+    \int_div_truncate:nn { \int_abs:n {#1} } { 100 } .
+    \int_compare:nNnT { \int_mod:nn { \int_abs:n {#1} } { 100 } } < { 10 } { 0 }
+    \int_mod:nn { \int_abs:n {#1} } { 100 }
+  }
+% JSON string escaping (backslash, double quote; control characters dropped).
+\cs_new:Npn \__reviewable_json_str:n #1
+  { \str_map_function:nN {#1} \__reviewable_json_char:n }
+\cs_new:Npn \__reviewable_json_char:n #1
+  {
+    \str_if_eq:nnTF {#1} { " } { \c_backslash_str " }
+      {
+        \str_if_eq:eeTF {#1} { \c_backslash_str }
+          { \c_backslash_str \c_backslash_str }
+          { \int_compare:nNnF { `#1 } < { 32 } {#1} }
+      }
+  }
+\cs_generate_variant:Nn \__reviewable_json_str:n { e , V }
+%
+\seq_new:N  \g__reviewable_boxes_seq     % JSON objects (one per box)
+\seq_new:N  \g__reviewable_sources_seq   % JSON strings of the source files
+\seq_new:N  \g__reviewable_files_seq     % the source files
+\prop_new:N \g__reviewable_linecount_prop
+\int_new:N  \l__reviewable_x_int
+\int_new:N  \l__reviewable_xzero_int
+\int_new:N  \l__reviewable_w_int
+\int_new:N  \l__reviewable_tp_int  % top point: page, x, y
+\int_new:N  \l__reviewable_tx_int
+\int_new:N  \l__reviewable_ty_int
+\int_new:N  \l__reviewable_bp_int  % bottom point: page, x, y
+\int_new:N  \l__reviewable_bx_int
+\int_new:N  \l__reviewable_by_int
+\int_new:N  \l__reviewable_hs_int
+\int_new:N  \l__reviewable_lw_int
+\int_new:N  \l__reviewable_tlm_int
+\int_new:N  \l__reviewable_ls_int
+\int_new:N  \l__reviewable_lss_int
+\int_new:N  \l__reviewable_asc_int
+\int_new:N  \l__reviewable_desc_int
+\int_new:N  \l__reviewable_cw_int
+\int_new:N  \l__reviewable_cs_int
+\int_new:N  \l__reviewable_ncols_int
+\int_new:N  \l__reviewable_col_int
+\int_new:N  \l__reviewable_line_int
+\int_new:N  \l__reviewable_lineb_int
+\bool_new:N \l__reviewable_top_bool
+\bool_new:N \l__reviewable_bot_bool
+\bool_new:N \l__reviewable_xzero_bool
+\bool_new:N \l__reviewable_main_bool
+\tl_new:N   \l__reviewable_kind_tl
+\tl_new:N   \l__reviewable_pt_tl
+%
+% Fetch point id/tag into page, x, y integers.
+\prg_new_protected_conditional:Npnn \__reviewable_get_pt:nnNNN #1#2#3#4#5 { T , TF }
+  {
+    \prop_get:NxNTF \g__reviewable_pt_prop { #1/#2 } \l__reviewable_pt_tl
+      {
+        \exp_after:wN \__reviewable_get_pt_aux:nnnNNN \l__reviewable_pt_tl #3#4#5
+        \prg_return_true:
+      }
+      { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \prop_get:NnNTF { Nx }
+\cs_new_protected:Npn \__reviewable_get_pt_aux:nnnNNN #1#2#3#4#5#6
+  { \int_set:Nn #4 {#3} \int_set:Nn #5 {#1} \int_set:Nn #6 {#2} }
+%
+% Page geometry item #2 (1 left, 2 text top, 3 text bottom, 4 text width,
+% 5 y shift) of page #1, or the default #3 when unknown.
+\cs_new:Npn \__reviewable_page_val:nnn #1#2#3
+  {
+    \exp_args:Nf \__reviewable_page_val_aux:nnn
+      { \prop_item:Nf \g__reviewable_page_prop {#1} } {#2} {#3}
+  }
+\cs_generate_variant:Nn \prop_item:Nn { Nf }
+\cs_new:Npn \__reviewable_page_val_aux:nnn #1#2#3
+  { \tl_if_blank:nTF {#1} {#3} { \tl_item:nn {#1} {#2} } }
+%
+% Column index of x value #2 on page #1 (main text columns only).
+\cs_new:Npn \__reviewable_col:nn #1#2
+  {
+    \int_compare:nNnTF \l__reviewable_ncols_int > { 1 }
+      {
+        \int_max:nn { 0 }
+          {
+            \int_min:nn { \l__reviewable_ncols_int - 1 }
+              {
+                \int_div_truncate:nn
+                  {
+                    \int_max:nn { 0 }
+                      {
+                        #2 - \__reviewable_page_val:nnn {#1} { 1 } { 0 }
+                        + \l__reviewable_cs_int / 2
+                      }
+                  }
+                  { \l__reviewable_cw_int + \l__reviewable_cs_int }
+              }
+          }
+      }
+      { 0 }
+  }
+%
+% Nearest recorded point on page #1 above (#2 = up) or below (#2 = down)
+% the y value #3, in the same column as x value #4; the result goes to #5
+% (unchanged when there is none).  Used when a display has a marker for
+% only one of its edges.
+\cs_new_protected:Npn \__reviewable_neighbour:nnnnN #1#2#3#4#5
+  {
+    \tl_if_exist:cT { g__reviewable_onpage_#1_tl }
+      {
+        \int_set:Nn \l__reviewable_col_int { \__reviewable_col:nn {#1} {#4} }
+        \tl_map_inline:cn { g__reviewable_onpage_#1_tl }
+          { \__reviewable_neighbour_aux:nnnNnn {#1} {#2} {#3} #5 ##1 }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_neighbour_aux:nnnNnn #1#2#3#4#5#6
+  {
+    \int_compare:nNnT { \__reviewable_col:nn {#1} {#5} } = \l__reviewable_col_int
+      {
+        \str_if_eq:nnTF {#2} { up }
+          {
+            \bool_lazy_and:nnT
+              { \int_compare_p:nNn {#6} > { #3 + 65536 } }
+              { \int_compare_p:nNn {#6} < {#4} }
+              { \int_set:Nn #4 {#6} }
+          }
+          {
+            \bool_lazy_and:nnT
+              { \int_compare_p:nNn {#6} < { #3 - 65536 } }
+              { \int_compare_p:nNn {#6} > {#4} }
+              { \int_set:Nn #4 {#6} }
+          }
+      }
+  }
+%
+% Number of lines of a source file (cached), for paragraphs that ran past
+% the end of the file they began in.
+\ior_new:N \g__reviewable_ior
+\cs_new_protected:Npn \__reviewable_linecount:nN #1#2
+  {
+    \prop_get:NnNF \g__reviewable_linecount_prop {#1} #2
+      {
+        \int_zero:N \l_tmpa_int
+        \ior_open:NnT \g__reviewable_ior { ./ #1 }
+          {
+            \ior_str_map_inline:Nn \g__reviewable_ior { \int_incr:N \l_tmpa_int }
+            \ior_close:N \g__reviewable_ior
+          }
+        \tl_set:Nx #2 { \int_use:N \l_tmpa_int }
+        \prop_gput:NnV \g__reviewable_linecount_prop {#1} #2
+      }
+  }
+%
+% Emit one box: #1 page, #2 x0, #3 y0, #4 x1, #5 y1 (sp).
+\cs_new_protected:Npn \__reviewable_emit:nnnnn #1#2#3#4#5
+  {
+    \seq_gput_right:Nx \g__reviewable_boxes_seq
+      {
+        \c_left_brace_str
+        "page": #1 ,
+        "x0": \__reviewable_bp:n {#2} ,
+        "y0": \__reviewable_bp:n { \int_min:nn {#3} {#5} } ,
+        "x1": \__reviewable_bp:n {#4} ,
+        "y1": \__reviewable_bp:n { \int_max:nn {#3} {#5} } ,
+        "file": " \__reviewable_json_str:V \l__reviewable_file_tl " ,
+        "line0": \int_use:N \l__reviewable_line_int ,
+        "line1": \int_use:N \l__reviewable_lineb_int ,
+        "kind": " \l__reviewable_kind_tl "
+        \c_right_brace_str
+      }
+  }
+%
+% Extent of display #1: top edge (tp, tx, ty) = bottom of the text line
+% before it (`t' marker); bottom edge (bp, bx, by) = bottom of the display
+% box (`v' marker) or top of the text line after it (`a' marker).  A
+% missing edge comes from the nearest recorded point beyond the known edge
+% in the same column, else from the edge of the text block.  Needs the
+% geometry of the record (\__reviewable_set_geometry:w).
+\int_new:N \l__reviewable_tref_int  % raw y of the marker giving the top
+\int_new:N \l__reviewable_bref_int  % raw y of the marker giving the bottom
+\cs_new_protected:Npn \__reviewable_math_extent:n #1
+  {
+    \bool_set_false:N \l__reviewable_top_bool
+    \bool_set_false:N \l__reviewable_bot_bool
+    \__reviewable_get_pt:nnNNNTF {#1} { t }
+      \l__reviewable_tp_int \l__reviewable_tx_int \l__reviewable_ty_int
+      {
+        \int_set_eq:NN \l__reviewable_tref_int \l__reviewable_ty_int
+        \int_sub:Nn \l__reviewable_ty_int { \l__reviewable_desc_int }
+        \bool_set_true:N \l__reviewable_top_bool
+      }
+      {
+        % `T': bottom of the line before the display (style `v')
+        \__reviewable_get_pt:nnNNNT {#1} { T }
+          \l__reviewable_tp_int \l__reviewable_tx_int \l__reviewable_ty_int
+          {
+            \int_set:Nn \l__reviewable_tref_int
+              { \l__reviewable_ty_int + \l__reviewable_desc_int }
+            \bool_set_true:N \l__reviewable_top_bool
+          }
+      }
+    \__reviewable_get_pt:nnNNNTF {#1} { v }
+      \l__reviewable_bp_int \l__reviewable_bx_int \l__reviewable_by_int
+      {
+        \int_set_eq:NN \l__reviewable_bref_int \l__reviewable_by_int
+        \bool_set_true:N \l__reviewable_bot_bool
+      }
+      {
+        \__reviewable_get_pt:nnNNNT {#1} { a }
+          \l__reviewable_bp_int \l__reviewable_bx_int \l__reviewable_by_int
+          {
+            \int_set_eq:NN \l__reviewable_bref_int \l__reviewable_by_int
+            \int_add:Nn \l__reviewable_by_int { \l__reviewable_asc_int }
+            \bool_set_true:N \l__reviewable_bot_bool
+          }
+      }
+    \bool_if:NTF \l__reviewable_top_bool
+      {
+        \bool_if:NF \l__reviewable_bot_bool
+          {
+            \int_set_eq:NN \l__reviewable_bp_int \l__reviewable_tp_int
+            \int_set_eq:NN \l__reviewable_bx_int \l__reviewable_tx_int
+            \__reviewable_set_columns:n { \int_use:N \l__reviewable_tp_int }
+            \int_set:Nn \l__reviewable_by_int
+              {
+                \__reviewable_page_val:nnn { \int_use:N \l__reviewable_tp_int } { 3 }
+                  { \l__reviewable_ty_int - 2 * \l__reviewable_asc_int }
+                - \l__reviewable_asc_int
+              }
+            \__reviewable_neighbour:nnnnN
+              { \int_use:N \l__reviewable_tp_int } { down }
+              { \int_use:N \l__reviewable_tref_int }
+              { \int_use:N \l__reviewable_tx_int }
+              \l__reviewable_by_int
+            \int_add:Nn \l__reviewable_by_int { \l__reviewable_asc_int }
+            \bool_set_true:N \l__reviewable_bot_bool
+          }
+      }
+      {
+        \bool_if:NT \l__reviewable_bot_bool
+          {
+            \int_set_eq:NN \l__reviewable_tp_int \l__reviewable_bp_int
+            \int_set_eq:NN \l__reviewable_tx_int \l__reviewable_bx_int
+            \__reviewable_set_columns:n { \int_use:N \l__reviewable_bp_int }
+            \int_set:Nn \l__reviewable_ty_int
+              {
+                \__reviewable_page_val:nnn { \int_use:N \l__reviewable_bp_int } { 2 }
+                  { \l__reviewable_by_int + 2 * \l__reviewable_asc_int }
+                + \l__reviewable_desc_int
+              }
+            \__reviewable_neighbour:nnnnN
+              { \int_use:N \l__reviewable_bp_int } { up }
+              { \int_use:N \l__reviewable_bref_int }
+              { \int_use:N \l__reviewable_bx_int }
+              \l__reviewable_ty_int
+            \int_sub:Nn \l__reviewable_ty_int { \l__reviewable_desc_int }
+            \bool_set_true:N \l__reviewable_top_bool
+          }
+      }
+  }
+%
+% One meta record -> boxes.
+\int_new:N  \l__reviewable_fbp_int
+\int_new:N  \l__reviewable_fbx_int
+\int_new:N  \l__reviewable_fby_int
+\bool_new:N \l__reviewable_fbot_bool
+\cs_new_protected:Npn \__reviewable_build:nnnnnnnn #1#2#3#4#5#6#7#8
+  {
+    \tl_set:Nn \l__reviewable_kind_tl {#2}
+    \tl_set:Nn \l__reviewable_file_tl {#3}
+    \int_set:Nn \l__reviewable_line_int {#4}
+    \int_compare:nNnTF {#5} = { 0 }
+      {
+        \__reviewable_linecount:nN {#3} \l__reviewable_tmpb_tl
+        \int_set:Nn \l__reviewable_lineb_int { \l__reviewable_tmpb_tl }
+      }
+      { \int_set:Nn \l__reviewable_lineb_int {#5} }
+    \int_compare:nNnT \l__reviewable_lineb_int < \l__reviewable_line_int
+      { \int_set_eq:NN \l__reviewable_lineb_int \l__reviewable_line_int }
+    \__reviewable_set_geometry:w #8 \q_stop
+    \bool_set_false:N \l__reviewable_xzero_bool
+    \str_if_eq:nnTF {#2} { para }
+      {
+        % bottom: end marker, or the bottom of the display it ends with
+        \int_compare:nNnTF {#7} = { 0 }
+          {
+            \__reviewable_get_pt:nnNNNTF {#1} { e }
+              \l__reviewable_fbp_int \l__reviewable_fbx_int \l__reviewable_fby_int
+              {
+                \int_sub:Nn \l__reviewable_fby_int { \l__reviewable_desc_int }
+                \bool_set_true:N \l__reviewable_fbot_bool
+              }
+              {
+                % `E': bottom of the last line (style `v')
+                \__reviewable_get_pt:nnNNNTF {#1} { E }
+                  \l__reviewable_fbp_int \l__reviewable_fbx_int \l__reviewable_fby_int
+                  { \bool_set_true:N \l__reviewable_fbot_bool }
+                  { \bool_set_false:N \l__reviewable_fbot_bool }
+              }
+          }
+          {
+            \__reviewable_math_extent:n {#7}
+            \int_set_eq:NN \l__reviewable_fbp_int \l__reviewable_bp_int
+            \int_set_eq:NN \l__reviewable_fbx_int \l__reviewable_bx_int
+            \int_set_eq:NN \l__reviewable_fby_int \l__reviewable_by_int
+            \bool_set_eq:NN \l__reviewable_fbot_bool \l__reviewable_bot_bool
+          }
+        % top: begin marker, or the top of the display it begins with
+        \int_compare:nNnTF {#6} = { 0 }
+          {
+            \__reviewable_get_pt:nnNNNTF {#1} { b }
+              \l__reviewable_tp_int \l__reviewable_tx_int \l__reviewable_ty_int
+              {
+                \bool_set_true:N \l__reviewable_top_bool
+                % Inside boxes (minipage, parbox, ...) the begin marker gives
+                % the left edge; in the main text column the column geometry
+                % does (not affected by protrusion or stretchable \leftskip).
+                \bool_lazy_and:nnT
+                  { \int_compare_p:nNn \l__reviewable_lss_int = { 0 } }
+                  { ! \l__reviewable_main_bool }
+                  {
+                    \int_set:Nn \l__reviewable_xzero_int
+                      { \l__reviewable_tx_int - \l__reviewable_ls_int }
+                    \bool_set_true:N \l__reviewable_xzero_bool
+                  }
+                \int_add:Nn \l__reviewable_ty_int { \l__reviewable_asc_int }
+              }
+              {
+                % `B': bottom of the first line, x = left edge of the
+                % enclosing vertical list (style `v')
+                \__reviewable_get_pt:nnNNNTF {#1} { B }
+                  \l__reviewable_tp_int \l__reviewable_tx_int \l__reviewable_ty_int
+                  {
+                    \bool_set_true:N \l__reviewable_top_bool
+                    \bool_if:NF \l__reviewable_main_bool
+                      {
+                        \int_set:Nn \l__reviewable_xzero_int
+                          { \l__reviewable_tx_int + \l__reviewable_tlm_int }
+                        \bool_set_true:N \l__reviewable_xzero_bool
+                      }
+                    \int_add:Nn \l__reviewable_ty_int
+                      { \l__reviewable_asc_int + \l__reviewable_desc_int }
+                  }
+                  { \bool_set_false:N \l__reviewable_top_bool }
+              }
+          }
+          { \__reviewable_math_extent:n {#6} }
+        \int_set_eq:NN \l__reviewable_bp_int \l__reviewable_fbp_int
+        \int_set_eq:NN \l__reviewable_bx_int \l__reviewable_fbx_int
+        \int_set_eq:NN \l__reviewable_by_int \l__reviewable_fby_int
+        \bool_set_eq:NN \l__reviewable_bot_bool \l__reviewable_fbot_bool
+        % only the top known (the end was not recorded): down to the next
+        % recorded position in the column, at least the first line
+        \bool_if:NTF \l__reviewable_top_bool
+          {
+            \bool_if:NF \l__reviewable_bot_bool
+              {
+                \int_set_eq:NN \l__reviewable_bp_int \l__reviewable_tp_int
+                \int_set_eq:NN \l__reviewable_bx_int \l__reviewable_tx_int
+                \__reviewable_set_columns:n { \int_use:N \l__reviewable_tp_int }
+                \int_set:Nn \l__reviewable_by_int
+                  {
+                    \__reviewable_page_val:nnn { \int_use:N \l__reviewable_tp_int } { 3 }
+                      { \l__reviewable_ty_int - 2 * \l__reviewable_asc_int }
+                    - \l__reviewable_asc_int
+                  }
+                \__reviewable_neighbour:nnnnN
+                  { \int_use:N \l__reviewable_tp_int } { down }
+                  { \int_eval:n { \l__reviewable_ty_int - \l__reviewable_asc_int } }
+                  { \int_use:N \l__reviewable_tx_int }
+                  \l__reviewable_by_int
+                \int_set:Nn \l__reviewable_by_int
+                  {
+                    \int_min:nn
+                      { \l__reviewable_by_int + \l__reviewable_asc_int }
+                      { \l__reviewable_ty_int - \l__reviewable_asc_int - \l__reviewable_desc_int }
+                  }
+                \bool_set_true:N \l__reviewable_bot_bool
+              }
+          }
+          {
+            \bool_if:NT \l__reviewable_bot_bool
+              {
+                \int_set_eq:NN \l__reviewable_tp_int \l__reviewable_bp_int
+                \int_set_eq:NN \l__reviewable_tx_int \l__reviewable_bx_int
+                \int_set:Nn \l__reviewable_ty_int
+                  { \l__reviewable_by_int + \l__reviewable_asc_int + \l__reviewable_desc_int }
+                \bool_set_true:N \l__reviewable_top_bool
+              }
+          }
+      }
+      {
+        \__reviewable_math_extent:n {#1}
+        % x from the \vadjust marker: left edge of the enclosing vertical list
+        \__reviewable_get_pt:nnNNNT {#1} { v }
+          \l_tmpa_int \l__reviewable_x_int \l_tmpb_int
+          {
+            \int_set:Nn \l__reviewable_xzero_int
+              { \l__reviewable_x_int + \l__reviewable_tlm_int }
+            \bool_set_true:N \l__reviewable_xzero_bool
+          }
+      }
+    \bool_lazy_and:nnT { \l__reviewable_top_bool } { \l__reviewable_bot_bool }
+      { \__reviewable_segments: }
+  }
+\cs_new_protected:Npn \__reviewable_set_geometry:w #1,#2,#3,#4,#5,#6,#7,#8,#9 \q_stop
+  {
+    \int_set:Nn \l__reviewable_hs_int {#1}
+    \int_set:Nn \l__reviewable_lw_int {#2}
+    \int_set:Nn \l__reviewable_tlm_int {#3}
+    \int_set:Nn \l__reviewable_ls_int {#4}
+    \int_set:Nn \l__reviewable_lss_int {#5}
+    \int_set:Nn \l__reviewable_asc_int {#6}
+    \int_set:Nn \l__reviewable_desc_int {#7}
+    \int_set:Nn \l__reviewable_cw_int {#8}
+    \int_set:Nn \l__reviewable_cs_int {#9}
+    % box width: \linewidth when sensible, else what is left of \hsize
+    \int_set:Nn \l__reviewable_w_int { \l__reviewable_hs_int - \l__reviewable_tlm_int }
+    \bool_lazy_and:nnT
+      { \int_compare_p:nNn \l__reviewable_lw_int > { 0 } }
+      { \int_compare_p:nNn \l__reviewable_lw_int < { \l__reviewable_w_int + 65536 } }
+      { \int_set_eq:NN \l__reviewable_w_int \l__reviewable_lw_int }
+    % main text column (or a float or footnote in it)?
+    \bool_set:Nn \l__reviewable_main_bool
+      {
+        \int_compare_p:nNn
+          { \int_abs:n { \l__reviewable_hs_int - \l__reviewable_cw_int } } < { 65536 }
+      }
+  }
+% Number of text columns on page #1 (1 unless the text is in columns).
+\cs_new_protected:Npn \__reviewable_set_columns:n #1
+  {
+    \int_set:Nn \l__reviewable_ncols_int { 1 }
+    \bool_if:NT \l__reviewable_main_bool
+      {
+        \int_set:Nn \l_tmpa_int
+          { \__reviewable_page_val:nnn {#1} { 4 } { \l__reviewable_cw_int } }
+        \int_compare:nNnT \l__reviewable_cw_int < { \l_tmpa_int - 65536 }
+          {
+            \int_set:Nn \l__reviewable_ncols_int
+              {
+                \int_div_round:nn
+                  { \l_tmpa_int + \l__reviewable_cs_int }
+                  { \l__reviewable_cw_int + \l__reviewable_cs_int }
+              }
+            \int_compare:nNnT \l__reviewable_ncols_int < { 1 }
+              { \int_set:Nn \l__reviewable_ncols_int { 1 } }
+          }
+      }
+  }
+% Split the range top point -> bottom point into boxes per page/column.
+\int_new:N \l__reviewable_col_top_int
+\int_new:N \l__reviewable_col_bot_int
+\cs_new_protected:Npn \__reviewable_segments:
+  {
+    \__reviewable_set_columns:n { \int_use:N \l__reviewable_tp_int }
+    \int_set:Nn \l__reviewable_col_top_int
+      { \__reviewable_col:nn { \int_use:N \l__reviewable_tp_int } { \l__reviewable_tx_int } }
+    \int_set:Nn \l__reviewable_col_bot_int
+      { \__reviewable_col:nn { \int_use:N \l__reviewable_bp_int } { \l__reviewable_bx_int } }
+    % left edge in the top point's column
+    \bool_if:NF \l__reviewable_xzero_bool
+      {
+        \bool_if:NTF \l__reviewable_main_bool
+          {
+            \int_set:Nn \l__reviewable_xzero_int
+              {
+                \__reviewable_page_val:nnn { \int_use:N \l__reviewable_tp_int } { 1 }
+                  { \l__reviewable_tx_int }
+                + \l__reviewable_col_top_int * ( \l__reviewable_cw_int + \l__reviewable_cs_int )
+                + \l__reviewable_tlm_int
+              }
+          }
+          { \int_set_eq:NN \l__reviewable_xzero_int \l__reviewable_tx_int }
+      }
+    % number of column steps from the top point to the bottom point
+    \int_set:Nn \l__reviewable_x_int
+      {
+        ( \l__reviewable_bp_int - \l__reviewable_tp_int ) * \l__reviewable_ncols_int
+        + \l__reviewable_col_bot_int - \l__reviewable_col_top_int
+      }
+    \int_compare:nNnTF \l__reviewable_x_int = { 0 }
+      {
+        \__reviewable_emit:nnnnn
+          { \int_use:N \l__reviewable_tp_int }
+          { \int_use:N \l__reviewable_xzero_int }
+          { \int_use:N \l__reviewable_by_int }
+          { \int_eval:n { \l__reviewable_xzero_int + \l__reviewable_w_int } }
+          { \int_use:N \l__reviewable_ty_int }
+      }
+      {
+        \bool_lazy_or:nnTF
+          { \int_compare_p:nNn \l__reviewable_x_int < { 0 } }
+          { \int_compare_p:nNn \l__reviewable_x_int > { 200 } }
+          { % inconsistent: keep the first line only
+            \__reviewable_emit:nnnnn
+              { \int_use:N \l__reviewable_tp_int }
+              { \int_use:N \l__reviewable_xzero_int }
+              {
+                \int_eval:n
+                  { \l__reviewable_ty_int - \l__reviewable_asc_int - \l__reviewable_desc_int }
+              }
+              { \int_eval:n { \l__reviewable_xzero_int + \l__reviewable_w_int } }
+              { \int_use:N \l__reviewable_ty_int }
+          }
+          {
+            \int_step_inline:nnn { 0 } { \l__reviewable_x_int }
+              {
+                \__reviewable_segment:xxx
+                  {
+                    \int_eval:n
+                      {
+                        \l__reviewable_tp_int
+                        + \int_div_truncate:nn
+                            { \l__reviewable_col_top_int + ##1 } { \l__reviewable_ncols_int }
+                      }
+                  }
+                  {
+                    \int_mod:nn
+                      { \l__reviewable_col_top_int + ##1 } { \l__reviewable_ncols_int }
+                  }
+                  {
+                    \int_compare:nNnTF {##1} = { 0 } { 1 }
+                      { \int_compare:nNnTF {##1} = \l__reviewable_x_int { 2 } { 0 } }
+                  }
+              }
+          }
+      }
+  }
+% #1 page, #2 column, #3 position (1 first, 2 last, 0 in between)
+\cs_new_protected:Npn \__reviewable_segment:nnn #1#2#3
+  {
+    \__reviewable_emit:nnnnn {#1}
+      {
+        \int_eval:n
+          {
+            \l__reviewable_xzero_int + ( #2 - \l__reviewable_col_top_int )
+            * ( \l__reviewable_cw_int + \l__reviewable_cs_int )
+          }
+      }
+      {
+        \int_compare:nNnTF {#3} = { 2 }
+          { \int_use:N \l__reviewable_by_int }
+          { \__reviewable_page_val:nnn {#1} { 3 } { \l__reviewable_by_int } }
+      }
+      {
+        \int_eval:n
+          {
+            \l__reviewable_xzero_int + ( #2 - \l__reviewable_col_top_int )
+            * ( \l__reviewable_cw_int + \l__reviewable_cs_int ) + \l__reviewable_w_int
+          }
+      }
+      {
+        \int_compare:nNnTF {#3} = { 1 }
+          { \int_use:N \l__reviewable_ty_int }
+          { \__reviewable_page_val:nnn {#1} { 2 } { \l__reviewable_ty_int } }
+      }
+  }
+\cs_generate_variant:Nn \__reviewable_segment:nnn { xxx }
+%
+% beamer frame record: {page}{id}{file}{line0}{line1}{width}{height}
+\cs_new_protected:Npn \__reviewable_build_frame:nnnnnnn #1#2#3#4#5#6#7
+  {
+    \tl_if_empty:nF {#3}
+      {
+        \tl_set:Nn \l__reviewable_kind_tl { frame }
+        \tl_set:Nn \l__reviewable_file_tl {#3}
+        \int_set:Nn \l__reviewable_line_int {#4}
+        \int_set:Nn \l__reviewable_lineb_int { \int_max:nn {#4} {#5} }
+        \__reviewable_emit:nnnnn {#1} { 0 } { 0 } {#6} {#7}
+      }
+  }
+%
+% Write `\jobname-reviewable-map.json' and attach it (and the sources).
+\iow_new:N \g__reviewable_iow
+\str_const:Nx \c__reviewable_map_file_str { \c_sys_jobname_str -reviewable-map.json }
+\cs_new_protected:Npn \__reviewable_write_map:
+  {
+    \seq_map_inline:Nn \g__reviewable_meta_seq
+      { \__reviewable_build:nnnnnnnn ##1 }
+    \seq_map_inline:Nn \g__reviewable_frame_seq
+      { \__reviewable_build_frame:nnnnnnn ##1 }
+    % sources: every file that occurs in a record, in order of appearance
+    \seq_map_inline:Nn \g__reviewable_meta_seq
+      { \__reviewable_add_source:nnnnnnnn ##1 }
+    \seq_map_inline:Nn \g__reviewable_frame_seq
+      { \__reviewable_add_source:nnnnnnnn ##1 { } }
+    \iow_open:Nn \g__reviewable_iow { \c__reviewable_map_file_str }
+    \iow_now:Nx \g__reviewable_iow
+      {
+        \c_left_brace_str "reviewable":1,
+        "doc":"
+          \__reviewable_json_str:e
+            {
+              \tl_if_blank:VTF \reviewable@doc
+                { \c_sys_jobname_str }
+                { \text_purify:n { \reviewable@doc } }
+            }
+        ",
+        \tl_if_blank:VF \reviewable@version
+          {
+            "version":"
+              \__reviewable_json_str:e { \text_purify:n { \reviewable@version } }
+            ",
+          }
+        "granularity":"paragraph",
+        "boxes":[
+      }
+    \int_zero:N \l_tmpa_int
+    \int_set:Nn \l_tmpb_int { \seq_count:N \g__reviewable_boxes_seq }
+    \seq_map_inline:Nn \g__reviewable_boxes_seq
+      {
+        \int_incr:N \l_tmpa_int
+        \iow_now:Nx \g__reviewable_iow
+          { ##1 \int_compare:nNnT \l_tmpa_int < \l_tmpb_int { , } }
+      }
+    \str_if_eq:VnTF \l__reviewable_source_str { embed }
+      {
+        \iow_now:Nx \g__reviewable_iow
+          {
+            ],"sources":[
+            \seq_use:Nn \g__reviewable_sources_seq { , }
+            ] \c_right_brace_str
+          }
+      }
+      { \iow_now:Nx \g__reviewable_iow { ] \c_right_brace_str } }
+    \iow_close:N \g__reviewable_iow
+    \__reviewable_attach:Vnn \c__reviewable_map_file_str { reviewable-map.json }
+      { application/json }
+    \str_if_eq:VnT \l__reviewable_source_str { embed }
+      {
+        \seq_map_inline:Nn \g__reviewable_files_seq
+          { \__reviewable_attach:nnn {##1} {##1} { text/x-tex } }
+      }
+    \__reviewable_xetex_flush:
+  }
+\cs_new_protected:Npn \__reviewable_add_source:nnnnnnnn #1#2#3#4#5#6#7#8
+  {
+    \tl_if_empty:nF {#3}
+      {
+        \seq_if_in:NnF \g__reviewable_files_seq {#3}
+          {
+            \seq_gput_right:Nn \g__reviewable_files_seq {#3}
+            \seq_gput_right:Nx \g__reviewable_sources_seq
+              { " \__reviewable_json_str:n {#3} " }
+          }
+      }
+  }
+% Attach file #1 under the name #2 (MIME type #3, e.g. application/json).
+% Three back ends, all producing an entry in the Catalog's /Names
+% /EmbeddedFiles name tree (the only form pdf.js' getAttachments() reads):
+%  * \DocumentMetadata (PDF management active): l3pdffile + pdfmanagement;
+%  * pdfTeX and LuaTeX: embedfile;
+%  * XeTeX: embedfile does not support xdvipdfmx, so the objects are created
+%    with dvipdfmx specials placed on the first page (shipout/firstpage).
+\int_new:N \g__reviewable_attach_int
+\seq_new:N \g__reviewable_xattach_seq   % {name}{file}{mime} (XeTeX)
+\cs_new_protected:Npn \__reviewable_attach:nnn #1#2#3
+  {
+    \file_if_exist:nT {#1}
+      {
+        \bool_if:NTF \g__reviewable_ltpdf_bool
+          {
+            \int_gincr:N \g__reviewable_attach_int
+            \group_begin:
+              \exp_args:Nnnx \pdfdict_put:nnn { l_pdffile } { Subtype }
+                { / \__reviewable_pdf_name:n {#3} }
+              \exp_args:Nnnx \pdffile_embed_file:nnn {#1} {#2}
+                { reviewable/file/ \int_use:N \g__reviewable_attach_int }
+            \group_end:
+            \pdfmanagement_add:nxx { Catalog / Names / EmbeddedFiles } {#2}
+              {
+                \pdf_object_ref:n
+                  { reviewable/file/ \int_use:N \g__reviewable_attach_int }
+              }
+          }
+          {
+            \sys_if_engine_xetex:TF
+              { \seq_gput_right:Nn \g__reviewable_xattach_seq { {#2} {#1} {#3} } }
+              { \embedfile [ filespec = {#2} , mimetype = {#3} ] {#1} }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__reviewable_attach:nnn { V }
+% PDF name and string escaping (file names and MIME types are ASCII here).
+\cs_new:Npn \__reviewable_pdf_name:n #1
+  { \str_map_function:nN {#1} \__reviewable_pdf_name_char:n }
+\cs_new:Npn \__reviewable_pdf_name_char:n #1
+  {
+    \str_if_eq:nnTF {#1} { / } { \c_hash_str 2F }
+      { \str_if_eq:nnTF {#1} { ~ } { \c_hash_str 20 } {#1} }
+  }
+\cs_new:Npn \__reviewable_pdf_str:n #1
+  { \str_map_function:nN {#1} \__reviewable_pdf_str_char:n }
+\cs_new:Npn \__reviewable_pdf_str_char:n #1
+  {
+    \str_case:nnF {#1}
+      {
+        { ( } { \c_backslash_str ( }
+        { ) } { \c_backslash_str ) }
+      }
+      {#1}
+  }
+% XeTeX: write the collected attachments on the first page.  Names in a name
+% tree must be sorted.
+\tl_new:N \l__reviewable_specials_tl
+\tl_new:N \l__reviewable_names_tl
+\cs_new_protected:Npn \__reviewable_xetex_flush:
+  {
+    \seq_if_empty:NF \g__reviewable_xattach_seq
+      {
+        \seq_gsort:Nn \g__reviewable_xattach_seq
+          {
+            \str_compare:eNeTF { \use_i:nnn ##1 } > { \use_i:nnn ##2 }
+              { \sort_return_swapped: } { \sort_return_same: }
+          }
+        \tl_clear:N \l__reviewable_specials_tl
+        \tl_clear:N \l__reviewable_names_tl
+        \int_zero:N \l_tmpa_int
+        \seq_map_inline:Nn \g__reviewable_xattach_seq
+          {
+            \int_incr:N \l_tmpa_int
+            \__reviewable_xetex_entry:Vnnn \l_tmpa_int ##1
+          }
+        \tl_put_right:Nx \l__reviewable_specials_tl
+          {
+            \tex_special:D
+              { pdf:obj~@reviewable@names~<</Names~[ \l__reviewable_names_tl ]>> }
+            \tex_special:D
+              { pdf:put~@names~<</EmbeddedFiles~@reviewable@names>> }
+          }
+        \exp_args:Nnno \hook_gput_code:nnn { shipout/firstpage } { reviewable }
+          { \l__reviewable_specials_tl }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_xetex_entry:nnnn #1#2#3#4
+  {
+    \tl_put_right:Nx \l__reviewable_specials_tl
+      {
+        \tex_special:D
+          {
+            pdf:fstream~@reviewable@f#1~( \__reviewable_pdf_str:n {#3} )~
+            <</Type~/EmbeddedFile~/Subtype~/ \__reviewable_pdf_name:n {#4} >>
+          }
+        \tex_special:D
+          {
+            pdf:obj~@reviewable@s#1~
+            <</Type~/Filespec~/F~( \__reviewable_pdf_str:n {#2} )~
+              /UF~( \__reviewable_pdf_str:n {#2} )~/EF~<</F~@reviewable@f#1>>>>
+          }
+      }
+    \tl_put_right:Nx \l__reviewable_names_tl
+      { ( \__reviewable_pdf_str:n {#2} )~@reviewable@s#1~ }
+  }
+\cs_generate_variant:Nn \__reviewable_xetex_entry:nnnn { V }
+\cs_generate_variant:Nn \str_compare:nNnTF { eNe }
+%
+% ---------------------------------------------------------------------------
+% Wiring.
+% ---------------------------------------------------------------------------
+\hook_gput_code:nnn { para/begin }  { reviewable } { \__reviewable_para_begin: }
+\hook_gput_code:nnn { para/end }    { reviewable } { \__reviewable_para_end: }
+\hook_gput_code:nnn { file/before } { reviewable } { \__reviewable_file_before: }
+\hook_gput_code:nnn { file/after }  { reviewable } { \__reviewable_file_after: }
+\hook_gput_code:nnn { shipout }     { reviewable } { \__reviewable_shipout: }
+% XeTeX with \pdfpageheight = 0 (no hyperref, geometry, ...): xdvipdfmx
+% then uses its default paper size for the PDF page, which TeX does not
+% know.  TeX Live keeps it in sync with pdfTeX's default (`tlmgr paper'),
+% stored in pdftexconfig.tex; read it from there (A4 if not found).
+\dim_new:N \g__reviewable_xdv_height_dim
+\sys_if_engine_xetex:T
+  {
+    \hook_gput_code:nnn { begindocument/end } { reviewable }
+      {
+        \int_compare:nNnT { \__reviewable_page_height: } = { 0 }
+          {
+            \__reviewable_xdv_height:
+            \hook_gput_code:nnn { shipout/background } { reviewable }
+              { \__reviewable_corner: }
+          }
+      }
+  }
+\cs_new_protected:Npn \__reviewable_xdv_height:
+  {
+    \dim_gset:Nn \g__reviewable_xdv_height_dim { 297 mm }
+    \ior_open:NnT \g__reviewable_ior { pdftexconfig.tex }
+      {
+        \ior_str_map_inline:Nn \g__reviewable_ior
+          {
+            \tl_set:Nn \l__reviewable_tmpb_tl {##1}
+            \exp_args:NV \__reviewable_xdv_height_aux:n \l__reviewable_tmpb_tl
+          }
+        \ior_close:N \g__reviewable_ior
+      }
+  }
+\cs_new_protected:Npn \__reviewable_xdv_height_aux:n #1
+  {
+    \regex_match:nnT { \A \s* \\pdfpageheight \b } {#1}
+      {
+        \regex_extract_once:nnNT
+          { ([0-9.]+) \s* (?:true)? \s* (mm|cm|in|pt|bp) }
+          {#1} \l_tmpa_seq
+          {
+            \dim_gset:Nn \g__reviewable_xdv_height_dim
+              { \seq_item:Nn \l_tmpa_seq { 2 } \seq_item:Nn \l_tmpa_seq { 3 } }
+          }
+      }
+  }
+\clist_map_inline:Nn \c__reviewable_math_envs_clist
+  {
+    \hook_gput_code:nnn { env/#1/before } { reviewable }
+      {
+        \__reviewable_if_rec:T
+          { \tl_gset:Nx \g__reviewable_envline_tl { \int_use:N \tex_inputlineno:D } }
+      }
+  }
+\bool_if:NT \g__reviewable_beamer_bool
+  {
+    \hook_gput_code:nnn { env/frame/before } { reviewable } { \__reviewable_frame_env: }
+    \hook_gput_code:nnn { env/beamer@frameslide/begin } { reviewable }
+      { \__reviewable_slide_begin: }
+    \hook_gput_code:nnn { env/beamer@frameslide/end } { reviewable }
+      { \__reviewable_slide_end: }
+  }
+%
+\hook_gput_code:nnn { begindocument/end } { reviewable }
+  {
+    \legacy_if:nTF { @filesw }
+      {
+        % The previous run's records have been read: build the map and
+        % switch the readers off (the aux file is read again at the end).
+        \cs_set_eq:NN \reviewable@pt    \use_none:nnnnn
+        \cs_set_eq:NN \reviewable@meta  \use_none:nnnnnnnn
+        \cs_set_eq:NN \reviewable@page  \use_none:nnnnnn
+        \cs_set_eq:NN \reviewable@frame \use_none:nnnnnnn
+        \cs_set_eq:NN \reviewable@corner \use_none:nn
+        \__reviewable_write_map:
+        % keep the aux file loadable without the package
+        \iow_now:Nx \@auxout
+          {
+            \token_to_str:N \providecommand \token_to_str:N \reviewable@pt [5] { }
+            \token_to_str:N \providecommand \token_to_str:N \reviewable@meta [8] { }
+            \token_to_str:N \providecommand \token_to_str:N \reviewable@page [6] { }
+            \token_to_str:N \providecommand \token_to_str:N \reviewable@frame [7] { }
+            \token_to_str:N \providecommand \token_to_str:N \reviewable@corner [2] { }
+          }
+        % start recording
+        \__reviewable_classify_current:N \l__reviewable_file_tl
+        \tl_gset_eq:NN \g__reviewable_curfile_tl \l__reviewable_file_tl
+        \bool_gset_true:N \g__reviewable_rec_bool
+        % box depth for pairing `para/begin' and `para/end'
+        \tex_everyvbox:D \exp_after:wN
+          { \exp_after:wN \__reviewable_vbox_begin: \tex_the:D \tex_everyvbox:D }
+        % nothing is recorded inside the output routine
+        \tex_output:D \exp_after:wN
+          { \exp_after:wN \__reviewable_in_output: \tex_the:D \tex_output:D }
+        \__reviewable_patch_raw_input:
+        \bool_if:NF \g__reviewable_beamer_bool { \__reviewable_patch_displays: }
+      }
+      { \PackageInfo { reviewable } { \token_to_str:N \nofiles :~ nothing~ recorded } }
+  }
+\cs_new_protected:Npn \__reviewable_in_output:
+  { \bool_set_true:N \l__reviewable_inoutput_bool }
+\cs_new_protected:Npn \__reviewable_patch_displays:
+  {
+    \tex_everydisplay:D \exp_after:wN
+      { \tex_the:D \tex_everydisplay:D \__reviewable_everydisplay: }
+    \cs_if_exist:NT \dollardollar@begin
+      {
+        \cs_set:Npx \dollardollar@begin
+          { \exp_not:N \__reviewable_dd_begin: \exp_not:o { \dollardollar@begin } }
+        \cs_set:Npx \dollardollar@end
+          { \exp_not:o { \dollardollar@end } \exp_not:N \__reviewable_dd_after: }
+      }
+    % The kernel's \[ uses a literal $$ (no \dollardollar@begin); wrap it
+    % unless a package (e.g. amsmath) has replaced it.
+    \cs_if_exist:cT { [ ~ }
+      {
+        \exp_args:Nxx \str_if_in:nnT
+          { \cs_meaning:c { [ ~ } } { \tl_to_str:n { .6\linewidth } }
+          {
+            \cs_set_eq:cc { __reviewable_kernel_bracket: } { [ ~ }
+            \cs_set_protected:cpn { [ ~ }
+              {
+                \bool_gset_true:N \g__reviewable_plaindisplay_bool
+                \__reviewable_dd_begin:
+                \use:c { __reviewable_kernel_bracket: }
+              }
+          }
+      }
+  }
+%
+\ExplSyntaxOff
+\endinput

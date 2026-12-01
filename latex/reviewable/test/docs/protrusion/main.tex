@@ -1,0 +1,26 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{reviewable} %REVIEWABLE
+
+\begin{document}
+\section{Protrusion}
+The first paragraph after a heading starts with a capital T, which
+protrudes into the margin; its indentation box is removed by the heading.
+
+\noindent ``Quotes at the start of a \texttt{noindent} paragraph'' protrude
+too. The markers must not change where the first character of a line is
+placed, with any engine.
+
+\noindent 1 digit at the start of a line, then some more words to wrap
+the paragraph onto a second line of output text for good measure.
+\begin{equation}
+  a + b = c
+\end{equation}
+and the paragraph continues after the display.
+
+{\centering ``A centred line'' with protrusion at both ends.\par}
+
+\input{chapters/part}
+\end{document}

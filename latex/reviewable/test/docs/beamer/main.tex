@@ -1,0 +1,26 @@
+\documentclass[aspectratio=169]{beamer}
+\usepackage{reviewable} %REVIEWABLE
+\title{Reviewable Slides}
+\author{Test Author}
+\date{1 December 2026}
+
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{First Frame}
+  \begin{itemize}
+    \item One point on the first frame.
+    \item Another point with an equation \(a^2+b^2=c^2\).
+  \end{itemize}
+\end{frame}
+
+\input{chapters/slides}
+
+\begin{frame}[fragile]{Fragile Frame}
+\begin{verbatim}
+verbatim text in a fragile frame
+\end{verbatim}
+\end{frame}
+\end{document}

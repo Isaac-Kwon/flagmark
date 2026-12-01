@@ -1,0 +1,68 @@
+\section{Many constructs}
+A paragraph with a margin note.\marginpar{A margin note that is a
+paragraph in a narrow box.} The text goes on and cites~\cite{a,b}.
+
+\begin{theorem}
+Every theorem body is ordinary text in a list environment; the stress
+sentence of the theorem is quoted from here.
+\end{theorem}
+
+\begin{proof}
+The proof ends with a box at the right margin.
+\end{proof}
+
+\paragraph{Run-in heading} A paragraph that starts with a run-in heading
+and continues on the same line as the heading text.
+
+\begin{minipage}{0.45\linewidth}
+A minipage paragraph with a footnote.\footnote{Minipage footnote.}
+\end{minipage}\hfill
+\begin{minipage}{0.45\linewidth}
+\centering A centred minipage paragraph.
+\end{minipage}
+
+\begin{tabularx}{\linewidth}{lX}
+Cell & A tabularx X column whose paragraph is typeset several times while
+the column width is being determined, which must not confuse the map.\\
+\end{tabularx}
+
+\begin{multicols}{2}
+Text in two columns produced by multicol. Lorem ipsum dolor sit amet,
+consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et
+dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation
+ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure
+dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat
+nulla pariatur.
+\end{multicols}
+
+\begin{verbatim}
+verbatim lines are not paragraphs
+\end{verbatim}
+
+\begin{enumerate}
+  \item First item.
+  \item \begin{equation}
+      x = \frac{1}{2}
+    \end{equation}
+  \item[] An item without a label.
+\end{enumerate}
+
+\noindent\begin{tabular}{|c|}\hline A \\\hline\end{tabular}
+
+\begin{align*}
+  a &= 1 & b &= 2
+\end{align*}
+\begin{multline}
+  x + y + z \\
+  = 3
+\end{multline}
+Text right after two consecutive displays.
+
+$$ \text{a plain TeX display} $$
+
+\section{Second}
+\begin{equation}
+  \text{display directly after a heading}
+\end{equation}
+
+Last paragraph.

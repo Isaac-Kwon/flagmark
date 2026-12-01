@@ -1,0 +1,24 @@
+\documentclass[twoside]{report}
+\usepackage{amsmath,amsthm}
+\usepackage{tabularx}
+\usepackage{multicol}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{reviewable} %REVIEWABLE
+\pagestyle{fancy}
+\fancyhead[LE,RO]{\parbox[b]{4cm}{A header in a parbox with a paragraph}}
+\newtheorem{theorem}{Theorem}
+
+\begin{document}
+\tableofcontents
+
+\chapter{Stress}
+\input{chapters/stress}
+
+\begin{thebibliography}{9}
+\bibitem{a} A. Author, \emph{A Book}, Publisher, 2026.
+\bibitem{b} B. Author, \emph{Another Book with a long title that wraps onto
+  a second line of the bibliography}, Publisher, 2026.
+\end{thebibliography}
+\end{document}
