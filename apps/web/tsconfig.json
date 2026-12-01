@@ -2,8 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "types": ["vite/client"],
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "node"],
     "paths": { "@pdf-reviewer/core": ["../../packages/core/src/index.ts"] }
   },
-  "include": ["src", "test", "vite.config.ts"]
+  "include": ["src", "test", "build", "vite.config.ts"]
 }

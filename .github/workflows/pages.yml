@@ -1,0 +1,48 @@
+name: Deploy to GitHub Pages
+
+# NOTE: Pages is deployed through Actions for now. Spec 12.6 describes an additive `gh-pages` branch
+# deploy (old hashed files must survive for windows on an older version); that may replace this in C2.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          BASE_PATH: /pdf-reviewer/
+      # Served at https://<owner>.github.io/pdf-reviewer/ (and the owner's custom domain); the repo
+      # itself needs no CNAME. .nojekyll comes from apps/web/public.
+      # The artifact root is dist/, which is published under the repo's /pdf-reviewer/ path.
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
