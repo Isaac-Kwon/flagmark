@@ -311,6 +311,8 @@ test.describe("iPhone 15 (phone layout)", () => {
     expect(b.y).toBe(0);
     const pdf = await box(page.locator(".pane--pdf"));
     expect(Math.abs(pdf.y - (b.y + b.height))).toBeLessThan(2);
+    // Home Screen app: opaque status bar (a translucent one gets a frosted band drawn over the page on iOS 26/27).
+    await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute("content", "black");
     // Opaque in every UI style and theme: iOS treats a translucent top bar as content and frosts it.
     for (const style of ["professional", "fancy", "minimal"]) {
       for (const theme of ["light", "dark"]) {

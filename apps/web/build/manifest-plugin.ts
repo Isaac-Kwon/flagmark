@@ -46,7 +46,10 @@ export function manifestPlugin(base: string): Plugin {
         { tag: "meta", attrs: { name: "mobile-web-app-capable", content: "yes" }, injectTo: "head" },
         { tag: "meta", attrs: { name: "apple-mobile-web-app-capable", content: "yes" }, injectTo: "head" },
         { tag: "meta", attrs: { name: "apple-mobile-web-app-title", content: "PDF Reviewer" }, injectTo: "head" },
-        { tag: "meta", attrs: { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" }, injectTo: "head" },
+        // "black" (opaque), not "black-translucent": with the page running under a translucent status bar, iOS 26/27
+        // Home Screen apps draw a frosted band over the top of the page (WebKit bug 301994) that no CSS can cover.
+        // iOS reads this at install time: an installed app picks up a change only after it is removed and re-added.
+        { tag: "meta", attrs: { name: "apple-mobile-web-app-status-bar-style", content: "black" }, injectTo: "head" },
       ];
     },
   };
