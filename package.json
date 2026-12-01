@@ -16,7 +16,8 @@
     "test:watch": "node scripts/vitest.mjs",
     "e2e": "playwright test",
     "typecheck": "tsc -p packages/core && tsc -p packages/merge && tsc -p apps/web --noEmit",
-    "lint": "npm run typecheck"
+    "lint": "npm run typecheck",
+    "i18n:check": "node scripts/i18n-extract.mjs --check"
   },
   "engines": {
     "node": ">=20"

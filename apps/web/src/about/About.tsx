@@ -1,6 +1,16 @@
 // About dialog (§1, §7.1, §12.2, §12.7): name, version, license, notices, privacy, shared-origin and store notes.
-import { t } from "../app/i18n";
+import { LANGS, lang, setLang, t, type Lang } from "../app/i18n";
 import { openDialog } from "../notes/dialog";
+
+// Language names are shown in their own language and are never translated.
+const LANG_NAMES: Record<Lang, string> = {
+  en: "English",
+  ko: "한국어",
+  ja: "日本語",
+  de: "Deutsch",
+  fr: "Français",
+  it: "Italiano",
+};
 
 const NOTICES_URL = `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.txt`;
 
@@ -16,6 +26,16 @@ export function openAbout(): Promise<null | true> {
         <p class="about-name">
           <strong>PDF Reviewer</strong>{" "}
           <span data-testid="about-version">{t("about.version", "Web version {v}", { v: webVersion() })}</span>
+        </p>
+        <p>
+          <label>
+            {t("about.language", "Language")}{" "}
+            <select data-testid="lang-select" value={lang.value} onChange={(e) => void setLang((e.currentTarget as HTMLSelectElement).value as Lang)}>
+              {LANGS.map((l) => (
+                <option value={l}>{LANG_NAMES[l]}</option>
+              ))}
+            </select>
+          </label>
         </p>
         <p>{t("about.license", "License: MIT. Copyright (c) 2026 Minjae Isaac Kwon")}</p>
         <p>
