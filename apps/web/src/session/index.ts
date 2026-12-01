@@ -547,7 +547,8 @@ function initMain(): void {
     const pane = detachedPane.value;
     // Another document replaced this window's one (§5): its detached pane / full-view windows belong to the old
     // session, so close them and take the pane back (they would only show the old document).
-    if (d && lastSid && d.sessionId !== lastSid && windowRole.kind !== "detached" && windowRole.kind !== "viewer") {
+    // Also when the document was closed (File ▸ Close PDF): d is null.
+    if (lastSid && (!d || d.sessionId !== lastSid) && windowRole.kind !== "detached" && windowRole.kind !== "viewer") {
       if (detachedPane.peek()) requestAttach();
       if (viewerWin) {
         try {
@@ -558,7 +559,7 @@ function initMain(): void {
         unlinkViewer();
       }
     }
-    lastSid = d?.sessionId ?? lastSid;
+    lastSid = d ? d.sessionId : null;
     if (d) {
       if (pending && pending.sid !== d.sessionId) {
         pending = null;

@@ -2,7 +2,7 @@
 import { batch, effect } from "@preact/signals";
 import { DEFAULT_REVIEW_ID } from "@pdf-reviewer/core";
 import { actions, registerActions } from "../app/actions";
-import { currentPage, dirtySinceExport, doc, history, notes, notesReadOnly, showStatus } from "../app/state";
+import { currentPage, dirtySinceExport, doc, history, notes, notesEditorFocused, notesReadOnly, pdfViewingPage, showStatus } from "../app/state";
 import { t } from "../app/i18n";
 import { attachLocator, notesStore, pdfCopies, pdfSource, requestPersistentStorage } from "../storage";
 import { handlePdfLink } from "../storage/pdfLink";
@@ -15,6 +15,7 @@ import { installKeyboard } from "./keyboardShortcuts";
 import { flush, initPersistence } from "./persistence";
 import { recordToNotes } from "./pure";
 import { attachSynctex } from "../synctex";
+import { isStateOwner } from "../session/role";
 import { openInNewWindow } from "../session/newWindow";
 import { classifyFiles, isPdfFile } from "./dropFiles";
 
@@ -111,6 +112,33 @@ export async function installDocument(
   } else if (replacing) {
     showStatus(t("open.opened", "Opened {name}", { name: fileName }));
   }
+}
+
+/**
+ * File ▸ Close PDF: flush pending note writes, release the Web Lock and return to the open screen. Nothing stored is
+ * deleted (reopening the PDF brings the notes back). The PDF viewer unmounts with the document (pdf.js is destroyed
+ * there); SyncTeX, search and the session's pane / full-view windows react to `doc` becoming null.
+ */
+export async function closeDocument(): Promise<void> {
+  const d = doc.peek();
+  if (!d || !isStateOwner()) return;
+  const hadUnexported = dirtySinceExport.peek();
+  await flush();
+  if (doc.peek() !== d) return; // another document took over while flushing
+  releaseLock?.();
+  releaseLock = null;
+  heldSha = null;
+  batch(() => {
+    doc.value = null;
+    notes.value = new Map();
+    history.value = [];
+    dirtySinceExport.value = false;
+    notesReadOnly.value = false;
+    notesEditorFocused.value = false;
+    pdfViewingPage.value = null;
+    currentPage.value = { page: 1, source: "notes" };
+  });
+  if (hadUnexported) showStatus(t("close.keptNotes", "Closed {name}. Notes are kept.", { name: d.fileName }));
 }
 
 /**

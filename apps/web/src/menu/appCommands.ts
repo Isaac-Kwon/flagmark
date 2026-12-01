@@ -12,9 +12,9 @@ import { themeModeLabel } from "../app/ThemeToggle";
 import { UI_STYLES, currentUiStyle, setUiStyle, uiStyleLabel } from "../app/uiStyle";
 import { openAbout } from "../about/About";
 import { openGuide } from "../onboarding/Guide";
-import { openPdfFromMenu, pickFileInNewWindow } from "../notes/lifecycle";
+import { closeDocument, openPdfFromMenu, pickFileInNewWindow } from "../notes/lifecycle";
 import { updateAttention } from "../pwa/UpdateButton";
-import { listRecent, openRecent, type Entry } from "../recent/RecentList";
+import { listRecent, openRecent, openRecentDialog, type Entry } from "../recent/RecentList";
 import { attachFromDetached, detach, detachedPane, openFullViewWindow, requestAttach, windowRole } from "../session";
 import { fullViewWindowAvailable } from "../notes/FullView";
 import type { PaneName } from "../session";
@@ -22,6 +22,7 @@ import { openSettings } from "../settings/SettingsDialog";
 import { THEME_MODES } from "../settings/schema";
 import { settings, updateSettings } from "../settings/store";
 import { attachSynctex } from "../synctex";
+import { isStateOwner } from "../session/role";
 import { isMobile } from "../mobile/device";
 import { MENU, onMenuOpen, registerCommand, registerMenuItems, type MenuEntry } from "./registry";
 import { pickFile } from "./pickFile";
@@ -97,6 +98,20 @@ export function registerAppCommands(): void {
     visible: () => !isMobile.value,
     run: pickFileInNewWindow,
   });
+  // Detached / full-view windows hide these two: they act on the main window's document (no cross-window close).
+  registerCommand({
+    id: "file.recentDialog",
+    label: () => t("menu.recentDocuments", "Recent documents…"),
+    visible: () => isStateOwner() && hasDoc(),
+    run: () => void openRecentDialog(),
+  });
+  registerCommand({
+    id: "file.close",
+    label: () => t("menu.closePdf", "Close PDF"),
+    visible: isStateOwner,
+    enabled: hasDoc,
+    run: () => void closeDocument(),
+  });
   registerCommand({
     id: "file.synctex",
     label: () => t("menu.addSynctex", "Add .synctex.gz…"),
@@ -109,6 +124,8 @@ export function registerAppCommands(): void {
   registerCommand({ id: "file.settings", label: () => t("menu.settings", "Settings…"), badge: () => updateAttention.value, run: () => openSettings() });
   registerMenuItems(MENU.file, ["file.open", "file.openNewWindow", { submenu: "file.recent", label: () => t("menu.openRecent", "Open recent") }], { group: "open", order: 10 });
   registerMenuItems("file.recent", recentEntries);
+  registerMenuItems(MENU.file, ["file.recentDialog"], { group: "open", order: 12 });
+  registerMenuItems(MENU.file, ["file.close"], { group: "open", order: 15 });
   registerMenuItems(MENU.file, ["file.synctex"], { group: "import", order: 21 });
   registerMenuItems(MENU.file, ["file.settings"], { group: "app", order: 90 });
   onMenuOpen(MENU.file, refreshRecent);

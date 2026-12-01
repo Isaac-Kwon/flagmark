@@ -65,6 +65,10 @@
 .recent-unsaved { color: var(--warn-text); font-weight: var(--fw-semibold); }
 .recent-actions { display: inline-flex; gap: var(--space-0); color: var(--text-muted); }
 .recent-actions .btn:not(.btn--danger) { color: var(--text-muted); }
+.recent--dialog .recent-list { max-height: 55vh; overflow-y: auto; }
+.recent--dialog > p, .recent--dialog .recent-foot { padding: var(--space-2); }
+.recent-current { color: var(--accent-text); font-weight: 600; }
+.recent-item[data-current] .recent-open { cursor: default; }
 .recent-foot { flex-wrap: wrap; color: var(--text-muted); font-size: var(--fs-sm); }
 
 /* ---- UI style tiles (Settings > Appearance > Style): pure CSS mini mock-ups of each style. -------------------

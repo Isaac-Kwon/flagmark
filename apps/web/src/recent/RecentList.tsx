@@ -1,8 +1,8 @@
 // Recent documents (§7.1): reopen from the stored copy / file handle, delete copies and notes, own-data size.
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n";
-import { showStatus } from "../app/state";
-import { choiceDialog } from "../notes/dialog";
+import { doc, showStatus } from "../app/state";
+import { choiceDialog, openDialog } from "../notes/dialog";
 import { installDocument, openHandle, pickAndOpen } from "../notes/lifecycle";
 import { formatBytes } from "../pwa/manifest";
 import { Icon } from "../app/Icon";
@@ -84,11 +84,36 @@ async function openEntry(e: Entry): Promise<void> {
   await pickAndOpen();
 }
 
-export function RecentList() {
+/** File ▸ Recent documents…: the same list in a dialog while a document is open (current one marked). */
+export function openRecentDialog(): Promise<null | true> {
+  return openDialog<true>(
+    t("recent.title", "Recent documents"),
+    (close) => <RecentList dialog={{ close: () => close(true) }} />,
+    { medium: true },
+  );
+}
+
+export function RecentList({ dialog }: { dialog?: { close: () => void } } = {}) {
+  const current = dialog ? doc.value?.sha256 : undefined;
   const [sum, setSum] = useState<Summary | null>(null);
   const refresh = useCallback(() => void loadSummary().then(setSum).catch(() => setSum(null)), []);
   useEffect(refresh, [refresh]);
-  if (!sum || sum.entries.length === 0) return null;
+  if (!sum) return null;
+  if (sum.entries.length === 0) return dialog ? <PickFooter dialog={dialog} /> : null;
+  const pick = (e: Entry) => {
+    if (!dialog) return void openEntry(e);
+    dialog.close();
+    if (e.meta.sha256 !== current) void openEntry(e);
+  };
+  // Up/Down move between entries (the dialog's Tab trap and Esc stay as they are).
+  const onListKey = (ev: KeyboardEvent) => {
+    if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
+    const btns = [...(ev.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(".recent-open")];
+    const i = btns.indexOf(document.activeElement as HTMLElement);
+    if (i < 0) return;
+    ev.preventDefault();
+    btns[Math.max(0, Math.min(btns.length - 1, i + (ev.key === "ArrowDown" ? 1 : -1)))]?.focus();
+  };
 
   const del = async (e: Entry) => {
     const c = await choiceDialog({
@@ -124,19 +149,24 @@ export function RecentList() {
   };
 
   return (
-    <section class="card recent" aria-labelledby="recent-title" data-testid="recent">
-      <div class="card-head">
-        <h2 id="recent-title" class="card-title">
-          {t("recent.title", "Recent documents")}
-        </h2>
-      </div>
-      <ul class="recent-list">
+    <section class={dialog ? "recent recent--dialog" : "card recent"} aria-labelledby="recent-title" data-testid="recent">
+      {!dialog && (
+        <div class="card-head">
+          <h2 id="recent-title" class="card-title">
+            {t("recent.title", "Recent documents")}
+          </h2>
+        </div>
+      )}
+      <ul class="recent-list" onKeyDown={onListKey}>
         {sum.entries.map((e) => (
-          <li class="recent-item" key={e.meta.sha256} data-testid="recent-item">
-            <button type="button" class="recent-open" onClick={() => void openEntry(e)}>
+          <li class="recent-item" key={e.meta.sha256} data-testid="recent-item" data-current={e.meta.sha256 === current ? "" : undefined}>
+            <button type="button" class="recent-open" onClick={() => pick(e)} aria-current={e.meta.sha256 === current ? "true" : undefined}>
               <Icon name="file-text" size="lg" class="recent-icon" />
               <span class="recent-text">
-                <span class="recent-name">{e.meta.fileName}</span>
+                <span class="recent-name">
+                  {e.meta.fileName}
+                  {e.meta.sha256 === current && <span class="recent-current"> · {t("recent.current", "open now")}</span>}
+                </span>
                 <span class="recent-meta">
                   {t("recent.pages", "{n} pages", { n: e.meta.numPages })} · {new Date(e.meta.lastOpened).toLocaleString()} ·{" "}
                   {t("recent.notesCount", "{n} pages with notes", { n: e.notePages })}
@@ -159,6 +189,7 @@ export function RecentList() {
                   onClick={() => void delCopy(e)}
                 />
               )}
+              {e.meta.sha256 !== current && (
               <IconButton
                 icon="trash"
                 variant="danger"
@@ -166,6 +197,7 @@ export function RecentList() {
                 data-testid="recent-del-notes"
                 onClick={() => void del(e)}
               />
+              )}
             </span>
           </li>
         ))}
@@ -180,11 +212,45 @@ export function RecentList() {
           {t("recent.appSize", "App files: {size}", { size: sum.appBytes === null ? "-" : formatBytes(sum.appBytes) })}
         </span>
         <span class="tb-spacer" />
-        <button type="button" class="btn btn--ghost btn--danger btn--sm" data-testid="recent-del-all" onClick={() => void delAll()}>
-          <Icon name="trash" size="sm" />
-          {t("recent.deleteAll", "Delete all")}
-        </button>
+        {dialog && <OpenButton dialog={dialog} />}
+        {!dialog && (
+          <button type="button" class="btn btn--ghost btn--danger btn--sm" data-testid="recent-del-all" onClick={() => void delAll()}>
+            <Icon name="trash" size="sm" />
+            {t("recent.deleteAll", "Delete all")}
+          </button>
+        )}
       </div>
     </section>
+  );
+}
+
+function OpenButton({ dialog }: { dialog: { close: () => void } }) {
+  return (
+    <button
+      type="button"
+      class="btn btn--sm"
+      data-testid="recent-open-pdf"
+      onClick={() => {
+        // The picker needs the user gesture, so it is requested synchronously before the dialog goes away.
+        const p = pickAndOpen();
+        dialog.close();
+        void p;
+      }}
+    >
+      <Icon name="file-up" size="sm" />
+      {t("menu.openPdf", "Open PDF…")}
+    </button>
+  );
+}
+
+function PickFooter({ dialog }: { dialog: { close: () => void } }) {
+  return (
+    <div class="recent--dialog">
+      <p>{t("recent.empty", "No documents yet.")}</p>
+      <div class="card-foot recent-foot">
+        <span class="tb-spacer" />
+        <OpenButton dialog={dialog} />
+      </div>
+    </div>
   );
 }

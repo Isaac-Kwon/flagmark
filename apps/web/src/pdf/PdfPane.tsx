@@ -18,6 +18,8 @@ import { pdfMenuApi } from "./menu";
 import { DetachButton } from "../session/DetachButton";
 import { Icon, type IconName } from "../app/Icon";
 import { IconButton } from "../app/IconButton";
+import { openRecentDialog } from "../recent/RecentList";
+import { isStateOwner } from "../session/role";
 import { ThemeToggle, themeModeLabel } from "../app/ThemeToggle";
 import { cycleTheme, themeMode } from "../app/theme";
 import "./pdf.css";
@@ -387,6 +389,9 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
   return (
     <div class="prPdf" ref={rootRef} onKeyDown={onRootKeyDown}>
       <div class="prPdf__toolbar tb" role="toolbar" aria-label={t("pdf.toolbar", "PDF tools")}>
+        {isStateOwner() && (
+          <IconButton icon="list" class="prBtn" data-testid="recent-docs" label={t("menu.recentDocuments", "Recent documents…")} onClick={() => void openRecentDialog()} />
+        )}
         <IconButton
           icon="sidebar"
           class="prBtn"
