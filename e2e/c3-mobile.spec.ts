@@ -333,6 +333,19 @@ test.describe("iPhone 15 (phone layout)", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("☰ File ▸ Open PDF replaces the open PDF; the picker input stays in the document until it settles", async ({ page }) => {
+    await openFixture(page, "ko-xelatex.pdf");
+    await page.getByTestId("menu-button").click();
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator('.menu-sheet [data-cmd="file.open"]').click();
+    const fc = await chooser;
+    // iOS Safari can garbage-collect a detached file input while the picker is open (its change never fires).
+    expect(await fc.element().evaluate((el) => el.isConnected)).toBe(true);
+    await fc.setFiles(FIX("en-twocol.pdf"));
+    await expect(page.locator(".textLayer").first()).toContainText("Two-Column", { timeout: 20_000 });
+    await expect(page.locator('body > input[type="file"]')).toHaveCount(0);
+  });
+
   test("update modal opens above the notes sheet while a PDF is open", async ({ page, context, request, browserName }) => {
     // Routes do not see service-worker-controlled requests in WebKit (see update.spec.ts).
     test.skip(browserName !== "chromium", "release simulation needs route interception (Chromium)");

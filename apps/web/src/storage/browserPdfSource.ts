@@ -2,6 +2,7 @@
 // Chromium); drag & drop and launchQueue feed fromFile(). File handles are the persistable locators (§7.1).
 import { settings } from "../settings/store";
 import type { PdfHandle, PdfSource, PickOptions } from "./types";
+import { chooseFiles } from "./fileInput";
 
 type FsHandle = {
   kind: string;
@@ -97,14 +98,6 @@ export class BrowserPdfSource implements PdfSource {
   }
 
   private pickWithInput(): Promise<PdfHandle[]> {
-    return new Promise((resolve) => {
-      const input = document.createElement("input");
-      input.type = "file";
-      input.multiple = true;
-      input.accept = "application/pdf,.pdf,.gz,.synctex";
-      input.onchange = () => resolve([...(input.files ?? [])].map((f) => this.fromFile(f)));
-      input.oncancel = () => resolve([]);
-      input.click();
-    });
+    return chooseFiles({ accept: "application/pdf,.pdf,.gz,.synctex", multiple: true }).then((files) => files.map((f) => this.fromFile(f)));
   }
 }
