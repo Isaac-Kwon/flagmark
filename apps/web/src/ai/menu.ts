@@ -8,7 +8,7 @@ import { SHORTCUTS } from "../menu/shortcuts";
 import { isPhone } from "../mobile/device";
 import { windowRole } from "../session/role";
 import { openAiPanelWindow, panelWindowOpen } from "./bridge";
-import { can, hasDoc, startAsk, startCheck, startDraft, startPolish } from "./entry";
+import { can, hasDoc, startAsk, startCheck, startDraft, startPolish, startTranslate } from "./entry";
 import { aiPanelShown, toggleAiPanel } from "./panel/panelState";
 import { aiConfigured } from "./store";
 import { openAiSettings } from "./ui";
@@ -57,6 +57,13 @@ export function registerAiMenu(): void {
     run: () => startAsk(),
   });
   registerCommand({
+    id: "ai.translate",
+    label: () => t("ai.menu.translate", "Translate…"),
+    visible: configured,
+    enabled: can.ask,
+    run: () => startTranslate(),
+  });
+  registerCommand({
     id: "ai.check",
     label: () => t("ai.menu.check", "Check comments against this PDF…"),
     visible: configured,
@@ -94,7 +101,7 @@ export function registerAiMenu(): void {
     run: openAiSettings,
   });
   registerMenuItems(AI_MENU, ["ai.setup"], { group: "setup", order: 1 });
-  registerMenuItems(AI_MENU, ["ai.polish", "ai.ask"], { group: "comment", order: 10 });
+  registerMenuItems(AI_MENU, ["ai.polish", "ai.ask", "ai.translate"], { group: "comment", order: 10 });
   registerMenuItems(AI_MENU, ["ai.check", "ai.draft"], { group: "document", order: 20 });
   registerMenuItems(AI_MENU, ["ai.panel", "ai.panelWindow"], { group: "panel", order: 30 });
   registerMenuItems(AI_MENU, ["ai.settings"], { group: "settings", order: 90 });

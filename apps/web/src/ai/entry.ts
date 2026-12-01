@@ -4,7 +4,7 @@ import { parseNote } from "@pdf-reviewer/core";
 import { doc, notes, notesReadOnly } from "../app/state";
 import { getEditor } from "../notes/controller";
 import { pdfTextAvailable } from "./docText";
-import type { AskPreset } from "./tasks";
+import { quoteBlockAt, type AskPreset } from "./tasks";
 
 /** Quoted PDF text an Ask is about (from a PDF selection): page, its lines (§4.4) and the text. */
 export interface QuoteTarget {
@@ -37,11 +37,30 @@ export function startPolish(): void {
 }
 
 /**
- * Ask: without a preset the Ask window opens (own question). With "explain" / "translate" / "consistency" the job
+ * Ask: without a preset the Ask window opens (own question). With "explain" / "consistency" the job
  * is queued right away. `quote` = a PDF selection; without it, the comment under the notes cursor.
  */
 export function startAsk(preset?: Exclude<AskPreset, "custom">, quote?: QuoteTarget): void {
   void import("./kinds/ask").then((m) => (preset ? m.quickAsk(preset, quote) : m.openAskDialog(quote)));
+}
+
+/**
+ * Translate: a window to pick what (selected Markdown, the comment text or its quote) and the languages, then a
+ * queued job. `quote` = a PDF selection; without it, the notes selection / the comment under the cursor.
+ */
+export function startTranslate(quote?: QuoteTarget, scope: "any" | "note" | "quote" = "any"): void {
+  void import("./kinds/translate").then((m) => m.openTranslateDialog(quote, scope));
+}
+
+/**
+ * Where the notes selection (or caret) is: inside a quote block ("quote") or in the Markdown the user wrote
+ * ("text"). The notes AI menu offers different actions for each.
+ */
+export function notesRegion(): "quote" | "text" {
+  const ed = getEditor();
+  if (!ed) return "text";
+  const s = ed.getSelection();
+  return quoteBlockAt(ed.getValue(), s.from, s.to) ? "quote" : "text";
 }
 
 /** Check comments against this PDF: options window, then a queued job. */

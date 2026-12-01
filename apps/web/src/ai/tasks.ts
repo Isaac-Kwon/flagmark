@@ -2,6 +2,7 @@
 // test/ai-tasks.test.ts. Prompts are part of the code: English, never t(); the model is told to answer in the
 // language of the user's note.
 import { normalizeForMatch, parseNote, splitLines, type LineRange } from "@pdf-reviewer/core";
+import { AUTO_LANGUAGE, translateLanguage } from "./languages";
 
 // ---------------------------------------------------------------------------
 // Page text with line numbers (§4.4 numbering, as the app shows it)
@@ -122,6 +123,45 @@ export function commentAt(note: string, offset: number): CommentTarget {
   };
 }
 
+/** A quote block of a note that holds a selection (or the caret). */
+export interface QuoteRegion {
+  /** The block's quote text. */
+  quote: string;
+  lines: LineRange | null;
+  /** The selected part of the quote text when the selection lies inside it (trimmed), else null. */
+  selected: string | null;
+}
+
+/**
+ * The quote block (head line through its closing fence) that holds all of [from, to], or null when the caret /
+ * selection is in comment text or spans beyond the block. Lets the AI act on what the user pointed at: a quote,
+ * or the Markdown they wrote.
+ */
+export function quoteBlockAt(note: string, from: number, to = from): QuoteRegion | null {
+  const text = note.replace(/\r\n?/g, "\n");
+  const lines = splitLines(text);
+  const starts = lineStarts(lines);
+  const lineOf = (off: number) => {
+    let i = 0;
+    while (i + 1 < starts.length && starts[i + 1] <= off) i++;
+    return i;
+  };
+  const a = Math.max(0, Math.min(from, to, text.length));
+  const b = Math.max(0, Math.min(Math.max(from, to), text.length));
+  const first = lineOf(a);
+  // A selection that ends right at a line start (a whole line selected) does not reach into that line.
+  const last = b > a && starts[lineOf(b)] === b ? lineOf(b - 1) : lineOf(b);
+  for (const c of parseNote(text).comments) {
+    const q = c.quote;
+    if (first < q.headLine || last > q.endLine) continue;
+    const contentEnd = (q.fence.closeLine ?? lines.length) - 1;
+    const inText = first > q.fence.openLine && last <= contentEnd;
+    const sel = b > a && inText ? text.slice(a, b).trim() : "";
+    return { quote: q.fence.content, lines: q.head.line ?? null, selected: sel || null };
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // A1: polish a comment
 
@@ -152,7 +192,7 @@ export function cleanPlainAnswer(text: string): string {
   let t = text.trim();
   const fence = /^(`{3,}|~{3,})[^\n]*\n([\s\S]*?)\n\1\s*$/.exec(t);
   if (fence) t = fence[2].trim();
-  const tag = /^<(comment|answer)>\s*([\s\S]*?)\s*<\/\1>$/.exec(t);
+  const tag = /^<(comment|answer|text|translation)>\s*([\s\S]*?)\s*<\/\1>$/.exec(t);
   if (tag) t = tag[2].trim();
   if (t.length > 1 && ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("“") && t.endsWith("”")))) t = t.slice(1, -1).trim();
   return t;
@@ -161,7 +201,7 @@ export function cleanPlainAnswer(text: string): string {
 // ---------------------------------------------------------------------------
 // A2: ask about a quote / the page
 
-export type AskPreset = "explain" | "translate" | "consistency" | "custom";
+export type AskPreset = "explain" | "consistency" | "custom";
 
 /** English names of the UI languages (used inside prompts). */
 export const LANGUAGE_NAMES_EN: Record<string, string> = {
@@ -190,6 +230,41 @@ export function askPrompt(input: { quote: string | null; context: string | null;
   return { system, user: parts.join("\n\n") };
 }
 
+// ---------------------------------------------------------------------------
+// Translate: quoted PDF text, or Markdown from the notes
+
+/**
+ * What is translated: "quote" = text copied from the PDF (layout line breaks), "note" = Markdown the reviewer wrote
+ * (its structure must survive). `from` = a language code or AUTO_LANGUAGE.
+ */
+export function translatePrompt(input: { text: string; what: "quote" | "note"; from: string; to: string; context: string | null }): Prompt {
+  const to = translateLanguage(input.to)?.en ?? input.to;
+  const from = input.from === AUTO_LANGUAGE ? null : (translateLanguage(input.from)?.en ?? input.from);
+  const rules =
+    input.what === "note"
+      ? [
+          "- The text is Markdown from the reviewer's notes. Keep its structure exactly: headings, lists, emphasis, links, tables and line breaks.",
+          "- Do not translate inline code, code blocks, URLs or math. Fenced blocks (``` or ~~~) are quotes from the document: copy them unchanged, fences included.",
+        ]
+      : [
+          "- The text was copied from a PDF: line breaks and hyphenation may come from the page layout. Join them into normal sentences.",
+          "- Keep formulas, symbols, numbers, units and citations as they are.",
+        ];
+  const system = [
+    "You translate text for a reviewer who is reading a document (a PDF) and writing review notes.",
+    from ? `Translate the text from ${from} into ${to}.` : `Translate the text into ${to} (detect its language).`,
+    "Rules:",
+    ...rules,
+    "- Translate faithfully: do not add, drop, summarize or explain anything.",
+    "- Use the usual terms of the field; when a technical term has no common translation, keep the original term in parentheses after it.",
+    `- Parts already in ${to} stay as they are.`,
+    "- Output only the translation: no preface, no notes, no quotes around it, no code fence around it.",
+  ].join("\n");
+  const parts: string[] = [];
+  if (input.context) parts.push(`Page text around it (line-numbered; for terminology only, do not translate it):\n<context>\n${input.context}\n</context>`);
+  parts.push(`Text to translate:\n<text>\n${input.text}\n</text>`);
+  return { system, user: parts.join("\n\n") };
+}
 
 // ---------------------------------------------------------------------------
 // JSON answers (A3, A4)

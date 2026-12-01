@@ -46,6 +46,8 @@
 }
 .ai-sent { margin: var(--space-3) 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
 .ai-sent summary { cursor: pointer; }
+.ai-tr-langs { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-3) 0 0; }
+.ai-tr-source { min-height: 0; max-height: 9em; }
 .ai-presets { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0 0 var(--space-2); }
 
 /* Result lists (A3, A4) */

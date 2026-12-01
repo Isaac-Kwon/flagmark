@@ -38,8 +38,8 @@ export interface AiQuickAccess {
 }
 
 /** The AI tasks that can each have their own provider / model (docs/LLM.md A.4). */
-export type AiTaskKind = "polish" | "ask" | "check" | "draft";
-export const AI_TASK_KINDS: readonly AiTaskKind[] = ["polish", "ask", "check", "draft"];
+export type AiTaskKind = "polish" | "ask" | "translate" | "check" | "draft";
+export const AI_TASK_KINDS: readonly AiTaskKind[] = ["polish", "ask", "translate", "check", "draft"];
 
 /**
  * Which AI a task uses. use: "default" = the default AI (or ask when there is none), "ask" = ask every time,

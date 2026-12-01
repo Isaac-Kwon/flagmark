@@ -6,13 +6,12 @@ import { currentPage, notes } from "../../app/state";
 import { lang, t } from "../../app/i18n";
 import { openDialog } from "../../notes/dialog";
 import { getEditor, goToPage } from "../../notes/controller";
-import { LANG_NAMES } from "../../settings/SettingsDialog";
 import { chat } from "../client";
 import { appendToNote, contextAround, insertInNote } from "../docText";
 import { suggestionBlock } from "../draft";
 import type { QuoteTarget } from "../entry";
 import { enqueue, registerJobKind, type JobKindDef } from "../jobs";
-import { LANGUAGE_NAMES_EN, askPrompt, cleanPlainAnswer, commentAt, type AskPreset } from "../tasks";
+import { LANGUAGE_NAMES_EN, askPrompt, cleanPlainAnswer, commentAt, quoteBlockAt, type AskPreset } from "../tasks";
 import { ProviderSelect, SentPreview, chooseProvider, useProviderChoice } from "../ui";
 import { excerpt } from "./polish";
 import "./kinds.css";
@@ -36,8 +35,6 @@ export function presetLabel(p: AskPreset): string {
   switch (p) {
     case "explain":
       return t("ai.ask.explain", "Explain");
-    case "translate":
-      return t("ai.ask.translate", "Translate");
     case "consistency":
       return t("ai.ask.consistency", "Check against the page");
     default:
@@ -50,8 +47,6 @@ export function presetQuestion(p: AskPreset): string {
   switch (p) {
     case "explain":
       return t("ai.ask.q.explain", "Explain this passage in plain words. What does it claim, and what does it assume?");
-    case "translate":
-      return t("ai.ask.q.translate", "Translate the quoted text into {language}.", { language: LANG_NAMES[lang.value] });
     case "consistency":
       return t("ai.ask.q.consistency", "Is this consistent with the rest of the page (numbers, terms, claims)? Point out contradictions with line numbers.");
     default:
@@ -138,9 +133,12 @@ function captureTarget(quote?: QuoteTarget): Target {
   const ed = getEditor();
   const page = currentPage.peek().page;
   const note = ed ? ed.getValue() : (notes.peek().get(page) ?? "");
-  const cursor = ed ? ed.getSelection().from : 0;
+  const sel = ed ? ed.getSelection() : { from: 0, to: 0 };
+  const cursor = sel.from;
   const c = commentAt(note, cursor);
-  return { page, cursor, quote: c.quote, lines: c.lines };
+  // Part of a quote selected: ask about that part (the answer still goes after the comment).
+  const part = quoteBlockAt(note, sel.from, sel.to)?.selected;
+  return { page, cursor, quote: part ?? c.quote, lines: c.lines };
 }
 
 async function enqueueAsk(target: Target, question: string, provider: Parameters<typeof enqueue>[0]["provider"]): Promise<void> {
@@ -188,7 +186,7 @@ function AskCompose(props: { target: Target; close: () => void }) {
     void enqueueAsk(target, question.trim(), provider);
     props.close();
   };
-  const presets: Exclude<AskPreset, "custom">[] = target.quote ? ["explain", "translate", "consistency"] : ["explain", "consistency"];
+  const presets: Exclude<AskPreset, "custom">[] = ["explain", "consistency"];
 
   return (
     <>

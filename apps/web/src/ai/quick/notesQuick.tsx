@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../app/i18n";
 import { notesReadOnly } from "../../app/state";
 import { getEditor } from "../../notes/controller";
-import { can, startAsk, startPolish } from "../entry";
+import { can, notesRegion, startAsk, startPolish, startTranslate } from "../entry";
 import { quickContextMenu, quickSelection } from "../store";
 import { textareaCaretRect } from "./caret";
 import { openQuickMenu, type QuickItem } from "./QuickMenu";
@@ -19,21 +19,36 @@ async function pasteFromClipboard(): Promise<void> {
   }
 }
 
+/**
+ * The menu depends on where the selection / caret is. In a quote block: actions on that quote (or the selected
+ * part of it). In the Markdown the user wrote: actions on the selection or the comment text, no quote actions.
+ */
 function buildItems(hasSel: boolean): QuickItem[] {
   const readOnly = notesReadOnly.value;
-  const items: QuickItem[] = [
-    {
-      label: hasSel ? t("ai.quick.polishSel", "Polish selection") : t("ai.quick.polish", "Polish comment"),
-      shortcut: "Alt+P",
-      action: "polish",
-      disabled: !can.polish(),
-      run: () => startPolish(),
-    },
-    { label: t("ai.quick.askQuote", "Ask about this quote…"), shortcut: "Alt+K", action: "ask", disabled: !can.ask(), run: () => startAsk() },
-    { label: t("ai.quick.explain", "Explain"), action: "explain", disabled: !can.ask(), run: () => startAsk("explain") },
-    { label: t("ai.quick.translate", "Translate"), action: "translate", disabled: !can.ask(), run: () => startAsk("translate") },
-    { separator: true },
-  ];
+  const items: QuickItem[] =
+    notesRegion() === "quote"
+      ? [
+          { label: t("ai.quick.explainQuote", "Explain the quote"), action: "explain", disabled: !can.ask(), run: () => startAsk("explain") },
+          { label: t("ai.quick.translateQuote", "Translate the quote…"), action: "translate", disabled: !can.ask(), run: () => startTranslate(undefined, "quote") },
+          { label: t("ai.quick.askQuote", "Ask about this quote…"), shortcut: "Alt+K", action: "ask", disabled: !can.ask(), run: () => startAsk() },
+          { separator: true },
+        ]
+      : [
+          {
+            label: hasSel ? t("ai.quick.polishSel", "Polish selection") : t("ai.quick.polish", "Polish comment"),
+            shortcut: "Alt+P",
+            action: "polish",
+            disabled: !can.polish(),
+            run: () => startPolish(),
+          },
+          {
+            label: hasSel ? t("ai.quick.translateSel", "Translate selection…") : t("ai.quick.translateComment", "Translate comment…"),
+            action: "translate",
+            disabled: !can.ask(),
+            run: () => startTranslate(undefined, "note"),
+          },
+          { separator: true },
+        ];
   if (hasSel) {
     items.push(
       { label: t("ai.quick.cut", "Cut"), action: "cut", disabled: readOnly, run: () => void document.execCommand("cut") },

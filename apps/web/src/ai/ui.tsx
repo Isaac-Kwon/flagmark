@@ -25,6 +25,8 @@ export function taskName(kind: AiTaskKind): string {
       return t("ai.task.polish", "Polish comment");
     case "ask":
       return t("ai.task.ask", "Ask about a quote");
+    case "translate":
+      return t("ai.task.translate", "Translate");
     case "check":
       return t("ai.task.check", "Check comments");
     case "draft":

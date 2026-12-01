@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.6.0",
+    "date": "2026-12-01",
+    "en": "AI Translate: translate the Markdown you wrote in the notes (the selection or the comment text, keeping Markdown and quote blocks), not only quoted PDF text, and choose the source language (or detect it) and the target language. Each direction is remembered; Translate can use its own AI in AI settings.",
+    "ko": "AI 번역: 인용한 PDF 텍스트뿐 아니라 메모에 쓴 Markdown(선택 영역이나 코멘트 본문, Markdown과 인용 블록은 유지)도 번역하고, 원본 언어(또는 자동 감지)와 번역 언어를 고를 수 있습니다. 언어 방향은 기억되며, 번역에 쓸 AI를 AI 설정에서 따로 정할 수 있습니다."
+  },
+  {
     "version": "0.5.0",
     "date": "2026-12-01",
     "en": "AI per task: polish, ask, check and suggest can each use their own AI provider and model (for example a small local model for polishing and Claude for checking), set in AI settings; when asked which AI to use, you can make the choice stick for that task.",

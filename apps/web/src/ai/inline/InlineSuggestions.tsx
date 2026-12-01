@@ -1,4 +1,4 @@
-// Inline AI suggestions in the notes editor (docs/LLM.md A.6): finished polish / ask results of this window are
+// Inline AI suggestions in the notes editor (docs/LLM.md A.6): finished polish / ask / translate results of this window are
 // shown where they apply, as virtual edits that are not part of the note until accepted. Formatted mode: the
 // CodeMirror editor draws them in the text (NotesEditor.setInlineSuggestions). Markdown mode: a floating box at the
 // comment (TextareaSuggestions). Accept = the job's Apply / Add to note (one undoable edit); reject = the
@@ -16,7 +16,7 @@ const handlers: InlineHandlers = {
     const job = jobById(id);
     if (!job) return;
     const result = (job.data as { result?: string | null }).result ?? "";
-    if (job.kind === "polish") void dispatchLocal(id, { type: "do", name: "apply", args: { text: result } });
+    if (job.kind === "polish" || job.kind === "translate") void dispatchLocal(id, { type: "do", name: "apply", args: { text: result } });
     else if (job.kind === "ask") void dispatchLocal(id, { type: "do", name: "insert", args: { text: result } });
   },
   reject(id) {
@@ -32,6 +32,7 @@ export function InlineSuggestions() {
   const list = inlineSuggestionsFor(jobs.value, page, ed ? ed.getValue() : note, doc.value?.sha256 ?? null, {
     change: t("ai.sum.change", "Change suggestion"),
     answer: t("ai.sum.answer", "Answer"),
+    translation: t("ai.tr.translation", "Translation"),
   });
   const inEditor = !!ed?.setInlineSuggestions;
 

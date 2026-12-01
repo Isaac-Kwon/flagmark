@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkPages, cleanPlainAnswer, commentAt, formatPageText, locateQuote, parseJsonLoose, polishPrompt } from "../src/ai/tasks";
+import { chunkPages, cleanPlainAnswer, commentAt, formatPageText, locateQuote, parseJsonLoose, polishPrompt, quoteBlockAt, translatePrompt } from "../src/ai/tasks";
 import { readOpenAiStream } from "../src/ai/client";
 
 const NOTE = [
@@ -101,6 +101,54 @@ describe("answers", () => {
     expect(p.user).toContain("<quote>\nQ\n</quote>");
     expect(p.user).toContain("<comment>\nB\n</comment>");
     expect(p.system).toContain("Keep the language");
+  });
+});
+
+describe("quoteBlockAt", () => {
+  const at = (s: string) => NOTE.indexOf(s);
+  it("finds the quote block holding the caret: head line, fences and quote text", () => {
+    for (const off of [at("line 3-4"), at("```"), at("results"), at("significant.") + 3]) {
+      expect(quoteBlockAt(NOTE, off)).toEqual({ quote: "The results are\nsignificant.", lines: { start: 3, end: 4 }, selected: null });
+    }
+    expect(quoteBlockAt(NOTE, at("Second"))?.quote).toBe("Second quote");
+  });
+
+  it("is null in comment text, the page comment, and for selections reaching outside the block", () => {
+    expect(quoteBlockAt(NOTE, at("Which test?"))).toBeNull();
+    expect(quoteBlockAt(NOTE, at("Page comment"))).toBeNull();
+    expect(quoteBlockAt(NOTE, at("results"), at("Which") + 5)).toBeNull();
+  });
+
+  it("reports the selected part of the quote text", () => {
+    expect(quoteBlockAt(NOTE, at("results"), at("results") + 7)?.selected).toBe("results");
+    // Whole quote lines selected up to the start of the closing fence line.
+    expect(quoteBlockAt(NOTE, at("The results"), at("significant.") + "significant.\n".length)?.selected).toBe("The results are\nsignificant.");
+    // A selection that includes the head or a fence is the block, not a part of its text.
+    expect(quoteBlockAt(NOTE, at("line 3-4"), at("results"))?.selected).toBeNull();
+  });
+});
+
+describe("translatePrompt", () => {
+  it("names the languages, or asks to detect the source", () => {
+    const p = translatePrompt({ text: "안녕", what: "note", from: "ko", to: "en", context: null });
+    expect(p.system).toContain("from Korean into English");
+    expect(p.user).toBe("Text to translate:\n<text>\n안녕\n</text>");
+    expect(translatePrompt({ text: "x", what: "quote", from: "auto", to: "zh-TW", context: null }).system).toContain("into Traditional Chinese (detect its language)");
+  });
+
+  it("keeps Markdown and quote blocks for notes; joins layout breaks for PDF quotes", () => {
+    const note = translatePrompt({ text: "x", what: "note", from: "auto", to: "en", context: null }).system;
+    expect(note).toContain("Markdown");
+    expect(note).toContain("copy them unchanged");
+    const quote = translatePrompt({ text: "x", what: "quote", from: "auto", to: "ko", context: "p.1\n1| x" });
+    expect(quote.system).toContain("line breaks and hyphenation");
+    expect(quote.system).not.toContain("Markdown");
+    expect(quote.user).toContain("<context>\np.1\n1| x\n</context>");
+  });
+
+  it("cleans <text> / <translation> wrappers", () => {
+    expect(cleanPlainAnswer("<translation>\nHallo\n</translation>")).toBe("Hallo");
+    expect(cleanPlainAnswer("<text>Hallo</text>")).toBe("Hallo");
   });
 });
 

@@ -380,6 +380,67 @@ test("Ask: the result strip adds the answer to the note with one click", async (
   await expect(strip(page)).toHaveCount(0);
 });
 
+test("Translate: the comment's Markdown is translated between the chosen languages and replaces the text; the languages are remembered", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  const bodies = await mockOllama(page, "Which **statistical** test was used?");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page, "line 2\n```\nThe offset is calibrated once.\n```\n\n어떤 **통계** 검정을 썼나요?\n");
+  await runMenu(page, "ai", "ai.translate");
+  const dlg = page.getByTestId("ai-translate");
+  // The comment text (Markdown) is the default; the quote can be chosen instead.
+  await expect(dlg.getByTestId("ai-tr-what-note")).toBeChecked();
+  await expect(dlg.getByTestId("ai-tr-what-quote")).not.toBeChecked();
+  await expect(dlg.getByTestId("ai-tr-source")).toHaveText("어떤 **통계** 검정을 썼나요?");
+  await dlg.getByTestId("ai-tr-from").selectOption("ko");
+  await dlg.getByTestId("ai-tr-to").selectOption("en");
+  await page.getByTestId("ai-tr-run").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const row = strip(page, "translate");
+  await expect(row).toContainText("한국어 → English");
+  await row.getByTestId("ai-sum-apply").click();
+  await expect(ta(page)).toHaveValue("line 2\n```\nThe offset is calibrated once.\n```\n\nWhich **statistical** test was used?\n");
+  await expect(strip(page)).toHaveCount(0);
+
+  expect(bodies).toHaveLength(1);
+  expect(JSON.stringify(bodies[0])).toContain("from Korean into English");
+  expect(JSON.stringify(bodies[0])).toContain("Markdown");
+  const user = bodies[0].messages.find((m: any) => m.role === "user").content as string;
+  expect(user).toContain("<text>\n어떤 **통계** 검정을 썼나요?\n</text>");
+
+  // Reopened: the note direction is remembered; switching to the quote uses its own (default: detect → UI language).
+  await ta(page).focus();
+  await runMenu(page, "ai", "ai.translate");
+  await expect(dlg.getByTestId("ai-tr-from")).toHaveValue("ko");
+  await expect(dlg.getByTestId("ai-tr-to")).toHaveValue("en");
+  await dlg.getByTestId("ai-tr-what-quote").check();
+  await expect(dlg.getByTestId("ai-tr-from")).toHaveValue("auto");
+  await expect(dlg.getByTestId("ai-tr-source")).toHaveText("The offset is calibrated once.");
+  // Swapping needs a known source language.
+  await expect(dlg.getByTestId("ai-tr-swap")).toBeDisabled();
+});
+
+test("Translate: a PDF selection (quick menu) is translated into the chosen language and added to the note with its quote", async ({ page }) => {
+  await seedProvider(page, OLLAMA, { quickAccess: { contextMenu: false, selection: true } });
+  const bodies = await mockOllama(page, "비교기 오프셋은 한 번 보정된다");
+  await openFixture(page, "en-lineno.pdf");
+  await selectInPdf(page, QUOTE);
+  await page.getByTestId("ai-quick-pdf-btn").click();
+  await page.locator('[data-testid="ai-quick-item"][data-action="translate"]').click();
+  const dlg = page.getByTestId("ai-translate");
+  // Only the PDF text: no choice of what to translate.
+  await expect(dlg.getByTestId("ai-tr-what-note")).toHaveCount(0);
+  await dlg.getByTestId("ai-tr-to").selectOption("ko");
+  await page.getByTestId("ai-tr-run").click();
+  const row = strip(page, "translate");
+  await expect(row).toContainText("→ 한국어");
+  await row.getByTestId("ai-sum-apply").click();
+  const note = await ta(page).inputValue();
+  expect(note).toMatch(/^line \d+(-\d+)?\n```\n[^`]*comparator offset is calibrated once[^`]*\n```\n\n비교기 오프셋은 한 번 보정된다\n$/);
+  expect(JSON.stringify(bodies[0])).toContain("into Korean (detect its language)");
+  expect(JSON.stringify(bodies[0])).toContain("line breaks and hyphenation");
+});
+
 test("unreachable local server: the connection test shows the CORS / local-network setup hint", async ({ page, issues }) => {
   issues.allow.push(/Failed to load resource|ERR_FAILED|net::/);
   await page.route("http://localhost:11434/**", (r) => r.abort("failed"));
@@ -558,13 +619,33 @@ test("quick access off: right-click in the notes shows no app menu; on: the menu
   await page.getByTestId("ai-settings-close").click();
   await expect(page.getByTestId("ai-settings-dialog")).toBeHidden();
 
-  await ta(page).focus();
-  await page.keyboard.press("Control+End");
-  await ta(page).click({ button: "right", position: { x: 40, y: 20 } });
+  // y of the middle of 0-based textarea line `i`.
+  const lineY = (i: number) =>
+    ta(page).evaluate((el, n) => {
+      const cs = getComputedStyle(el);
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+      return parseFloat(cs.paddingTop) + lh * n + lh / 2 - el.scrollTop;
+    }, i);
   const menu = page.getByTestId("ai-quick-menu");
+  const item = (action: string) => menu.locator(`[data-testid="ai-quick-item"][data-action="${action}"]`);
+
+  // On the quote (line 3, "Some quoted text"): quote actions only.
+  await ta(page).click({ button: "right", position: { x: 40, y: await lineY(2) } });
   await expect(menu).toBeVisible();
-  await expect(menu.locator('[data-testid="ai-quick-item"][data-action="ask"]')).toBeVisible();
-  await menu.locator('[data-testid="ai-quick-item"][data-action="polish"]').click();
+  await expect(item("ask")).toBeVisible();
+  await expect(item("explain")).toBeVisible();
+  await expect(item("translate")).toContainText("quote");
+  await expect(item("polish")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  // On the comment text (line 6, "which test??"): actions on the Markdown, no quote actions.
+  await ta(page).click({ button: "right", position: { x: 40, y: await lineY(5) } });
+  await expect(menu).toBeVisible();
+  await expect(item("ask")).toHaveCount(0);
+  await expect(item("explain")).toHaveCount(0);
+  await expect(item("translate")).toContainText("comment");
+  await item("polish").click();
   await expect(menu).toBeHidden();
   await expect(strip(page, "polish")).toHaveCount(1);
   await expect(strip(page, "polish")).toContainText("Which statistical test was used?");

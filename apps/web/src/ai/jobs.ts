@@ -14,7 +14,7 @@ import { AiError, isAbort, type AiErrorKind } from "./client";
 import type { AiProvider } from "./config";
 import { providerById, providerUsable } from "./store";
 
-export type JobKind = "polish" | "ask" | "check" | "draft";
+export type JobKind = "polish" | "ask" | "translate" | "check" | "draft";
 export type JobStatus = "queued" | "running" | "done" | "error" | "cancelled";
 
 export interface JobError {

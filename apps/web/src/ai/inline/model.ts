@@ -9,7 +9,7 @@ import { commentAt, relocateRange } from "../tasks";
 export interface InlineSuggestion {
   /** Job id. */
   id: string;
-  /** replace: [from, to) would become `text` (polish); insert: `text` would go in at `from` (= to) (an answer). */
+  /** replace: [from, to) would become `text` (polish, note translation); insert: `text` would go in at `from` (= to) (an answer, quote translation). */
   kind: "replace" | "insert";
   from: number;
   to: number;
@@ -24,11 +24,21 @@ export interface InlineHandlers {
   reject(id: string): void;
 }
 
-/** Fields of the polish / ask job data this module reads (kinds/polish.ts PolishData, kinds/ask.tsx AskData). */
+/** Fields of the job data this module reads (kinds/polish.ts PolishData, kinds/ask.tsx AskData, kinds/translate.tsx TranslateData). */
 interface PolishLike {
   page: number;
   from: number;
   body: string;
+  result: string | null;
+  applied: boolean;
+  rejected?: boolean;
+}
+interface TranslateLike {
+  page: number;
+  what: "note" | "quote";
+  cursor: number | null;
+  from: number;
+  text: string;
   result: string | null;
   applied: boolean;
   rejected?: boolean;
@@ -59,7 +69,7 @@ export function inlineSuggestionsFor(
   page: number,
   note: string,
   docSha: string | null,
-  labels: { change: string; answer: string },
+  labels: { change: string; answer: string; translation?: string },
 ): InlineSuggestion[] {
   const out: InlineSuggestion[] = [];
   for (const j of jobs) {
@@ -75,6 +85,18 @@ export function inlineSuggestionsFor(
       if (d.page !== page || !d.result || d.inserted || d.rejected) continue;
       const at = d.cursor === null ? note.length : commentAt(note, Math.min(d.cursor, note.length)).bodyTo;
       out.push({ id: j.id, kind: "insert", from: at, to: at, text: d.result, label: labels.answer });
+    } else if (j.kind === "translate") {
+      const d = j.data as TranslateLike;
+      if (d.page !== page || d.result === null || d.applied || d.rejected || !d.result.trim()) continue;
+      const label = labels.translation ?? (d.what === "note" ? labels.change : labels.answer);
+      if (d.what === "note") {
+        const at = relocateRange(note, d.from, d.text);
+        if (at === null) continue;
+        out.push({ id: j.id, kind: "replace", from: at, to: at + d.text.length, text: d.result, label });
+      } else {
+        const at = d.cursor === null ? note.length : commentAt(note, Math.min(d.cursor, note.length)).bodyTo;
+        out.push({ id: j.id, kind: "insert", from: at, to: at, text: d.result, label });
+      }
     }
   }
   return out.sort((a, b) => a.from - b.from || a.to - b.to);

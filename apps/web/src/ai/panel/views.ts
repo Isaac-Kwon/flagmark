@@ -2,5 +2,6 @@
 // load it on demand when the dock first shows jobs (AiPanel.tsx ensureViews).
 import "../kinds/polishView";
 import "../kinds/askView";
+import "../kinds/translateView";
 import "../kinds/checkView";
 import "../kinds/draftView";

@@ -7,7 +7,7 @@ import { getEditor, goToPage } from "../../notes/controller";
 import { chat } from "../client";
 import { contextAround, replaceInNote } from "../docText";
 import { enqueue, registerJobKind, type JobKindDef } from "../jobs";
-import { cleanPlainAnswer, commentAt, polishPrompt, relocateRange } from "../tasks";
+import { cleanPlainAnswer, commentAt, polishPrompt, quoteBlockAt, relocateRange } from "../tasks";
 import { chooseProvider } from "../ui";
 
 export interface PolishData {
@@ -33,7 +33,8 @@ function captureTarget(): Omit<PolishData, "result" | "applied"> | null {
   const note = ed.getValue();
   const sel = ed.getSelection();
   const c = commentAt(note, sel.from);
-  if (sel.to > sel.from && note.slice(sel.from, sel.to).trim()) {
+  // A selection inside a quote block never becomes the polish target: quote blocks are not rewritten.
+  if (sel.to > sel.from && note.slice(sel.from, sel.to).trim() && !quoteBlockAt(note, sel.from, sel.to)) {
     return { page, from: sel.from, to: sel.to, body: note.slice(sel.from, sel.to), quote: c.quote, lines: c.lines };
   }
   return { page, from: c.bodyFrom, to: c.bodyTo, body: c.body, quote: c.quote, lines: c.lines };

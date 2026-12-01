@@ -5,7 +5,7 @@ import { commentAt } from "../src/ai/tasks";
 
 const labels = { change: "Change", answer: "Answer" };
 
-function job(kind: "polish" | "ask", data: Record<string, unknown>, extra: Partial<AiJob> = {}): AiJob {
+function job(kind: "polish" | "ask" | "translate", data: Record<string, unknown>, extra: Partial<AiJob> = {}): AiJob {
   return {
     id: `${kind}-${Math.random().toString(36).slice(2, 7)}`,
     kind,
@@ -74,6 +74,21 @@ describe("inline suggestions", () => {
     ]);
     expect(suggestionAt(got, anchor)?.id).toBe(a.id);
     expect(suggestionAt(got, 0)).toBeNull();
+  });
+
+  it("shows a note translation as a replacement and a quote translation as an insertion", () => {
+    const quoted = ["```", "the quote", "```", "welche Methode?", "", "more"].join("\n");
+    const from = quoted.indexOf("welche");
+    const n = job("translate", { page: 1, what: "note", cursor: from, from, text: "welche Methode?", result: "Which method?", applied: false });
+    const q = job("translate", { page: 1, what: "quote", cursor: from, from: 0, text: "the quote", result: "das Zitat", applied: false });
+    const got = inlineSuggestionsFor([q, n], 1, quoted, "sha", { ...labels, translation: "Translation" });
+    expect(got).toEqual([
+      { id: n.id, kind: "replace", from, to: from + "welche Methode?".length, text: "Which method?", label: "Translation" },
+      { id: q.id, kind: "insert", from: commentAt(quoted, from).bodyTo, to: commentAt(quoted, from).bodyTo, text: "das Zitat", label: "Translation" },
+    ]);
+    // A note translation whose text is gone is dropped; applied / rejected ones are not shown.
+    expect(inlineSuggestionsFor([n], 1, "other", "sha", labels)).toEqual([]);
+    expect(inlineSuggestionsFor([job("translate", { page: 1, what: "note", from, text: "welche Methode?", result: "x", applied: true })], 1, quoted, "sha", labels)).toEqual([]);
   });
 
   it("answer insertion spacing matches Add to note", () => {
