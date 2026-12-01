@@ -41,6 +41,7 @@ import {
   viewerUrl,
 } from "./protocol";
 import { isStateOwner, windowRole } from "./role";
+import { reloadIntoRelease, runningReleaseId, withReleaseHint } from "../pwa/releaseHint";
 import { deliverRecall, setRecallForwarder, type RecallMsg } from "../recall/bus";
 
 export { windowRole } from "./role";
@@ -90,6 +91,21 @@ function post(msg: Msg): void {
   } catch (err) {
     console.warn("[session] post failed", err);
   }
+}
+
+/** Main's heartbeat; carries its release so secondary windows can follow it (§12.3). */
+function heartbeat(): Msg {
+  return { type: "heartbeat", pane: detachedPane.peek(), release: runningReleaseId(), hasDoc: !!doc.peek() };
+}
+
+/**
+ * A secondary window runs another release than its main window: reload into main's release, but only once main
+ * holds the document (a detached window may be the one handing it back after a main reload).
+ */
+function followMainRelease(m: Extract<Msg, { type: "heartbeat" }>): void {
+  const mine = runningReleaseId();
+  if (!m.release || !mine || !m.hasDoc || m.release === mine) return;
+  reloadIntoRelease(m.release);
 }
 
 function toWindow(w: Window | null | undefined, msg: Msg): boolean {
@@ -310,7 +326,7 @@ function useChannel(sid: string | null): void {
   if (!sid) return;
   channel = new BroadcastChannel(channelName(sid));
   channel.onmessage = (e: MessageEvent) => onMessage(e.data, null);
-  if (isStateOwner()) post({ type: "heartbeat", pane: detachedPane.peek() });
+  if (isStateOwner()) post(heartbeat());
 }
 
 /** Open pane `pane` in a new window. Must run synchronously inside the click handler (§5). */
@@ -322,7 +338,7 @@ export function detach(pane: PaneName): void {
     pane === "notes" ? (settings.peek().notesFullViewSplit ? "width=1120,height=860" : "width=560,height=820") : "width=900,height=1000";
   let w: Window | null = null;
   try {
-    w = window.open(detachedUrl(import.meta.env.BASE_URL, pane, d.sessionId), `pdf-reviewer-${pane}-${d.sessionId}`, `popup,${size}`);
+    w = window.open(withReleaseHint(detachedUrl(import.meta.env.BASE_URL, pane, d.sessionId)), `pdf-reviewer-${pane}-${d.sessionId}`, `popup,${size}`);
   } catch {
     w = null;
   }
@@ -493,7 +509,7 @@ export function openFullViewWindow(): void {
   }
   let w: Window | null = null;
   try {
-    w = window.open(viewerUrl(import.meta.env.BASE_URL, d.sessionId), `pdf-reviewer-fullview-${d.sessionId}`, "popup,width=820,height=900");
+    w = window.open(withReleaseHint(viewerUrl(import.meta.env.BASE_URL, d.sessionId)), `pdf-reviewer-fullview-${d.sessionId}`, "popup,width=820,height=900");
   } catch {
     w = null;
   }
@@ -560,7 +576,7 @@ function initMain(): void {
     }
   });
   setInterval(() => {
-    if (channel) post({ type: "heartbeat", pane: detachedPane.peek() });
+    if (channel) post(heartbeat());
   }, HEARTBEAT_MS);
   setInterval(() => {
     if (peerWin?.closed && detachedPane.peek()) reattach();
@@ -568,7 +584,7 @@ function initMain(): void {
   }, 1000);
   window.addEventListener("pagehide", () => post({ type: "closing" }));
   window.addEventListener("pageshow", (e) => {
-    if (e.persisted && channel) post({ type: "heartbeat", pane: detachedPane.peek() });
+    if (e.persisted && channel) post(heartbeat());
   });
 }
 
@@ -613,6 +629,7 @@ function onDetachedMessage(m: Envelope): void {
     case "heartbeat":
       lastBeat = Date.now();
       clearTimeout(closingTimer);
+      followMainRelease(m);
       if (mainId === null) mainId = m.from;
       if (m.from !== mainId || (!doc.peek() && lastBeat - lastHello > 3000)) {
         // A new main page load (= main was reloaded): reconnect and hand our document back.
@@ -737,6 +754,7 @@ function onViewerMessage(m: Envelope): void {
     case "heartbeat":
       lastBeat = Date.now();
       clearTimeout(closingTimer);
+      followMainRelease(m);
       if (mainId === null) mainId = m.from;
       if (m.from !== mainId || (!doc.peek() && lastBeat - lastHello > 3000)) {
         // A new main page load (main was reloaded and kept this session): greet it again.

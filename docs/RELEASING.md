@@ -97,6 +97,15 @@ rules `web-v*` and `sty-v*` (otherwise tag-triggered deploys are rejected; the `
 - The new release must report "booted"; otherwise the worker rolls the pointer back after 15 s, reloads the
   window and the previous release explains what happened. Unused releases (not active, not previous, not
   open in any window) and unreferenced blobs are deleted after a successful boot.
+- A window loaded from the network instead (hard reload, Ctrl+Shift+R) runs the live release while the
+  pointer still names the old one. Its start-up check then downloads that release quietly and makes it active
+  (already booted, no rollback window), so normal reloads and popups stay on it.
+- Popups (detached pane, full view, new document window) open with `?pr-rel=<opener's release>`; the worker
+  serves exactly that release, or the network (revalidated) when it does not have it. The page drops the
+  parameter at start. A secondary window whose main window runs another release (main heartbeat carries it)
+  reloads into main's release once main holds the document, at most once per target release.
+- "booted" is sent as soon as the app has started, before a stashed PDF is restored, so a large PDF cannot
+  exceed the 15 s boot window and trigger a false rollback.
 - `sw.js` itself rarely changes. When it does, the new worker installs without downloading anything, waits,
   and is activated (`skipWaiting`) when the user reloads into the new release. A new `sw.js` must keep
   reading the IndexedDB schema above (`DB_VERSION` 1).
@@ -191,5 +200,14 @@ Settings → Pages: 소스는 "GitHub Actions". Settings → Environments → `g
 - 새 릴리스가 "booted"를 보내지 않으면 15초 뒤 service worker가 포인터를 되돌리고 창을 새로 고친다.
   이전 릴리스가 무슨 일이 있었는지 알려 준다. 부팅에 성공하면, 활성도 직전도 아니고 어떤 창도 쓰지 않는
   릴리스 기록과 참조되지 않는 blob을 지운다.
+- 강력 새로 고침(Ctrl+Shift+R)처럼 네트워크에서 직접 열린 창은 라이브 릴리스로 돌지만 포인터는 이전 릴리스에
+  남아 있다. 이 창은 시작 시 확인에서 그 릴리스를 조용히 받아 활성으로 삼는다(이미 부팅했으므로 롤백 대기 없음).
+  그래서 이후 일반 새로 고침과 팝업도 그 릴리스로 열린다.
+- 팝업(분리 창, 전체 보기 창, 새 문서 창)은 `?pr-rel=<연 창의 릴리스>`로 열린다. service worker는 정확히 그
+  릴리스로 응답하고, 없으면 네트워크(재검증)로 간다. 페이지는 시작하면서 이 파라미터를 지운다. 메인 창과 다른
+  릴리스로 도는 보조 창은(메인 heartbeat에 릴리스가 실림) 메인이 문서를 가진 뒤 메인의 릴리스로 다시 열린다.
+  대상 릴리스마다 한 번만 시도한다.
+- "booted"는 앱이 시작되자마자 보낸다. 임시 저장한 PDF 복원을 기다리지 않으므로, 큰 PDF 때문에 15초를 넘겨
+  잘못 롤백되는 일이 없다.
 - `sw.js`는 드물게 바뀐다. 바뀌면 새 worker는 아무것도 받지 않고 설치되어 대기하다가, 사용자가 새 릴리스로
   새로 고침할 때 활성화(`skipWaiting`)된다. 새 `sw.js`도 위 IndexedDB 스키마(`DB_VERSION` 1)를 읽을 수 있어야 한다.

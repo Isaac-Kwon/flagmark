@@ -1,6 +1,7 @@
 // Service worker registration, offline-readiness status (C1) and the update system (C2, §12.3).
 import { offlineStatus } from "./status";
 import { initUpdates } from "./updates";
+import { stripReleaseHint } from "./releaseHint";
 import { platform } from "../platform/electron";
 
 export { offlineStatus } from "./status";
@@ -59,6 +60,8 @@ async function register(base: string): Promise<ServiceWorkerRegistration | null>
 
 /** Registers <base>sw.js with scope <base> (no-op in dev and on insecure origins) and starts the update system. */
 export function initPwa(): void {
+  // The opener's release hint (?pr-rel=) only matters for this navigation; a later reload follows the pointer.
+  stripReleaseHint();
   const base = import.meta.env.BASE_URL;
   let registered: Promise<unknown> = Promise.resolve(null);
   if (canRegister()) {

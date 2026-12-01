@@ -115,6 +115,31 @@ export function switchPointer(id: string): Promise<string | null> {
   });
 }
 
+/**
+ * This window already runs release `id` (it was loaded from the network, e.g. with a hard reload, §12.3
+ * "실행 중인 최신 버전 채택") and its files are now cached: make it the active release. No pending switch:
+ * it has booted already, so there is nothing to roll back. Returns the previous active id (null if unchanged).
+ */
+export function adoptPointer(id: string): Promise<string | null> {
+  return inTx(["meta", "versions"], "readwrite", async (tx) => {
+    const meta = tx.objectStore("meta");
+    const versions = tx.objectStore("versions");
+    const active = ((await req(meta.get("active"))) as string | undefined) ?? null;
+    const rec = (await req(versions.get(id))) as VersionRecord | undefined;
+    if (!rec || !rec.complete) throw new Error(`release ${id} is not downloaded`);
+    if (active === id) return null;
+    rec.activatedAt = Date.now();
+    rec.booted = true;
+    rec.failed = false;
+    versions.put(rec);
+    meta.put(id, "active");
+    if (active) meta.put(active, "previous");
+    // A switch still being verified is superseded by a release that is known to run.
+    meta.delete("pending");
+    return active;
+  });
+}
+
 /** The running release booted: clear the pending switch if it was this one and remember the success. */
 export function markBooted(id: string): Promise<boolean> {
   return inTx(["meta", "versions"], "readwrite", async (tx) => {

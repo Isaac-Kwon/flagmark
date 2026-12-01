@@ -2,7 +2,7 @@
 // the content-addressed cache, switches the active pointer and reloads this session's windows.
 import { signal } from "@preact/signals";
 import { t } from "../app/i18n";
-import { getMeta, getRecord, switchPointer } from "./appdb";
+import { adoptPointer, getMeta, getRecord, switchPointer } from "./appdb";
 import { DownloadError, cachedHashes, downloadRelease } from "./download";
 import {
   computeSizes,
@@ -139,6 +139,9 @@ export class PwaUpdateProvider implements UpdateProvider {
       this.latest = m;
       if (!isUpdate(m, running)) {
         this.patch({ ...this.blank(), phase: "uptodate" });
+        // This window runs the live release, but the pointer may still name an older one (the page came from
+        // the network, e.g. a hard reload): adopt it, or every normal reload and popup would get the old one.
+        if (releaseId(m) === releaseId(running)) void this.adopt(m);
         return;
       }
       const id = releaseId(m);
@@ -220,8 +223,8 @@ export class PwaUpdateProvider implements UpdateProvider {
   }
 
   /** sw.js changed in the new release: let the browser install the new worker now; it waits (§12.3 step 4). */
-  private async prepareWorker(reg: ServiceWorkerRegistration, m: ReleaseManifest): Promise<void> {
-    const cur = await this.currentRecord();
+  private async prepareWorker(reg: ServiceWorkerRegistration, m: ReleaseManifest, againstId?: string): Promise<void> {
+    const cur = againstId ? await getRecord(againstId).catch(() => undefined) : await this.currentRecord();
     const next = m.files.find((f) => f.path === "sw.js")?.sha256;
     if (!cur || !next || cur.files["sw.js"]?.sha256 === next) return;
     await reg.update().catch(() => {});
@@ -230,6 +233,47 @@ export class PwaUpdateProvider implements UpdateProvider {
       const iv = setInterval(fn, 250);
       return () => clearInterval(iv);
     });
+  }
+
+  private adopting: Promise<void> | null = null;
+
+  /** Cache the release this window runs (`m`) and make it active, quietly (§12.3 "실행 중인 최신 버전 채택"). */
+  adopt(m: ReleaseManifest): Promise<void> {
+    this.adopting ??= this.doAdopt(m).finally(() => (this.adopting = null));
+    return this.adopting;
+  }
+
+  private async doAdopt(m: ReleaseManifest): Promise<void> {
+    const id = releaseId(m);
+    const reg = await swRegistration();
+    // No worker yet: its first install downloads the live release and creates the pointer itself.
+    if (!reg?.active || typeof caches === "undefined") return;
+    const active = await getMeta<string>("active").catch(() => undefined);
+    if (!active || active === id) return;
+    try {
+      await downloadRelease(m, { signal: new AbortController().signal, onProgress: () => {} });
+      // The new release's sw.js must be installed (and is activated below) before the pointer moves.
+      await this.prepareWorker(reg, m, active);
+      if (!(await adoptPointer(id))) return;
+      await askWorker(reg.active, { type: `${MSG}invalidate` });
+      await this.activateWaiting(reg);
+      // Other windows on the old release now see "new version ready" (they reload when the user wants).
+      announceSwitched(id);
+    } catch (err) {
+      console.warn("pdf-reviewer: could not adopt the running release", err);
+    }
+  }
+
+  /** A new sw.js waits: activate it now and let it reload its view of the pointer. */
+  private async activateWaiting(reg: ServiceWorkerRegistration): Promise<void> {
+    if (!reg.waiting) return;
+    const waiting = reg.waiting;
+    await askWorker(waiting, { type: `${MSG}skip-waiting` }, 3000);
+    await waitFor(() => waiting.state === "activated" || waiting.state === "redundant", 3000, (fn) => {
+      waiting.addEventListener("statechange", fn);
+      return () => waiting.removeEventListener("statechange", fn);
+    });
+    await askWorker(reg.active, { type: `${MSG}invalidate` });
   }
 
   cancel(): void {
@@ -250,15 +294,7 @@ export class PwaUpdateProvider implements UpdateProvider {
         await switchPointer(id);
         await askWorker(reg.active, { type: `${MSG}invalidate` });
         // 3. A new sw.js waits: activate it now.
-        if (reg.waiting) {
-          const waiting = reg.waiting;
-          await askWorker(waiting, { type: `${MSG}skip-waiting` }, 3000);
-          await waitFor(() => waiting.state === "activated" || waiting.state === "redundant", 3000, (fn) => {
-            waiting.addEventListener("statechange", fn);
-            return () => waiting.removeEventListener("statechange", fn);
-          });
-          await askWorker(reg.active, { type: `${MSG}invalidate` });
-        }
+        await this.activateWaiting(reg);
         announceSwitched(id);
       }
       // 4. Reload this session's windows (§12.3 step 5). Other sessions only get the "ready" badge.

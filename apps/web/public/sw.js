@@ -20,6 +20,8 @@ const BOOT_TIMEOUT_MS = 15000;
 // A pending switch older than this without a "booted" signal is rolled back on the next navigation.
 const STALE_PENDING_MS = 60000;
 const MSG = "pdf-reviewer:";
+// Release hint on navigations of windows opened by another window (src/pwa/releaseHint.ts).
+const REL_PARAM = "pr-rel";
 
 // ---------- IndexedDB ----------
 let dbp = null;
@@ -409,11 +411,29 @@ async function serveNavigation(e, rel) {
       e.waitUntil(bootWatch(pending));
     }
   }
-  const rec = state.recs.get(state.active);
+  // A window opened by another window carries the opener's release (?pr-rel=, src/pwa/releaseHint.ts): serve
+  // that one, so main and its popups always run the same release. A release we do not have (the opener was
+  // loaded from the network, e.g. after a hard reload) comes from the network, revalidated so that the HTTP
+  // cache cannot hand back an older index.html.
+  const hint = new URL(e.request.url).searchParams.get(REL_PARAM);
+  const hinted = hint ? state.recs.get(hint) : null;
+  const usable = hinted && hinted.complete && !hinted.failed ? hinted : null;
+  if (hint && hint !== state.active && !usable) {
+    try {
+      return await fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" });
+    } catch {
+      /* offline: the active release below is better than an error page */
+    }
+  }
+  const rec = usable || state.recs.get(state.active);
   // A real file of the release (e.g. THIRD_PARTY_NOTICES.txt opened in a tab) is served as itself.
   const entry = rec && (rec.files[rel] && !isDocumentPath(rel) ? rec.files[rel] : isDocumentPath(rel) ? rec.files["index.html"] : null);
   const hit = await fromBlob(entry);
-  if (hit) return hit;
+  if (hit) {
+    // Lazy chunks of the new page resolve against the release it was given, before it says hello.
+    if (e.resultingClientId) clientVersions.set(e.resultingClientId, rec.id);
+    return hit;
+  }
   return fetch(e.request);
 }
 

@@ -8,6 +8,7 @@ import { t } from "../app/i18n";
 import { choiceDialog } from "../notes/dialog";
 import { NS, isEnvelope, type Envelope, type Msg } from "./protocol";
 import { windowRole } from "./role";
+import { withReleaseHint } from "../pwa/releaseHint";
 
 const PENDING_TTL_MS = 120_000;
 const pendingFiles = new Map<string, File | Promise<File | null>>();
@@ -19,7 +20,7 @@ function envelope(msg: Msg): Envelope {
 
 function tryOpen(nonce: string): Window | null {
   try {
-    return window.open(`${import.meta.env.BASE_URL}?open=${nonce}`, "_blank");
+    return window.open(withReleaseHint(`${import.meta.env.BASE_URL}?open=${nonce}`), "_blank");
   } catch {
     return null;
   }

@@ -22,7 +22,10 @@
 //   Every message is wrapped as { ns: "pdf-reviewer", from: <per-page-load id>, ...msg }.
 //
 // MESSAGES (C = channel, W = window.postMessage)
-//   main -> all     C heartbeat {pane}            every 2 s; `pane` = which pane main thinks is detached
+//   main -> all     C heartbeat {pane, release, hasDoc}
+//                                                 every 2 s; `pane` = which pane main thinks is detached;
+//                                                 `release` = main's release id. A secondary window on another
+//                                                 release reloads into main's once main has the document (§12.3)
 //   main -> all     C closing                     on pagehide (close OR reload)
 //   detached->main  W hello {sessionId, pane, seq, snapshot?, blob?}
 //                                                 on boot, and whenever a heartbeat comes from a main page
@@ -153,7 +156,7 @@ export const FIELD_OWNER: Record<FieldName, "notes" | "pdf" | "main" | "any"> = 
 export type NoteChange = [page: number, text: string | null];
 
 export type Msg =
-  | { type: "heartbeat"; pane: PaneName | null }
+  | { type: "heartbeat"; pane: PaneName | null; release?: string | null; hasDoc?: boolean }
   | { type: "closing" }
   | { type: "hello"; sessionId: string; pane: PaneName; seq: number; snapshot: Snapshot | null; blob: Blob | null }
   | { type: "init"; snapshot: Snapshot; blob: Blob; ack: number }

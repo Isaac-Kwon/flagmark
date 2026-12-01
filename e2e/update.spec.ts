@@ -192,6 +192,23 @@ async function cachedBlobs(page: Page): Promise<Set<string>> {
   return new Set(keys.map((k) => k.slice(k.lastIndexOf("/") + 1)));
 }
 
+/** The network (not the service worker) answers navigations with `r`'s index.html: what a hard reload gets
+ * after a deploy. Requests the worker itself makes to the network are routed too (Chromium). */
+async function serveNetworkIndex(context: BrowserContext, r: FakeRelease) {
+  await context.route(
+    (url) => url.pathname === "/pdf-reviewer/" || url.pathname === "/pdf-reviewer/index.html",
+    (route) => route.fulfill({ contentType: "text/html", body: r.bodies.get("index.html")! }),
+  );
+}
+
+/** Ctrl+Shift+R: reload bypassing the HTTP cache and the service worker. */
+async function hardReload(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.reload", { ignoreCache: true });
+  await cdp.detach();
+  await page.waitForLoadState("load");
+}
+
 test.describe("PWA update (C2)", () => {
   test.describe.configure({ timeout: 120_000 });
 
@@ -361,6 +378,69 @@ test.describe("PWA update (C2)", () => {
     await other.getByTestId("update-button").click();
     await other.getByTestId("update-apply").click();
     await expect.poll(() => appVersion(other), { timeout: 30_000 }).toBe("9.3.0");
+  });
+
+
+  test("a hard reload into a newer deployed release adopts it: normal reloads and popups stay on it", async ({ page, context, request, browserName }) => {
+    chromiumOnly(browserName);
+    await installed(page);
+    const r = await fakeRelease(request, { version: "9.6.0" });
+    await serveRelease(context, r);
+    await serveNetworkIndex(context, r);
+    // A normal reload keeps the pinned release (updates are the user's choice, §12.3) ...
+    await page.reload();
+    expect(await appVersion(page)).toBe(r.current.version);
+    // ... a hard reload runs the deployed one from the network, which then becomes the active release.
+    await hardReload(page);
+    expect(await appVersion(page)).toBe("9.6.0");
+    await expect.poll(async () => (await appDb(page))!.active, { timeout: 30_000 }).toBe(r.nextId);
+    const db = await appDb(page);
+    expect(db!.pending).toBeNull();
+    expect(db!.previous).toBe(r.currentId);
+    expect(db!.versions.find((v: { id: string }) => v.id === r.nextId)).toMatchObject({ complete: true, booted: true });
+    // From now on the worker serves it: offline, too.
+    await context.setOffline(true);
+    await page.reload();
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    expect(await appVersion(page)).toBe("9.6.0");
+    await context.setOffline(false);
+    await openFixture(page, "ko-xelatex.pdf", { goto: false });
+    const popupP = page.waitForEvent("popup");
+    await page.getByRole("button", { name: "Open Notes in a separate window" }).click();
+    const notesWin = await popupP;
+    await expect(notesWin.locator("textarea.notes-editor")).toBeVisible({ timeout: 10_000 });
+    expect(await appVersion(notesWin)).toBe("9.6.0");
+    // No update is offered: the running release is the live one.
+    await expect(page.locator(".menu-dot, .has-update-dot")).toHaveCount(0);
+  });
+
+  test("popups run their main window's release, also before that release is cached", async ({ page, context, request, issues, browserName }) => {
+    chromiumOnly(browserName);
+    issues.allow.push(/ERR_INTERNET_DISCONNECTED/);
+    await installed(page);
+    const r = await fakeRelease(request, { version: "9.7.0" });
+    const extra = [...r.bodies.keys()].find((p) => p.startsWith("assets/extra-test"))!;
+    // The quiet download of the running release fails: the pointer stays on the old release.
+    await serveRelease(context, r, new Set([extra]));
+    await serveNetworkIndex(context, r);
+    await hardReload(page);
+    expect(await appVersion(page)).toBe("9.7.0");
+    await openFixture(page, "ko-xelatex.pdf", { goto: false });
+    expect((await appDb(page))!.active).toBe(r.currentId);
+
+    // The detached window opens on main's release (?pr-rel=, answered from the network) ...
+    const popupP = page.waitForEvent("popup");
+    await page.getByRole("button", { name: "Open Notes in a separate window" }).click();
+    const notesWin = await popupP;
+    await expect(notesWin.locator("textarea.notes-editor")).toBeVisible({ timeout: 10_000 });
+    expect(await appVersion(notesWin)).toBe("9.7.0");
+    expect(new URL(notesWin.url()).searchParams.has("pr-rel")).toBe(false);
+    await notesWin.locator("textarea.notes-editor").fill("typed in the popup");
+    // ... and after a plain reload (the worker answers with the old pointer) it follows main again.
+    await notesWin.reload();
+    await expect.poll(() => appVersion(notesWin), { timeout: 20_000 }).toBe("9.7.0");
+    await expect(notesWin.locator("textarea.notes-editor")).toHaveValue("typed in the popup", { timeout: 20_000 });
+    await expect(page.locator(".textLayer [data-pr-item]").first()).toBeAttached();
   });
 
   test("after two updates the oldest release and its unique blobs are deleted", async ({ page, context, request, browserName }) => {

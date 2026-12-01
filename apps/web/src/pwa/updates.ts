@@ -57,7 +57,9 @@ export function initUpdates(registered: Promise<unknown>): void {
     if (Date.now() - updateProvider.lastCheck >= FOCUS_INTERVAL_MS) void updateProvider.check();
   });
   void (async () => {
-    await Promise.all([registered.catch(() => {}), restored]);
+    // "booted" means the app started (§12.3 step 6). It must not wait for the stashed PDF to be restored: a
+    // large PDF can take longer than the 15 s boot window, and the worker would then roll a good release back.
+    await registered.catch(() => {});
     if (electronShell) {
       // The shell's fallback watchdog waits for this (§12.4); no service worker exists in Electron.
       await electronBooted(electronShell, running).catch(() => {});
@@ -65,6 +67,7 @@ export function initUpdates(registered: Promise<unknown>): void {
       await reportBooted(running).catch(() => {});
       navigator.serviceWorker?.addEventListener("controllerchange", () => void sayHello(running));
     }
+    await restored;
     await updateProvider.check();
   })();
 }
