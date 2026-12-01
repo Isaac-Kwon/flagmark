@@ -90,13 +90,19 @@ test.describe("iPhone 15 (phone layout)", () => {
     await expect(sheetPage(page)).toHaveText("1p");
 
     const vh = page.viewportSize()!.height;
-    // PDF is full width and ends where the sheet starts.
+    // PDF is full width and ends where the sheet starts, reaching under its rounded top corners (no band of app
+    // background between them).
     const collapsed = await box(s);
     expect(collapsed.height).toBeLessThan(120);
     expect(Math.round(collapsed.y + collapsed.height)).toBeGreaterThanOrEqual(vh - 1);
+    const corner = await s.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
+    const pdfEnd = async () => {
+      const b = await box(page.locator(".pane--pdf"));
+      return b.y + b.height;
+    };
     const pdf = await box(page.locator(".pane--pdf"));
     expect(pdf.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 1);
-    expect(Math.abs(pdf.y + pdf.height - collapsed.y)).toBeLessThan(3);
+    expect(Math.abs((await pdfEnd()) - (collapsed.y + corner))).toBeLessThan(3);
 
     // Collapsed shows the page number and the first line of the note.
     await page.getByRole("button", { name: "More actions" }).click(); // opens to half; close the menu again
@@ -115,6 +121,7 @@ test.describe("iPhone 15 (phone layout)", () => {
     const half = await box(s);
     expect(half.height).toBeGreaterThan(vh * 0.35);
     expect(half.height).toBeLessThan(vh * 0.65);
+    expect(Math.abs((await pdfEnd()) - (half.y + corner))).toBeLessThan(3);
 
     g = await stableBox(grip());
     await drag(page, { x: g.x + g.width / 2, y: g.y + g.height / 2 }, { x: g.x + g.width / 2, y: 4 });
@@ -311,6 +318,10 @@ test.describe("iPhone 15 (phone layout)", () => {
     expect(b.y).toBe(0);
     const pdf = await box(page.locator(".pane--pdf"));
     expect(Math.abs(pdf.y - (b.y + b.height))).toBeLessThan(2);
+    // No double-tap page zoom on the UI (pinch still zooms): set on the root, which WebKit intersects downwards.
+    for (const sel of ["html", "body"]) {
+      expect(await page.locator(sel).evaluate((el) => getComputedStyle(el).touchAction), sel).toBe("manipulation");
+    }
     // Home Screen app: opaque status bar (a translucent one gets a frosted band drawn over the page on iOS 26/27).
     await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute("content", "black");
     // Opaque in every UI style and theme: iOS treats a translucent top bar as content and frosts it.

@@ -60,14 +60,24 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
   /** Box height while dragging: the tallest the sheet can get, so the drag itself never re-lays out the notes. */
   const dragBoxH = Math.max(heights.collapsed, Math.min(heights.full, maxH));
 
-  // The PDF pane ends where the sheet starts (collapsed/half); a full sheet just covers it.
+  // The PDF pane ends where the sheet starts (collapsed/half; a full sheet just covers it), reaching under the
+  // sheet's rounded top corners so they show the PDF. Measured from the sheet's real position, with the snap height
+  // the sheet itself uses: on iOS Home Screen apps innerHeight and the visual viewport disagree, and a PDF bottom
+  // from one with a sheet height from the other left a band of app background above a half-open sheet.
+  // While the keyboard is up the PDF keeps its place (the sheet moves up over it).
   const layoutH = viewportHeight.value;
-  const pdfBottom = snap === "collapsed" ? heights.collapsed : Math.max(heights.collapsed + 120, Math.round(layoutH * 0.5));
+  const snapH = snap === "collapsed" ? heights.collapsed : Math.min(heights.half, maxH);
   useLayoutEffect(() => {
     const st = document.documentElement.style;
-    st.setProperty("--pdf-bottom", `${pdfBottom}px`);
     st.setProperty("--sheet-vis-h", `${Math.round(height + kb)}px`);
-  }, [pdfBottom, height, kb]);
+    const sheetEl = rootRef.current;
+    const app = sheetEl?.closest(".app");
+    if (kb > 0 || !sheetEl || !app) return;
+    // The sheet's bottom edge stays put while its height animates or a drag transform is cleared.
+    const below = app.getBoundingClientRect().bottom - sheetEl.getBoundingClientRect().bottom;
+    const corner = parseFloat(getComputedStyle(sheetEl).borderTopLeftRadius) || 0;
+    st.setProperty("--pdf-bottom", `${Math.max(0, Math.round(snapH + below - corner))}px`);
+  }, [snapH, height, kb, layoutH]);
   useEffect(
     () => () => {
       document.documentElement.style.removeProperty("--pdf-bottom");

@@ -4,6 +4,11 @@
 /* ---- Base ---------------------------------------------------------------------------------------- */
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
+/* An app, not a page: no double-tap zoom on iPhone / iPad (a quick second tap on the UI zoomed the whole page).
+   WebKit intersects touch-action with the ancestors', so the root covers every element; pinch zoom and panning
+   stay, and elements that need "none" (sheet grip, resizer, area tool) still set it. Not on every element ("*"):
+   that made typing into the notes on the phone drop keystrokes in WebKit. */
+html, body { touch-action: manipulation; }
 body {
   font-family: var(--font-ui);
   font-size: var(--fs-md);

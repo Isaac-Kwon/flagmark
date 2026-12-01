@@ -160,6 +160,10 @@
 .menu-radio.is-on { background: currentColor; }
 .menu-sep { height: 1px; margin: var(--space-1) var(--space-1); background: var(--menu-sep); }
 
+/* iPad: the bar clears the status bar when the page runs under it (Home Screen app installed with a translucent
+   status bar); 0 with the opaque one (manifest-plugin.ts) and everywhere else. */
+html[data-device="tablet"] .menubar { height: calc(var(--menubar-h) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
+
 /* ---- iPhone: ☰ + list sheet ------------------------------------------------------------------------------ */
 /* Fixed to the top edge: iOS 26 Safari tints the status bar with a fixed header's background; a header in normal
    flow gets the translucent "scroll edge" fade as if it were page content scrolling under the status bar. The full
