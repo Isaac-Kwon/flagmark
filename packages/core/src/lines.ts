@@ -384,3 +384,83 @@ export function extractQuote(items: AnyTextItem[], pageLines: PageLines, start: 
   const lines: LineRange = { start: out[0].number, end: out[out.length - 1].number };
   return { lines, text: out.map((l) => l.text).join("\n") };
 }
+
+// ---------------------------------------------------------------------------
+// Area selection (§4.6)
+
+/** Bounding box of a text item in viewport coords at scale 1 (y down). */
+export interface ItemBox {
+  index: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** Whitespace-only item. */
+  ws: boolean;
+}
+
+/** Boxes of all non-empty text items (marked content and empty strings are skipped). */
+export function computeItemBoxes(items: AnyTextItem[], viewport: ViewportLike): ItemBox[] {
+  const out: ItemBox[] = [];
+  for (const g of buildGeometry(items, viewport)) {
+    if (g) out.push({ index: g.index, x0: g.bx0, y0: g.by0, x1: g.bx1, y1: g.by1, ws: g.ws });
+  }
+  return out;
+}
+
+/**
+ * Indices of items "inside" a box given in viewport coords at scale 1: for non-whitespace items the
+ * intersection of the item box with the area box covers >= 50% of the item box; for whitespace items
+ * (and degenerate boxes with no area) the item box center lies inside the area box.
+ */
+export function itemsInBox(boxes: ItemBox[], area: { x0: number; y0: number; x1: number; y1: number }): Set<number> {
+  const set = new Set<number>();
+  for (const b of boxes) {
+    const w = b.x1 - b.x0;
+    const h = b.y1 - b.y0;
+    const ix = Math.min(b.x1, area.x1) - Math.max(b.x0, area.x0);
+    const iy = Math.min(b.y1, area.y1) - Math.max(b.y0, area.y0);
+    let inside: boolean;
+    if (b.ws || !(w > 0) || !(h > 0)) {
+      const cx = (b.x0 + b.x1) / 2;
+      const cy = (b.y0 + b.y1) / 2;
+      inside = cx >= area.x0 && cx <= area.x1 && cy >= area.y0 && cy <= area.y1;
+    } else {
+      inside = ix > 0 && iy > 0 && ix * iy >= 0.5 * w * h;
+    }
+    if (inside) set.add(b.index);
+  }
+  return set;
+}
+
+/**
+ * Quote text for an arbitrary set of items (area selection, §4.6). Same assembly as extractQuote
+ * (§4.4 lines top to bottom, x order, line separators, trim + NFC, empty lines dropped, "\n" join) but
+ * the selected items are given as a set of item indices instead of a text range.
+ * Returns `{ lines: { start: 0, end: 0 }, text: "" }` when nothing remains.
+ */
+export function extractItemsText(items: AnyTextItem[], pageLines: PageLines, selected: ReadonlySet<number>): QuoteExtract {
+  const out: { number: number; text: string }[] = [];
+  for (const line of pageLines.lines) {
+    let text = "";
+    let prevK = -1;
+    line.items.forEach((idx, k) => {
+      if (!selected.has(idx)) return;
+      const str = (items[idx] as TextItemLike).str;
+      if (!str) return;
+      if (prevK >= 0) {
+        const prevIdx = line.items[prevK];
+        const prevEnd = line.itemOffsets[prevK] + (items[prevIdx] as TextItemLike).str.length;
+        const gap = line.text.slice(prevEnd, line.itemOffsets[k]);
+        const sep = k === prevK + 1 ? gap : /\s/.test(gap) ? " " : "";
+        if (sep && !WS_END_RE.test(text) && !WS_START_RE.test(str)) text += sep;
+      }
+      text += str;
+      prevK = k;
+    });
+    text = text.trim().normalize("NFC");
+    if (text) out.push({ number: line.number, text });
+  }
+  if (out.length === 0) return { lines: { start: 0, end: 0 }, text: "" };
+  return { lines: { start: out[0].number, end: out[out.length - 1].number }, text: out.map((l) => l.text).join("\n") };
+}
