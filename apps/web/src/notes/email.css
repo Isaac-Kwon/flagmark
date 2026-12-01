@@ -79,3 +79,34 @@
 
 /* Room for the format editor beside the result. */
 .dlg--wide:has(.email-view.is-customizing) { width: min(1240px, 100%); }
+
+/* ---- "Show how each part was recognized": the result as tagged parts ---- */
+.email-parts { --ep-header: #0d9488; --ep-footer: #64748b; --ep-quoteLines: #2563eb; --ep-quoteNoLines: #7c3aed; --ep-areaItem: #ea580c; --ep-pageItem: #16a34a; --ep-lineSingle: #b45309; --ep-lineRange: #db2777;
+  display: flex; flex-direction: column; gap: var(--space-2); }
+:root[data-theme="dark"] .email-parts { --ep-header: #2dd4bf; --ep-footer: #94a3b8; --ep-quoteLines: #7aa7ff; --ep-quoteNoLines: #b794f6; --ep-areaItem: #fb923c; --ep-pageItem: #4ade80; --ep-lineSingle: #fbbf24; --ep-lineRange: #f472b6; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .email-parts { --ep-header: #2dd4bf; --ep-footer: #94a3b8; --ep-quoteLines: #7aa7ff; --ep-quoteNoLines: #b794f6; --ep-areaItem: #fb923c; --ep-pageItem: #4ade80; --ep-lineSingle: #fbbf24; --ep-lineRange: #f472b6; }
+}
+.ep-k-header { --ep: var(--ep-header); }
+.ep-k-footer { --ep: var(--ep-footer); }
+.ep-k-quoteLines { --ep: var(--ep-quoteLines); }
+.ep-k-quoteNoLines { --ep: var(--ep-quoteNoLines); }
+.ep-k-areaItem { --ep: var(--ep-areaItem); }
+.ep-k-pageItem { --ep: var(--ep-pageItem); }
+.ep-k-lineSingle { --ep: var(--ep-lineSingle); }
+.ep-k-lineRange { --ep: var(--ep-lineRange); }
+
+.ep-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--text-muted); }
+.ep-key { display: inline-flex; align-items: center; gap: 5px; }
+.ep-key::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--ep); }
+
+.ep-doc { height: min(55vh, 520px); overflow: auto; padding: var(--space-2); background: var(--surface-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); font: 13px/1.5 var(--font-mono); color: var(--text); }
+.email-view.is-customizing .ep-doc { height: min(60vh, 560px); }
+.ep-block { position: relative; padding: 2px 6px 2px 10px; border-left: 3px solid var(--ep); background: color-mix(in srgb, var(--ep) 9%, transparent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; cursor: pointer; }
+.ep-block.has-gap { margin-top: 1.5em; }
+.ep-block:hover, .ep-block:focus-visible { background: color-mix(in srgb, var(--ep) 16%, transparent); outline: none; }
+.ep-tag { float: right; margin: 0 0 2px 8px; padding: 0 6px; border-radius: 999px; font: 600 11px/1.6 var(--font-ui, inherit); color: #fff; background: var(--ep); white-space: nowrap; }
+.ep-line { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5em; }
+.ep-field { text-decoration: underline dotted color-mix(in srgb, var(--ep) 70%, var(--text-subtle)); text-underline-offset: 3px; }
+.ep-f-marker { color: var(--ep); font-weight: 700; text-decoration: none; }
+.ep-f-lines { text-decoration: none; padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--ep) 22%, transparent); box-shadow: inset 0 -2px 0 var(--ep); }

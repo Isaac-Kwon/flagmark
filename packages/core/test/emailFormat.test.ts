@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { emailCaseCounts, formatEmailReview } from "../src/email";
+import { emailCaseCounts, formatEmailReview, renderEmail } from "../src/email";
 import {
   DEFAULT_EMAIL_FORMAT,
   emailFormatFromJson,
   emailFormatToJson,
+  hasLeadingNumbers,
+  removeLeadingNumbers,
   EMAIL_PRESETS,
   EMAIL_TEMPLATE_KEYS,
   matchingPreset,
@@ -75,6 +77,7 @@ describe("format", () => {
     expect(normalizeEmailFormat({ pageItem: "P{page}\r\n{comment}", blankLineBetween: "no", header: 3 })).toEqual({
       ...DEFAULT_EMAIL_FORMAT,
       pageItem: "P{page}\n{comment}",
+      marker: "none", // a stored format from before the marker numbers itself
     });
   });
 
@@ -141,6 +144,7 @@ describe("cases", () => {
     quoteNoLines: "[Q] {quote} / {comment}",
     areaItem: "[A] {area} / {comment}",
     pageItem: "[P] {comment}",
+    marker: "none" as const,
     blankLineBetween: false,
   };
 
@@ -168,13 +172,13 @@ describe("JSON", () => {
   test("round trip, with kind and version", () => {
     const f: EmailFormat = { ...EMAIL_PRESETS[2].format, header: "Hi {reviewer},\n", footer: "Bye" };
     const json = emailFormatToJson(f);
-    expect(JSON.parse(json)).toMatchObject({ kind: "pdf-reviewer/email-format", version: 2, format: { header: "Hi {reviewer},\n" } });
+    expect(JSON.parse(json)).toMatchObject({ kind: "pdf-reviewer/email-format", version: 3, format: { header: "Hi {reviewer},\n" } });
     expect(json.endsWith("}\n")).toBe(true);
     expect(emailFormatFromJson(json)).toEqual(f);
   });
 
   test("bare objects, old formats and missing templates are accepted", () => {
-    expect(emailFormatFromJson('{"pageItem":"P {comment}"}')).toEqual({ ...DEFAULT_EMAIL_FORMAT, pageItem: "P {comment}" });
+    expect(emailFormatFromJson('{"pageItem":"P {comment}"}')).toEqual({ ...DEFAULT_EMAIL_FORMAT, pageItem: "P {comment}", marker: "none" });
     expect(emailFormatFromJson('﻿{"format":{"quoteItem":"Q"}}').quoteNoLines).toBe("Q");
   });
 
@@ -183,5 +187,72 @@ describe("JSON", () => {
     expect(() => emailFormatFromJson("[1]")).toThrow("not a JSON object");
     expect(() => emailFormatFromJson('{"theme":"dark"}')).toThrow("no email format templates");
     expect(() => emailFormatFromJson('{"pageItem":3}')).toThrow('"pageItem" must be a string');
+  });
+});
+
+describe("list marker", () => {
+  const notes = new Map([[1, "Two\nlines.\n\nline 3\n```\nq\n```\nA comment\nthat wraps.\n"]]);
+  const run = (marker: EmailFormat["marker"]) => formatEmailReview(notes, { format: { ...DEFAULT_EMAIL_FORMAT, marker } });
+
+  test("marker in front of each comment, other lines indented by its width", () => {
+    expect(run("number")).toBe('1. p. 1: Two\n         lines.\n\n2. p. 1: "q"\n   A comment\n   that wraps.\n');
+    expect(run("paren")).toContain('2) p. 1: "q"\n   A comment');
+    expect(run("dash")).toBe('- p. 1: Two\n        lines.\n\n- p. 1: "q"\n  A comment\n  that wraps.\n');
+    expect(run("bullet")).toContain('• p. 1: "q"\n  A comment');
+    expect(run("none")).toBe('p. 1: Two\n      lines.\n\np. 1: "q"\nA comment\nthat wraps.\n');
+  });
+
+  test("ten or more comments: wider marker, still aligned", () => {
+    const many = new Map<number, string>(Array.from({ length: 10 }, (_, i) => [i + 1, `c${i + 1}\nmore`] as [number, string]));
+    expect(formatEmailReview(many)).toContain("10. p. 10: c10\n           more\n");
+  });
+
+  test("an older format that numbers itself keeps its output; numbers can be removed at once", () => {
+    const old = normalizeEmailFormat({
+      quoteItem: '{n}. p. {page}[[, {lines}]][[: "{quote}"]]\n   {comment}',
+      pageItem: "{n}. p. {page}: {comment}",
+    });
+    expect(old.marker).toBe("none");
+    expect(hasLeadingNumbers(old)).toBe(true);
+    expect(formatEmailReview(notes, { format: old })).toBe(run("number"));
+    const stripped = removeLeadingNumbers(old);
+    expect(hasLeadingNumbers(stripped)).toBe(false);
+    expect(stripped.quoteNoLines).toBe('p. {page}[[, {lines}]][[: "{quote}"]]\n{comment}');
+    expect(stripped.pageItem).toBe("p. {page}: {comment}");
+    expect(formatEmailReview(notes, { format: { ...stripped, marker: "bullet" } })).toBe(run("bullet"));
+    expect(formatEmailReview(notes, { format: stripped })).toBe(run("none"));
+  });
+});
+
+describe("renderEmail blocks", () => {
+  test("each block knows its part, line kind and the fields of its text; text is the same as formatEmailReview", () => {
+    const notes = new Map([
+      [1, "Page note.\n\nline 3\n```\none\n```\nA.\n\nline 4-5\n```\ntwo\n```\nB.\n"],
+      [2, "area 0,0,10,10\n```\n```\nC.\n"],
+    ]);
+    const printedLines = (_p: number, h: { line?: { start: number; end: number } }) => (h.line ? { start: h.line.start + 10, end: h.line.end + 10 } : null);
+    const format = { ...DEFAULT_EMAIL_FORMAT, header: "Dear {reviewer},", footer: "Bye" };
+    const r = renderEmail(notes, { printedLines, format, context: { reviewer: "Ed" } });
+    expect(r.text).toBe(formatEmailReview(notes, { printedLines, format, context: { reviewer: "Ed" } }));
+    expect(r.blocks.map((b) => [b.kind, b.lineKind ?? ""])).toEqual([
+      ["header", ""],
+      ["pageItem", ""],
+      ["quoteLines", "lineSingle"],
+      ["quoteLines", "lineRange"],
+      ["areaItem", ""],
+      ["footer", ""],
+    ]);
+    expect(r.blocks[3].lines[0]).toEqual([
+      { text: "3. ", field: "marker" },
+      { text: "p. " },
+      { text: "1", field: "page" },
+      { text: ", " },
+      { text: "ll. 14–15", field: "lines" },
+      { text: ': "' },
+      { text: "two", field: "quote" },
+      { text: '"' },
+    ]);
+    expect(r.blocks[0].lines).toEqual([[{ text: "Dear " }, { text: "Ed", field: "reviewer" }, { text: "," }]]);
+    expect(renderEmail(new Map()).blocks).toEqual([]);
   });
 });

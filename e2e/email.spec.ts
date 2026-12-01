@@ -130,8 +130,8 @@ test("email format: presets, a template per case, blocks (click, drag, text arou
   await expect(dlg.getByTestId("email-case-quoteNoLines")).toContainText("1");
   await dlg.getByTestId("email-case-quoteNoLines").click();
   await dlg.getByTestId("email-mode-text").click();
-  await dlg.getByTestId("email-template").fill("{n}) p{page} «{quote}» {comment}");
-  await expect(out).toHaveValue("1) p1 «the comparator offset is calibrated once» Say how often.\n");
+  await dlg.getByTestId("email-template").fill("p{page} «{quote}» {comment}");
+  await expect(out).toHaveValue("1. p1 «the comparator offset is calibrated once» Say how often.\n");
   await dlg.getByTestId("email-printed").check();
   await expect(out).toHaveValue(/^1\. p\. 1, l\. 2: "the comparator/); // the other case's template is untouched
 
@@ -162,7 +162,7 @@ test("email format: presets, a template per case, blocks (click, drag, text arou
   const file = await download;
   expect(file.suggestedFilename()).toBe("email-format.json");
   const json = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString("utf8")));
-  expect(json).toMatchObject({ kind: "pdf-reviewer/email-format", version: 2, format: { header: "{file} comments:", quoteNoLines: "{n}) p{page} «{quote}» {comment}" } });
+  expect(json).toMatchObject({ kind: "pdf-reviewer/email-format", version: 3, format: { header: "{file} comments:", quoteNoLines: "p{page} «{quote}» {comment}", marker: "number" } });
   await dlg.getByTestId("email-json-open").click();
   await dlg.getByTestId("email-json-text").fill(JSON.stringify({ format: { ...json.format, header: "Dear authors,\n\nMy {count} comments on {file}:" } }));
   await dlg.getByTestId("email-json-apply").click();
@@ -189,4 +189,72 @@ test("email format editor shows an example when there are no notes", async ({ pa
   await expect(dlg).toContainText("No notes yet");
   await expect(dlg.getByTestId("email-text")).toHaveValue(/^1\. p\. 2: The figures on this page/);
   await expect(dlg.getByTestId("email-copy")).toBeDisabled();
+});
+
+test("email: show how each part was recognized, click a part to edit its template", async ({ page }) => {
+  await openFixture(page, "en-lineno.pdf");
+  await ta(page).fill("General: fine.\n\n");
+  await ta(page).blur();
+  await quote(page, "the comparator offset is calibrated once");
+  await quote(page, "fixed at exactly one point two volts");
+
+  await runMenu(page, "file", "file.emailView");
+  const dlg = page.getByTestId("email-view");
+  await expect(dlg.getByTestId("email-status")).toHaveText(/found on 1 of 1 pages/);
+  await dlg.getByTestId("email-show-parts").check();
+  const parts = dlg.getByTestId("email-parts");
+  const blocks = parts.locator(".ep-block");
+  await expect(blocks).toHaveCount(3);
+  expect(await blocks.evaluateAll((els) => els.map((e) => e.getAttribute("data-kind")))).toEqual(["pageItem", "quoteLines", "quoteLines"]);
+  // (The order of the two quotes in the note depends on where the editor put them; find them by text.)
+  const single = blocks.filter({ hasText: "the comparator offset" });
+  const range = blocks.filter({ hasText: "one point two" });
+  await expect(single.getByTestId("ep-tag")).toHaveText("Comment · Quote + line numbers · One line");
+  await expect(range.getByTestId("ep-tag")).toHaveText("Comment · Quote + line numbers · Line range");
+  await expect(range.locator('[data-field="lines"]')).toHaveAttribute("data-line-kind", "lineRange");
+  await expect(range.locator('[data-field="lines"]')).toHaveText("ll. 9–10");
+  await expect(single.locator('[data-field="quote"]')).toHaveText("the comparator offset is calibrated once");
+  // The copied text is unchanged.
+  await expect(dlg.getByTestId("email-text")).toHaveValue(/^1\. p\. 1: General: fine\.\n\n2\. p\. 1, ll?\. /);
+
+  // Click a block: the editor opens on its template; click line numbers: on the line template.
+  await blocks.nth(0).click();
+  await expect(dlg.getByTestId("email-format")).toBeVisible();
+  await expect(dlg.getByTestId("email-case-pageItem")).toHaveAttribute("aria-selected", "true");
+  await range.locator('[data-field="lines"]').click();
+  await expect(dlg.getByTestId("email-part-lines")).toHaveAttribute("aria-selected", "true");
+  await expect(dlg.getByTestId("email-case-lineRange")).toHaveAttribute("aria-selected", "true");
+
+  // Greeting / closing are parts too.
+  await dlg.getByTestId("email-part-header").click();
+  await dlg.getByTestId("email-mode-text").click();
+  await dlg.getByTestId("email-template").fill("Dear {reviewer}authors,");
+  await expect(blocks.first()).toHaveAttribute("data-kind", "header");
+});
+
+test("email: list marker for every comment at once, and removing numbers written in the templates", async ({ page }) => {
+  await openFixture(page, "en-lineno.pdf");
+  await ta(page).fill("First page note\nsecond line.\n\nAnother? No: one page note.\n");
+  await runMenu(page, "file", "file.emailView");
+  const dlg = page.getByTestId("email-view");
+  const out = dlg.getByTestId("email-text");
+  await expect(out).toHaveValue("1. p. 1: First page note\n         second line.\n\n         Another? No: one page note.\n");
+  await dlg.getByTestId("email-customize").click();
+
+  await dlg.getByTestId("email-marker").selectOption("bullet");
+  await expect(out).toHaveValue(/^• p\. 1: First page note\n {8}second line\./);
+  await dlg.getByTestId("email-marker").selectOption("none");
+  await expect(out).toHaveValue(/^p\. 1: First page note\n {6}second line\./);
+  await expect(dlg.getByTestId("email-remove-numbers")).toHaveCount(0);
+
+  // A template that writes the number itself: the button removes it from every comment template at once.
+  await dlg.getByTestId("email-case-pageItem").click();
+  await dlg.getByTestId("email-mode-text").click();
+  await dlg.getByTestId("email-template").fill("{n}. P{page}: {comment}");
+  await expect(out).toHaveValue(/^1\. P1: First page note/);
+  await dlg.getByTestId("email-remove-numbers").click();
+  await expect(dlg.getByTestId("email-template")).toHaveValue("P{page}: {comment}");
+  await expect(dlg.getByTestId("email-remove-numbers")).toHaveCount(0);
+  await dlg.getByTestId("email-marker").selectOption("dash");
+  await expect(out).toHaveValue(/^- P1: First page note\n {6}second line\./);
 });

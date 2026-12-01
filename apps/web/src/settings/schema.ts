@@ -61,6 +61,8 @@ export interface Settings {
   emailFormat: EmailFormat;
   emailPrinted: boolean;
   emailShorten: boolean;
+  /** Email version: show the result as tagged parts (which template / field made which text). */
+  emailShowParts: boolean;
 }
 
 export const FONT_SCALES = [0.9, 1, 1.15, 1.3, 1.5] as const;
@@ -88,6 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   emailFormat: DEFAULT_EMAIL_FORMAT,
   emailPrinted: true,
   emailShorten: true,
+  emailShowParts: false,
 };
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -138,6 +141,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     emailFormat: normalizeEmailFormat(raw.emailFormat),
     emailPrinted: bool(raw.emailPrinted, d.emailPrinted),
     emailShorten: bool(raw.emailShorten, d.emailShorten),
+    emailShowParts: bool(raw.emailShowParts, d.emailShowParts),
   };
 }
 

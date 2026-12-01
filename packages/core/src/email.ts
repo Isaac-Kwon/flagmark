@@ -4,7 +4,16 @@
 // the author can see, never the app's own §4.4 numbers. Without printed numbers the quote alone locates the
 // comment.
 import { parseNote, splitLines, trimBlankLines } from "./blocks";
-import { DEFAULT_EMAIL_FORMAT, renderTemplate, type EmailCase, type EmailFormat } from "./emailFormat";
+import {
+  DEFAULT_EMAIL_FORMAT,
+  markerText,
+  renderTemplate,
+  renderTemplateSpans,
+  spanLinesText,
+  type EmailCase,
+  type EmailFormat,
+  type TemplateSpan,
+} from "./emailFormat";
 import { computeItemBoxes, isCjk, isTextItem } from "./lines";
 import type { AnyTextItem, LineRange, PageLines, PageNotes, QuoteHead, ViewportLike } from "./types";
 
@@ -301,31 +310,92 @@ export interface EmailContext {
  * {count}. Ends with a single LF; "" when there are no notes.
  */
 export function formatEmailReview(notes: PageNotes, opts: EmailOptions = {}): string {
+  return renderEmail(notes, opts).text;
+}
+
+/** Which part of the format produced a block of the email text. */
+export type EmailBlockKind = EmailCase | "header" | "footer";
+
+/** A block of the email text: a comment (with its case), or the greeting / closing; lines as tagged spans. */
+export interface EmailBlock {
+  kind: EmailBlockKind;
+  /** Comments: PDF page and running number. */
+  page?: number;
+  n?: number;
+  /** Comments with printed line numbers: which template rendered {lines}. */
+  lineKind?: "lineSingle" | "lineRange";
+  /** Spans: `field` is the template field (or "marker" for the list marker); undefined = template text. */
+  lines: TemplateSpan[][];
+}
+
+export interface RenderedEmail {
+  /** The email text (what is copied). */
+  text: string;
+  /** The same text as blocks, in order. Between blocks: one blank line (comments: only with blankLineBetween). */
+  blocks: EmailBlock[];
+  blankLineBetween: boolean;
+}
+
+function trimBlankSpanLines(lines: TemplateSpan[][]): TemplateSpan[][] {
+  const blank = (l: TemplateSpan[]) => l.every((s) => s.text.trim() === "");
+  let a = 0;
+  let b = lines.length;
+  while (a < b && blank(lines[a])) a++;
+  while (b > a && blank(lines[b - 1])) b--;
+  return lines.slice(a, b);
+}
+
+/** Prefix the marker to the first line and indent the other non-blank lines by its width. */
+function withMarker(lines: TemplateSpan[][], marker: string): TemplateSpan[][] {
+  if (!marker || !lines.length) return lines;
+  const pad = " ".repeat(Array.from(marker).length);
+  return lines.map((l, i) => (i === 0 ? [{ text: marker, field: "marker" }, ...l] : l.length ? [{ text: pad }, ...l] : l));
+}
+
+/**
+ * The email as text and as tagged blocks (which template made which part, which field made which text), so the
+ * dialog can show how each part was recognized. `text` is exactly what formatEmailReview returns.
+ */
+export function renderEmail(notes: PageNotes, opts: EmailOptions = {}): RenderedEmail {
   const fmt = opts.format ?? DEFAULT_EMAIL_FORMAT;
   const items = collectEmailItems(notes, opts);
-  if (!items.length) return "";
+  const empty: RenderedEmail = { text: "", blocks: [], blankLineBetween: fmt.blankLineBetween };
+  if (!items.length) return empty;
 
   const count = String(items.length);
-  const blocks: string[][] = items.map((it, k) => trimBlankLines(renderTemplate(fmt[it.case], { ...it.vars, n: String(k + 1), count })));
-  const body: string[] = [];
-  blocks.forEach((b, k) => {
-    if (k > 0 && fmt.blankLineBetween) body.push("");
-    body.push(...b);
+  const comments: EmailBlock[] = items.map((it, k) => ({
+    kind: it.case,
+    page: it.page,
+    n: k + 1,
+    lineKind: it.lineKind,
+    lines: withMarker(
+      trimBlankSpanLines(renderTemplateSpans(fmt[it.case], { ...it.vars, n: String(k + 1), count })),
+      markerText(fmt.marker, k + 1),
+    ),
+  }));
+  const frameVars = { ...EMPTY_VARS, ...contextVars(opts), count };
+  const header: EmailBlock = { kind: "header", lines: trimBlankSpanLines(renderTemplateSpans(fmt.header, frameVars)) };
+  const footer: EmailBlock = { kind: "footer", lines: trimBlankSpanLines(renderTemplateSpans(fmt.footer, frameVars)) };
+  const blocks = [header, ...comments, footer].filter((b) => b.lines.length > 0);
+
+  const out: string[] = [];
+  blocks.forEach((b, i) => {
+    if (i > 0) {
+      const prev = blocks[i - 1];
+      const bothComments = prev.kind !== "header" && b.kind !== "footer";
+      if (!bothComments || fmt.blankLineBetween) out.push("");
+    }
+    out.push(...spanLinesText(b.lines));
   });
-  const ctx = contextVars(opts);
-  const frameVars = { ...EMPTY_VARS, ...ctx, count };
-  const parts = [
-    trimBlankLines(renderTemplate(fmt.header, frameVars)),
-    body,
-    trimBlankLines(renderTemplate(fmt.footer, frameVars)),
-  ].filter((p) => p.length > 0);
-  return parts.map((p) => p.join("\n")).join("\n\n") + "\n";
+  return { text: out.join("\n") + "\n", blocks, blankLineBetween: fmt.blankLineBetween };
 }
 
 /** One comment of the email: its case (which template renders it) and its field values ({n} {count} not set yet). */
 export interface EmailItem {
   case: EmailCase;
   page: number;
+  /** Set when printed line numbers are shown: which template renders {lines}. */
+  lineKind?: "lineSingle" | "lineRange";
   vars: Record<string, string>;
 }
 
@@ -368,7 +438,8 @@ export function collectEmailItems(notes: PageNotes, opts: EmailOptions = {}): Em
       const body = c.body ? trimBlankLines(splitLines(c.body)).join("\n") : "";
       const area = !quote && head.area ? areaLabel(head.area) : "";
       const kase: EmailCase = quote ? (shown ? "quoteLines" : "quoteNoLines") : area ? "areaItem" : "pageItem";
-      items.push({ case: kase, page, vars: { ...empty, ...ctx, page: String(page), lines, start, end, quote, comment: body, area } });
+      const lineKind = shown ? (shown.end > shown.start ? "lineRange" : "lineSingle") : undefined;
+      items.push({ case: kase, page, lineKind, vars: { ...empty, ...ctx, page: String(page), lines, start, end, quote, comment: body, area } });
     }
   }
   return items;

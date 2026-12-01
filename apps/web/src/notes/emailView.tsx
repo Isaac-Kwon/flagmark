@@ -12,16 +12,23 @@ import {
   DEFAULT_EMAIL_FORMAT,
   EMAIL_CASES,
   EMAIL_FIELDS,
+  EMAIL_MARKERS,
   EMAIL_PRESETS,
   detectPrintedLines,
   emailCaseCounts,
   emailFormatFromJson,
   emailFormatToJson,
-  formatEmailReview,
+  hasLeadingNumbers,
+  removeLeadingNumbers,
+  renderEmail,
   matchingPreset,
   parseNote,
   printedRangeForQuote,
+  type EmailBlock,
+  type EmailBlockKind,
   type EmailCase,
+  type EmailMarker,
+  type RenderedEmail,
   type EmailFormat,
   type EmailTemplateKey,
   type LineRange,
@@ -232,12 +239,33 @@ function JsonImport(props: { onImport: (f: EmailFormat) => void; onCancel: () =>
   );
 }
 
-function FormatEditor(props: { format: EmailFormat; onChange: (f: EmailFormat) => void; counts: Record<EmailCase, number> }) {
+/** A request to show one template in the editor (clicking a part of the result). `seq` makes repeats count. */
+interface EditorFocus {
+  key: EmailTemplateKey;
+  seq: number;
+}
+
+function partOf(k: EmailTemplateKey): Part {
+  return (Object.keys(PART_KEYS) as Part[]).find((p) => PART_KEYS[p].includes(k)) ?? "comment";
+}
+
+function FormatEditor(props: {
+  format: EmailFormat;
+  onChange: (f: EmailFormat) => void;
+  counts: Record<EmailCase, number>;
+  focus: EditorFocus | null;
+}) {
   const f = props.format;
   const [part, setPart] = useState<Part>("comment");
   const [keyOf, setKeyOf] = useState<Record<Part, EmailTemplateKey>>({ comment: "quoteLines", lines: "lineSingle", header: "header", footer: "footer" });
   const [mode, setMode] = useState<"builder" | "text">("builder");
   const [importing, setImporting] = useState(false);
+  useEffect(() => {
+    if (!props.focus) return;
+    const p = partOf(props.focus.key);
+    setPart(p);
+    setKeyOf((cur) => ({ ...cur, [p]: props.focus!.key }));
+  }, [props.focus?.seq]);
   const target = keyOf[part];
   const preset = matchingPreset(f);
   const set = (k: EmailTemplateKey, v: string) => props.onChange({ ...f, [k]: v });
@@ -272,6 +300,31 @@ function FormatEditor(props: { format: EmailFormat; onChange: (f: EmailFormat) =
             ))}
           </select>
         </label>
+        <label>
+          {t("email.marker", "List marker")}{" "}
+          <select
+            data-testid="email-marker"
+            value={f.marker}
+            onChange={(e) => props.onChange({ ...f, marker: (e.currentTarget as HTMLSelectElement).value as EmailMarker })}
+          >
+            {EMAIL_MARKERS.map((m) => (
+              <option key={m} value={m}>
+                {markerLabel(m)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {hasLeadingNumbers(f) && (
+          <button
+            type="button"
+            class="btn btn--ghost"
+            data-testid="email-remove-numbers"
+            title={t("email.removeNumbersHint", "Your templates write the number ({n}) themselves. Remove it from the start of every comment template, and use the list marker instead.")}
+            onClick={() => props.onChange(removeLeadingNumbers(f))}
+          >
+            {t("email.removeNumbers", "Remove numbers from all templates")}
+          </button>
+        )}
         <label>
           <input
             type="checkbox"
@@ -426,7 +479,117 @@ function FormatEditor(props: { format: EmailFormat; onChange: (f: EmailFormat) =
   );
 }
 
-/** The email text for the current notes (or the sample when there are none), shared by the dialog and the full view. */
+function markerLabel(m: EmailMarker): string {
+  switch (m) {
+    case "number":
+      return t("email.marker.number", "1. 2. 3.");
+    case "paren":
+      return t("email.marker.paren", "1) 2) 3)");
+    case "dash":
+      return t("email.marker.dash", "- (dash)");
+    case "bullet":
+      return t("email.marker.bullet", "• (bullet)");
+    case "none":
+      return t("email.marker.none", "None");
+  }
+}
+
+/** Label of the part that produced a block. */
+function blockLabel(b: EmailBlock): string {
+  if (b.kind === "header" || b.kind === "footer") return keyLabel(b.kind);
+  return `${t("email.tpl.comment", "Comment")} · ${keyLabel(b.kind)}`;
+}
+
+/** Label of a field span inside a block ({lines} says which line template made it). */
+function spanLabel(field: string, b: EmailBlock): string {
+  if (field === "marker") return t("email.marker", "List marker");
+  if (field === "lines" && b.lineKind) return `${t("email.tpl.lines", "Line numbers")} · ${keyLabel(b.lineKind)}`;
+  return fieldLabel(field);
+}
+
+const PART_KINDS: readonly EmailBlockKind[] = ["header", ...EMAIL_CASES, "footer"];
+
+/**
+ * The result as tagged parts: each block (greeting, a comment of some case, closing) in its own colour with its
+ * name, line numbers marked as one line / range, other fields underlined (name on hover). Clicking a block (or
+ * its line numbers) opens that template in the format editor. The text is the same as the copied text.
+ */
+function EmailParts(props: { rendered: RenderedEmail; onPick: (k: EmailTemplateKey) => void }) {
+  const { blocks } = props.rendered;
+  const present = new Set<string>(blocks.map((b) => b.kind));
+  const lineKinds = new Set(blocks.map((b) => b.lineKind).filter(Boolean) as string[]);
+  return (
+    <div class="email-parts" data-testid="email-parts">
+      <div class="ep-legend" aria-label={t("email.legend", "Parts")}>
+        {PART_KINDS.filter((k) => present.has(k)).map((k) => (
+          <span key={k} class={`ep-key ep-k-${k}`}>
+            {k === "header" || k === "footer" ? keyLabel(k) : keyLabel(k as EmailCase)}
+          </span>
+        ))}
+        {[...lineKinds].map((k) => (
+          <span key={k} class={`ep-key ep-k-${k}`}>
+            {keyLabel(k as EmailTemplateKey)}
+          </span>
+        ))}
+      </div>
+      <div class="ep-doc">
+        {blocks.map((b, i) => {
+          const gap = i > 0 && (blocks[i - 1].kind === "header" || b.kind === "footer" || props.rendered.blankLineBetween);
+          return (
+            <div
+              key={i}
+              class={`ep-block ep-k-${b.kind}${gap ? " has-gap" : ""}`}
+              data-kind={b.kind}
+              role="button"
+              tabIndex={0}
+              title={t("email.partEdit", "{part}: click to edit this template", { part: blockLabel(b) })}
+              onClick={() => props.onPick(b.kind)}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), props.onPick(b.kind))}
+            >
+              <span class="ep-tag" data-testid="ep-tag">
+                {blockLabel(b)}
+                {b.lineKind ? ` · ${keyLabel(b.lineKind)}` : ""}
+              </span>
+              {b.lines.map((line, li) => (
+                <div key={li} class="ep-line">
+                  {line.length === 0 ? "​" : null}
+                  {line.map((sp, si) =>
+                    sp.field ? (
+                      <span
+                        key={si}
+                        class={`ep-field ep-f-${sp.field}${sp.field === "lines" && b.lineKind ? ` ep-k-${b.lineKind}` : ""}`}
+                        data-field={sp.field}
+                        data-line-kind={sp.field === "lines" ? b.lineKind : undefined}
+                        title={spanLabel(sp.field, b)}
+                        onClick={
+                          sp.field === "lines" && b.lineKind
+                            ? (e) => {
+                                e.stopPropagation();
+                                props.onPick(b.lineKind!);
+                              }
+                            : undefined
+                        }
+                      >
+                        {sp.text}
+                      </span>
+                    ) : (
+                      <span key={si}>{sp.text}</span>
+                    ),
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The email for the current notes (or the sample when there are none), shared by the dialog and the full view:
+ * `text` is what Copy copies (empty without notes), `shown` the rendered email on screen (text + tagged blocks).
+ */
 function useEmailOutput() {
   const all = notes.value;
   const s = settings.value;
@@ -447,19 +610,20 @@ function useEmailOutput() {
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     return { file: d?.fileName ?? "", reviewer: reviewerName() ?? "", date };
   }, [d, s.reviewerName]);
-  const text = useMemo(
+  const rendered = useMemo(
     () =>
       hasNotes
-        ? formatEmailReview(all, {
+        ? renderEmail(all, {
             printedLines: scan?.lookup,
             showPrintedLines: printedOn,
             maxQuoteLength: s.emailShorten ? MAX_QUOTE : 0,
             format: s.emailFormat,
             context,
           })
-        : "",
+        : null,
     [all, scan, printedOn, s.emailShorten, s.emailFormat, context, hasNotes],
   );
+  const text = rendered?.text ?? "";
   const counts = useMemo(
     () =>
       hasNotes
@@ -469,11 +633,10 @@ function useEmailOutput() {
   );
   const sample = useMemo(
     () =>
-      hasNotes
-        ? ""
-        : formatEmailReview(SAMPLE_NOTES, { printedLines: sampleLines, maxQuoteLength: MAX_QUOTE, format: s.emailFormat, context }),
+      hasNotes ? null : renderEmail(SAMPLE_NOTES, { printedLines: sampleLines, maxQuoteLength: MAX_QUOTE, format: s.emailFormat, context }),
     [hasNotes, s.emailFormat, context],
   );
+  const shown = rendered ?? sample;
 
   let status: string;
   if (!scan) status = t("email.scanning", "Looking for printed line numbers…");
@@ -497,13 +660,18 @@ function useEmailOutput() {
     return false;
   };
 
-  return { text, sample, hasNotes, scan, status, counts, copy };
+  return { text, shown, hasNotes, scan, status, counts, copy };
 }
 
 function EmailView(props: { close: () => void }) {
   const s = settings.value;
   const [customizing, setCustomizing] = useState(false);
-  const { text, sample, hasNotes, scan, status, counts, copy: copyOut } = useEmailOutput();
+  const { text, shown, hasNotes, scan, status, counts, copy: copyOut } = useEmailOutput();
+  const [focus, setFocus] = useState<EditorFocus | null>(null);
+  const editPart = (key: EmailTemplateKey) => {
+    setCustomizing(true);
+    setFocus((f) => ({ key, seq: (f?.seq ?? 0) + 1 }));
+  };
 
   const copy = async () => {
     if (await copyOut()) props.close();
@@ -534,6 +702,15 @@ function EmailView(props: { close: () => void }) {
           />{" "}
           {t("email.shorten", "Shorten long quotes")}
         </label>
+        <label>
+          <input
+            type="checkbox"
+            data-testid="email-show-parts"
+            checked={s.emailShowParts}
+            onChange={(e) => updateSettings({ emailShowParts: (e.currentTarget as HTMLInputElement).checked })}
+          />{" "}
+          {t("email.showParts", "Show how each part was recognized")}
+        </label>
         <button
           type="button"
           class="btn btn--ghost email-customize"
@@ -548,14 +725,16 @@ function EmailView(props: { close: () => void }) {
         {status}
       </p>
       <div class="email-body">
-        {customizing && <FormatEditor format={s.emailFormat} counts={counts} onChange={(f) => updateSettings({ emailFormat: f })} />}
+        {customizing && <FormatEditor format={s.emailFormat} counts={counts} focus={focus} onChange={(f) => updateSettings({ emailFormat: f })} />}
         <div class="email-result">
           {!hasNotes && <p class="dlg-note">{t("email.sample", "No notes yet. This example shows your format:")}</p>}
+          {s.emailShowParts && shown && <EmailParts rendered={shown} onPick={editPart} />}
           <textarea
             class="email-text"
             data-testid="email-text"
             readOnly
-            value={hasNotes ? text : sample}
+            hidden={s.emailShowParts}
+            value={shown?.text ?? ""}
             aria-label={t("email.title", "Email version")}
           />
         </div>
@@ -581,7 +760,7 @@ export function openEmailView(): void {
  * with Copy and a way into the format editor (the dialog). Options and format are the shared settings.
  */
 export function EmailPane() {
-  const { text, sample, hasNotes, status, copy } = useEmailOutput();
+  const { text, shown, hasNotes, status, copy } = useEmailOutput();
   return (
     <div class="fv-email" data-testid="fullview-email">
       <div class="fv-email-bar">
@@ -602,7 +781,7 @@ export function EmailPane() {
         />
       </div>
       <pre class="fv-text fv-email-text" tabIndex={0} aria-label={t("email.title", "Email version")}>
-        {hasNotes ? text : sample}
+        {shown?.text ?? ""}
       </pre>
     </div>
   );

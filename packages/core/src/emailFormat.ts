@@ -8,6 +8,10 @@
 //   pageItem      no quote: a page comment (text before the first quote of a page)
 // ("No quote, with line numbers" cannot happen: line numbers are found through the quote.)
 //
+// Each comment starts with the list MARKER of the format ("1. ", "1) ", "- ", "• " or nothing) and its further lines
+// are indented by the marker's width, so the templates themselves carry no numbering and switching the marker
+// keeps everything aligned. ({n} is still a field, for templates that place the number themselves.)
+//
 // Template syntax:
 //   {name}          a field, e.g. {page}, {quote}, {comment} (see EMAIL_FIELDS); unknown names stay literal
 //   [[ ... ]]       optional part (within one line, no "]]" inside): dropped when a field inside is empty, e.g. "[[: {comment}]]"
@@ -18,6 +22,26 @@
 
 export type EmailCase = "quoteLines" | "quoteNoLines" | "areaItem" | "pageItem";
 export const EMAIL_CASES: readonly EmailCase[] = ["quoteLines", "quoteNoLines", "areaItem", "pageItem"];
+
+/** List marker in front of every comment. */
+export type EmailMarker = "number" | "paren" | "dash" | "bullet" | "none";
+export const EMAIL_MARKERS: readonly EmailMarker[] = ["number", "paren", "dash", "bullet", "none"];
+
+/** The marker text of comment number `n` (1-based), e.g. "3. "; "" for none. */
+export function markerText(m: EmailMarker, n: number): string {
+  switch (m) {
+    case "number":
+      return `${n}. `;
+    case "paren":
+      return `${n}) `;
+    case "dash":
+      return "- ";
+    case "bullet":
+      return "• ";
+    case "none":
+      return "";
+  }
+}
 
 export interface EmailFormat {
   /** Comment with a quote and printed line numbers. */
@@ -36,6 +60,8 @@ export interface EmailFormat {
   header: string;
   /** Text after the comments (closing); "" = none. */
   footer: string;
+  /** List marker in front of each comment. */
+  marker: EmailMarker;
   /** Blank line between comments. */
   blankLineBetween: boolean;
 }
@@ -45,10 +71,10 @@ export const EMAIL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = [...EMAIL_CASES,
 
 /** Fields that have a value in each template (the builder's palette). Others render empty there. */
 export const EMAIL_FIELDS: Record<EmailTemplateKey, readonly string[]> = {
-  quoteLines: ["n", "page", "lines", "quote", "comment", "start", "end"],
-  quoteNoLines: ["n", "page", "quote", "comment"],
-  areaItem: ["n", "page", "area", "comment"],
-  pageItem: ["n", "page", "comment"],
+  quoteLines: ["page", "lines", "quote", "comment", "start", "end", "n"],
+  quoteNoLines: ["page", "quote", "comment", "n"],
+  areaItem: ["page", "area", "comment", "n"],
+  pageItem: ["page", "comment", "n"],
   lineSingle: ["start"],
   lineRange: ["start", "end"],
   header: ["file", "reviewer", "date", "count"],
@@ -57,14 +83,15 @@ export const EMAIL_FIELDS: Record<EmailTemplateKey, readonly string[]> = {
 export const ALL_EMAIL_FIELDS: readonly string[] = ["n", "page", "lines", "start", "end", "quote", "comment", "area", "file", "reviewer", "date", "count"];
 
 export const DEFAULT_EMAIL_FORMAT: EmailFormat = {
-  quoteLines: '{n}. p. {page}, {lines}: "{quote}"\n   {comment}',
-  quoteNoLines: '{n}. p. {page}: "{quote}"\n   {comment}',
-  areaItem: "{n}. p. {page}, marked area ({area})\n   {comment}",
-  pageItem: "{n}. p. {page}: {comment}",
+  quoteLines: 'p. {page}, {lines}: "{quote}"\n{comment}',
+  quoteNoLines: 'p. {page}: "{quote}"\n{comment}',
+  areaItem: "p. {page}, marked area ({area})\n{comment}",
+  pageItem: "p. {page}: {comment}",
   lineSingle: "l. {start}",
   lineRange: "ll. {start}–{end}",
   header: "",
   footer: "",
+  marker: "number",
   blankLineBetween: true,
 };
 
@@ -86,34 +113,37 @@ export const EMAIL_PRESETS: readonly EmailPreset[] = [
       lineRange: "lines {start}–{end}",
       header: "",
       footer: "",
+      marker: "none",
       blankLineBetween: true,
     },
   },
   {
     id: "compact",
     format: {
-      quoteLines: '- p{page} {lines} "{quote}"[[: {comment}]]',
-      quoteNoLines: '- p{page} "{quote}"[[: {comment}]]',
-      areaItem: "- p{page} ({area})[[: {comment}]]",
-      pageItem: "- p{page}: {comment}",
+      quoteLines: 'p{page} {lines} "{quote}"[[: {comment}]]',
+      quoteNoLines: 'p{page} "{quote}"[[: {comment}]]',
+      areaItem: "p{page} ({area})[[: {comment}]]",
+      pageItem: "p{page}: {comment}",
       lineSingle: "L{start}",
       lineRange: "L{start}-{end}",
       header: "",
       footer: "",
+      marker: "dash",
       blankLineBetween: false,
     },
   },
   {
     id: "korean",
     format: {
-      quoteLines: "{n}. {page}쪽 {lines}: “{quote}”\n   {comment}",
-      quoteNoLines: "{n}. {page}쪽: “{quote}”\n   {comment}",
-      areaItem: "{n}. {page}쪽 (표시 영역: {area})\n   {comment}",
-      pageItem: "{n}. {page}쪽: {comment}",
+      quoteLines: "{page}쪽 {lines}: “{quote}”\n{comment}",
+      quoteNoLines: "{page}쪽: “{quote}”\n{comment}",
+      areaItem: "{page}쪽 (표시 영역: {area})\n{comment}",
+      pageItem: "{page}쪽: {comment}",
       lineSingle: "{start}행",
       lineRange: "{start}–{end}행",
       header: "",
       footer: "",
+      marker: "number",
       blankLineBetween: true,
     },
   },
@@ -122,21 +152,34 @@ export const EMAIL_PRESETS: readonly EmailPreset[] = [
 /** The preset equal to `f`, or null (custom). */
 export function matchingPreset(f: EmailFormat): EmailPreset["id"] | null {
   for (const p of EMAIL_PRESETS) {
-    if (EMAIL_TEMPLATE_KEYS.every((k) => p.format[k] === f[k]) && p.format.blankLineBetween === f.blankLineBetween) return p.id;
+    if (
+      EMAIL_TEMPLATE_KEYS.every((k) => p.format[k] === f[k]) &&
+      p.format.blankLineBetween === f.blankLineBetween &&
+      p.format.marker === f.marker
+    ) {
+      return p.id;
+    }
   }
   return null;
 }
 
 /**
- * A stored format (settings JSON): missing or invalid fields fall back to the default. A format saved before the
- * cases existed has one `quoteItem` template for every comment with a quote or area; it becomes the template of
- * all three of those cases (its optional parts keep it working for each).
+ * A stored format (settings JSON): missing or invalid fields fall back to the default.
+ * Older formats are migrated so they render as before:
+ * - before the cases (one `quoteItem` for every comment with a quote or area): that template serves all three;
+ * - before the marker (no `marker` key): the templates number themselves ({n}), so the marker is "none".
  */
 export function normalizeEmailFormat(raw: unknown): EmailFormat {
   const d = DEFAULT_EMAIL_FORMAT;
   const o = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const s = (k: string): string | undefined => (typeof o[k] === "string" ? (o[k] as string).replace(/\r\n?/g, "\n") : undefined);
   const legacy = s("quoteItem");
+  const hasTemplates = [...EMAIL_TEMPLATE_KEYS, "quoteItem"].some((k) => typeof o[k] === "string");
+  const marker: EmailMarker = (EMAIL_MARKERS as readonly unknown[]).includes(o.marker)
+    ? (o.marker as EmailMarker)
+    : hasTemplates
+      ? "none"
+      : d.marker;
   return {
     quoteLines: s("quoteLines") ?? legacy ?? d.quoteLines,
     quoteNoLines: s("quoteNoLines") ?? legacy ?? d.quoteNoLines,
@@ -146,10 +189,46 @@ export function normalizeEmailFormat(raw: unknown): EmailFormat {
     lineRange: s("lineRange") ?? d.lineRange,
     header: s("header") ?? d.header,
     footer: s("footer") ?? d.footer,
+    marker,
     blankLineBetween: typeof o.blankLineBetween === "boolean" ? o.blankLineBetween : d.blankLineBetween,
   };
 }
 
+/** Matches a leading "{n}" numbering at the start of a template line: "{n}. ", "{n}) ", "{n}: ", "{n} ", "[[{n}. ]]". */
+const LEADING_N_RE = /^([ \t]*)(?:\[\[\{n\}[.):]?[ \t]*\]\]|\{n\}[.):]?[ \t]*)/;
+
+/** True when a comment template numbers itself ({n} at the start of a line). */
+export function hasLeadingNumbers(f: EmailFormat): boolean {
+  return EMAIL_CASES.some((k) => f[k].split("\n").some((l) => LEADING_N_RE.test(l)));
+}
+
+/**
+ * Remove the "{n}." numbering at the start of every line of the comment templates at once, and the indentation that
+ * only lined text up under it on the following lines (as wide as the removed number, at most), so the marker can
+ * take over. Other templates and other uses of {n} are left alone.
+ */
+export function removeLeadingNumbers(f: EmailFormat): EmailFormat {
+  const out = { ...f };
+  for (const k of EMAIL_CASES) {
+    const lines = f[k].split("\n");
+    let width = 0;
+    out[k] = lines
+      .map((l) => {
+        const m = LEADING_N_RE.exec(l);
+        if (m) {
+          width = Math.max(width, 3); // "1. " as rendered
+          return m[1] + l.slice(m[0].length);
+        }
+        if (width > 0) {
+          const ind = /^ */.exec(l)![0].length;
+          return l.slice(Math.min(ind, width));
+        }
+        return l;
+      })
+      .join("\n");
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -163,33 +242,78 @@ function fieldsIn(s: string, vars: Record<string, string>): string[] {
   return [...s.matchAll(FIELD_RE)].map((m) => m[1]).filter((k) => Object.hasOwn(vars, k));
 }
 
+/** A piece of rendered text; `field` names the template field it came from (undefined = template text). */
+export interface TemplateSpan {
+  text: string;
+  field?: string;
+}
+
+const unescape = (s: string) => s.replaceAll(OPEN_ESC, "{").replaceAll(CLOSE_ESC, "}");
+
+/**
+ * Render a template (syntax at the top of this file) with `vars`, keeping track of which field produced which
+ * text: one array of spans per output line (trailing spaces removed). A template that renders to nothing gives [].
+ * A multi-line value continues on new lines after a pad (template text) as wide as the text in front of it.
+ */
+export function renderTemplateSpans(tpl: string, vars: Record<string, string>): TemplateSpan[][] {
+  const out: TemplateSpan[][] = [];
+  const src = tpl.replace(/\r\n?/g, "\n").replaceAll("{{", OPEN_ESC).replaceAll("}}", CLOSE_ESC);
+  for (const tline of src.split("\n")) {
+    const line = tline.replace(GROUP_RE, (_m, inner: string) => (fieldsIn(inner, vars).some((k) => !vars[k]) ? "" : inner));
+    let cur: TemplateSpan[] = [];
+    const lines: TemplateSpan[][] = [cur];
+    let col = ""; // text of the current output line so far (for the hanging indent)
+    const push = (text: string, field?: string) => {
+      if (!text) return;
+      const prev = cur[cur.length - 1];
+      if (prev && prev.field === field) prev.text += text;
+      else cur.push(field === undefined ? { text } : { text, field });
+      col += text;
+    };
+    let last = 0;
+    for (const m of line.matchAll(FIELD_RE)) {
+      if (!Object.hasOwn(vars, m[1])) continue;
+      push(unescape(line.slice(last, m.index)));
+      last = m.index! + m[0].length;
+      const parts = vars[m[1]].replace(/\r\n?/g, "\n").split("\n");
+      const pad = col.replace(/[^\t]/g, " ");
+      push(parts[0], m[1]);
+      for (const p of parts.slice(1)) {
+        cur = [];
+        lines.push(cur);
+        col = "";
+        if (p.trim() === "") continue;
+        push(pad);
+        push(p, m[1]);
+      }
+    }
+    push(unescape(line.slice(last)));
+    if (lines.every((l) => l.every((s) => s.text.trim() === "")) && tline.trim() !== "") continue; // content line that came out empty
+    for (const l of lines) {
+      // trimEnd across spans
+      while (l.length) {
+        const s = l[l.length - 1];
+        s.text = s.text.trimEnd();
+        if (s.text) break;
+        l.pop();
+      }
+      out.push(l);
+    }
+  }
+  return out;
+}
+
+/** Plain text of span lines. */
+export function spanLinesText(lines: readonly TemplateSpan[][]): string[] {
+  return lines.map((l) => l.map((s) => s.text).join(""));
+}
+
 /**
  * Render a template (syntax at the top of this file) with `vars`. Returns the rendered lines (trailing spaces
  * removed); a template that renders to nothing gives [].
  */
 export function renderTemplate(tpl: string, vars: Record<string, string>): string[] {
-  const out: string[] = [];
-  const src = tpl.replace(/\r\n?/g, "\n").replaceAll("{{", OPEN_ESC).replaceAll("}}", CLOSE_ESC);
-  for (const tline of src.split("\n")) {
-    const line = tline.replace(GROUP_RE, (_m, inner: string) => (fieldsIn(inner, vars).some((k) => !vars[k]) ? "" : inner));
-    let res = "";
-    let last = 0;
-    for (const m of line.matchAll(FIELD_RE)) {
-      if (!Object.hasOwn(vars, m[1])) continue;
-      res += line.slice(last, m.index);
-      last = m.index! + m[0].length;
-      const parts = vars[m[1]].replace(/\r\n?/g, "\n").split("\n");
-      const lineStart = res.lastIndexOf("\n") + 1;
-      const pad = res.slice(lineStart).replace(/[^\t]/g, " ");
-      res += parts[0];
-      for (const p of parts.slice(1)) res += "\n" + (p.trim() === "" ? "" : pad + p);
-    }
-    res += line.slice(last);
-    res = res.replaceAll(OPEN_ESC, "{").replaceAll(CLOSE_ESC, "}");
-    if (res.trim() === "" && tline.trim() !== "") continue; // content line that came out empty
-    for (const l of res.split("\n")) out.push(l.trimEnd());
-  }
-  return out;
+  return spanLinesText(renderTemplateSpans(tpl, vars));
 }
 
 // ---------------------------------------------------------------------------
@@ -267,12 +391,13 @@ export function serializeTemplate(tokens: readonly TemplateToken[]): string {
 
 /** Marker and version of an exported format file. */
 export const EMAIL_FORMAT_JSON_KIND = "pdf-reviewer/email-format";
-export const EMAIL_FORMAT_JSON_VERSION = 2;
+export const EMAIL_FORMAT_JSON_VERSION = 3;
 
 /** A format as a JSON document: `{ "kind", "version", "format": { ... } }`, pretty-printed, ending in LF. */
 export function emailFormatToJson(f: EmailFormat): string {
   const format: Record<string, unknown> = {};
   for (const k of EMAIL_TEMPLATE_KEYS) format[k] = f[k];
+  format.marker = f.marker;
   format.blankLineBetween = f.blankLineBetween;
   return JSON.stringify({ kind: EMAIL_FORMAT_JSON_KIND, version: EMAIL_FORMAT_JSON_VERSION, format }, null, 2) + "\n";
 }
@@ -292,10 +417,13 @@ export function emailFormatFromJson(text: string): EmailFormat {
   if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("not a JSON object");
   const o = v as Record<string, unknown>;
   const inner = o.format && typeof o.format === "object" && !Array.isArray(o.format) ? (o.format as Record<string, unknown>) : o;
-  const known = [...EMAIL_TEMPLATE_KEYS, "quoteItem", "blankLineBetween"];
+  const known = [...EMAIL_TEMPLATE_KEYS, "quoteItem", "marker", "blankLineBetween"];
   if (!known.some((k) => k in inner)) throw new Error("no email format templates found");
   for (const k of known) {
     if (k in inner && k !== "blankLineBetween" && typeof inner[k] !== "string") throw new Error(`"${k}" must be a string`);
+  }
+  if ("marker" in inner && !(EMAIL_MARKERS as readonly unknown[]).includes(inner.marker)) {
+    throw new Error(`"marker" must be one of ${EMAIL_MARKERS.join(", ")}`);
   }
   return normalizeEmailFormat(inner);
 }
