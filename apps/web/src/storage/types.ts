@@ -67,6 +67,8 @@ export interface PdfSource {
   readonly kind: string;
   /** Ask the user for a PDF. Resolves null when cancelled. Must be called from a user gesture. */
   pick(): Promise<PdfHandle | null>;
+  /** Like pick(), but several files may be chosen: a PDF plus its .synctex.gz (§10.1). Empty when cancelled. */
+  pickMany(): Promise<PdfHandle[]>;
   fromFile(file: File): PdfHandle;
   /** True when pick() can return a location that survives a reload (File System Access handle, Electron path). */
   readonly canPersistLocation: boolean;

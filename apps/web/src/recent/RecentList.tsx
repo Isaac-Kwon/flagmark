@@ -1,10 +1,9 @@
 // Recent documents (§7.1): reopen from the stored copy / file handle, delete copies and notes, own-data size.
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n";
-import { doc, showStatus } from "../app/state";
+import { showStatus } from "../app/state";
 import { choiceDialog } from "../notes/dialog";
-import { installDocument, openHandle, openPdfFromMenu, pickAndOpen } from "../notes/lifecycle";
-import { openInNewWindow } from "../session/newWindow";
+import { installDocument, openHandle, pickAndOpen } from "../notes/lifecycle";
 import { formatBytes } from "../pwa/manifest";
 import { Icon } from "../app/Icon";
 import { IconButton } from "../app/IconButton";
@@ -55,24 +54,9 @@ async function loadSummary(): Promise<Summary> {
   return { entries, notesBytes, copiesBytes, appBytes };
 }
 
-/**
- * File ▸ Open recent. With no document open this is openEntry(); otherwise the entry opens in a new window (§5):
- * synchronously (user gesture) with its stored copy delivered when the new window asks for it, or through the
- * file chooser when no copy is stored.
- */
+/** File ▸ Open recent: replaces the document open in this window (§5). */
 export function openRecent(e: Entry): void {
-  if (!doc.peek()) {
-    void openEntry(e);
-    return;
-  }
-  if (e.copySize !== null) {
-    const { sha256, fileName } = e.meta;
-    const file = pdfCopies.get(sha256).then((b) => (b ? new File([b], fileName, { type: "application/pdf" }) : null));
-    openInNewWindow(file, fileName);
-    return;
-  }
-  showStatus(t("recent.pickAgain", "Select {name} to continue. Notes are restored when the file matches.", { name: e.meta.fileName }));
-  void openPdfFromMenu();
+  void openEntry(e);
 }
 
 /** Reopen a listed document: stored copy, else stored file handle, else ask for the file again. */

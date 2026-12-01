@@ -39,6 +39,12 @@
 .guide-name { display: grid; gap: var(--space-1); margin: var(--space-3) 0 0; }
 .guide-name label { font-size: var(--fs-sm); color: var(--text-muted); }
 .guide-actions { margin-top: var(--space-3); }
+/* iPhone / iPad browser tab: install steps in place of the Open button (onboarding/InstallGate). */
+.open-card.install-gate { width: 100%; text-align: left; gap: var(--space-2); }
+.install-gate .guide-title { margin: 0; }
+.install-why { margin: 0; color: var(--text-muted); font-size: var(--fs-base); }
+.install-gate .guide-steps { margin: 0; font-size: var(--fs-base); }
+.install-gate .open-privacy { justify-content: flex-start; }
 
 /* ---- Recent documents (open screen) ---- */
 .recent { width: 100%; text-align: left; }

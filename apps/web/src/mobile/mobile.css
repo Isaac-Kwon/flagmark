@@ -15,7 +15,8 @@
   padding-right: env(safe-area-inset-right, 0px);
   transition: height var(--dur-med) var(--ease);
 }
-.msheet--drag { transition: none; }
+/* Dragging: the box is at its tallest and moves by transform only (MobileSheet onPointerDown). */
+.msheet--drag { transition: none; will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .msheet { transition: none; } }
 
 /* Dark header = the toolbar pattern (grip row + page bar share --toolbar-bg). */
@@ -48,6 +49,8 @@
 .msheet-body { flex: 1; min-height: 0; position: relative; border-top: 1px solid var(--toolbar-border); }
 /* The clipped, inert editor keeps a real size so it stays laid out (and measurable) while collapsed. */
 .msheet[data-snap="collapsed"] .msheet-body { flex: none; height: 240px; }
+/* ...but a drag up from collapsed shows the notes filling the sheet, not 240 px and then blank. */
+.msheet.msheet--drag[data-snap] .msheet-body { flex: 1; height: auto; }
 /* NotesPane's own header is replaced by the sheet header; footer actions live in the more-actions menu. */
 .msheet .notes-head { display: none; }
 .msheet .notes-foot { display: none; }

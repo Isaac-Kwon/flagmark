@@ -48,35 +48,37 @@ export class BrowserPdfSource implements PdfSource {
   }
 
   pick(): Promise<PdfHandle | null> {
+    return this.pickMany().then((l) => l[0] ?? null);
+  }
+
+  pickMany(): Promise<PdfHandle[]> {
     if (settings.peek().pdfStorage === "handle" && supportsFileHandles()) return this.pickWithHandle();
     return this.pickWithInput();
   }
 
-  private async pickWithHandle(): Promise<PdfHandle | null> {
+  private async pickWithHandle(): Promise<PdfHandle[]> {
     try {
-      const [h] = await (window as unknown as { showOpenFilePicker(o: unknown): Promise<FsHandle[]> }).showOpenFilePicker({
-        types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
-        multiple: false,
+      const hs = await (window as unknown as { showOpenFilePicker(o: unknown): Promise<FsHandle[]> }).showOpenFilePicker({
+        types: [
+          { description: "PDF / SyncTeX", accept: { "application/pdf": [".pdf"], "application/gzip": [".gz"], "application/octet-stream": [".synctex"] } },
+        ],
+        multiple: true,
       });
-      if (!h) return null;
-      const file = await h.getFile();
-      return { fileName: file.name, getBlob: async () => file, locator: h };
+      return Promise.all(hs.map(async (h) => ({ fileName: h.name, getBlob: () => h.getFile(), locator: h }) as PdfHandle));
     } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return null;
+      if (err instanceof DOMException && err.name === "AbortError") return [];
       return this.pickWithInput(); // picker failed: fall back to the plain input
     }
   }
 
-  private pickWithInput(): Promise<PdfHandle | null> {
+  private pickWithInput(): Promise<PdfHandle[]> {
     return new Promise((resolve) => {
       const input = document.createElement("input");
       input.type = "file";
-      input.accept = "application/pdf,.pdf";
-      input.onchange = () => {
-        const f = input.files?.[0];
-        resolve(f ? this.fromFile(f) : null);
-      };
-      input.oncancel = () => resolve(null);
+      input.multiple = true;
+      input.accept = "application/pdf,.pdf,.gz,.synctex";
+      input.onchange = () => resolve([...(input.files ?? [])].map((f) => this.fromFile(f)));
+      input.oncancel = () => resolve([]);
       input.click();
     });
   }

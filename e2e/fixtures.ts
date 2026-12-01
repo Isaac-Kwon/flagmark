@@ -4,7 +4,26 @@ import { test as base, expect } from "@playwright/test";
  * Shared fixture: every page records CSP violations and console errors, and the test fails at the end
  * if any occurred (spec 11 C1-9). Tests may call `allowConsoleError(pattern)` for expected errors.
  */
-export const test = base.extend<{ issues: { csp: string[]; errors: string[]; allow: RegExp[] } }>({
+export const test = base.extend<{
+  issues: { csp: string[]; errors: string[]; allow: RegExp[] };
+  /** Emulated iPhone / iPad pages run as the Home Screen app unless this is true (then: a Safari tab). */
+  iosBrowserTab: boolean;
+  homeScreenApp: void;
+}>({
+  iosBrowserTab: [false, { option: true }],
+  // An iPhone / iPad browser tab only shows the Home Screen install steps (onboarding/InstallGate), so device
+  // emulation (iOS user agent) behaves like the installed app by default.
+  homeScreenApp: [
+    async ({ context, iosBrowserTab }, use) => {
+      if (!iosBrowserTab) {
+        await context.addInitScript(() => {
+          Object.defineProperty(Navigator.prototype, "standalone", { configurable: true, get: () => true });
+        });
+      }
+      await use();
+    },
+    { auto: true },
+  ],
   issues: [
     async ({ context, page }, use) => {
       const issues = { csp: [] as string[], errors: [] as string[], allow: [] as RegExp[] };

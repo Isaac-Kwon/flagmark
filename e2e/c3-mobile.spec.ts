@@ -302,6 +302,55 @@ test.describe("iPhone 15 (phone layout)", () => {
     await expect(sheetPage(page)).toHaveText("59p");
     expect(crashed).toBe(false);
   });
+
+  test("menubar is fixed to the top edge and the PDF starts right below it", async ({ page }) => {
+    await openFixture(page, "ko-xelatex.pdf");
+    const bar = page.getByTestId("menubar");
+    await expect(bar).toHaveCSS("position", "fixed");
+    const b = await box(bar);
+    expect(b.y).toBe(0);
+    const pdf = await box(page.locator(".pane--pdf"));
+    expect(Math.abs(pdf.y - (b.y + b.height))).toBeLessThan(2);
+    // The ☰ sheet is above the notes sheet; the full notes sheet still covers the bar.
+    await page.getByTestId("menu-button").click();
+    await expect(page.locator(".menu-sheet")).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
+
+  test("drag moves the sheet by transform and settles at a snap height", async ({ page }) => {
+    await openFixture(page, "ko-xelatex.pdf");
+    const s = sheet(page);
+    const vh = page.viewportSize()!.height;
+    const g = await stableBox(page.locator(".msheet-grip"));
+    const x = g.x + g.width / 2;
+    await page.mouse.move(x, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, vh * 0.6, { steps: 6 });
+    await expect(s).toHaveClass(/msheet--drag/);
+    expect(await s.evaluate((el) => (el as HTMLElement).style.transform)).toMatch(/translateY/);
+    await page.mouse.move(x, vh * 0.5, { steps: 2 });
+    await page.mouse.up();
+    await expect(s).toHaveAttribute("data-snap", "half");
+    await expect(s).not.toHaveClass(/msheet--drag/);
+    expect(await s.evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
+    const half = await stableBox(s);
+    expect(half.height).toBeGreaterThan(vh * 0.35);
+    expect(half.height).toBeLessThan(vh * 0.65);
+    expect(Math.round(half.y + half.height)).toBeGreaterThanOrEqual(vh - 1);
+  });
+});
+
+test.describe("iPhone 15 in a Safari tab (not added to the Home Screen)", () => {
+  test.use({ ...strip(devices["iPhone 15"]), iosBrowserTab: true });
+
+  test("open screen shows only the install steps", async ({ page }) => {
+    await page.goto("./");
+    const gate = page.getByTestId("install-gate");
+    await expect(gate).toBeVisible();
+    await expect(gate).toContainText("Add to Home Screen");
+    await expect(page.getByRole("button", { name: /Open a PDF/ })).toHaveCount(0);
+    await expect(page.getByTestId("guide-card")).toHaveCount(0);
+  });
 });
 
 test.describe("iPad Pro 11 portrait (stacked split)", () => {

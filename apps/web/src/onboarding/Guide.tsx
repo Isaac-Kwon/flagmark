@@ -3,17 +3,13 @@
 import { useState } from "preact/hooks";
 import { t } from "../app/i18n";
 import { openDialog } from "../notes/dialog";
-import { isIOSLike } from "../notes/keys";
 import { settings, updateSettings } from "../settings/store";
 import { Icon } from "../app/Icon";
+import { needsHomeScreenInstall } from "./install";
 import "../settings/settings.css";
 
-function isStandalone(): boolean {
-  return (navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia("(display-mode: standalone)").matches;
-}
-
 export function GuideSteps() {
-  const ios = isIOSLike() && !isStandalone();
+  const ios = needsHomeScreenInstall();
   return (
     <>
       <ol class="guide-steps">

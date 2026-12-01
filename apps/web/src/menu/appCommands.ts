@@ -12,7 +12,7 @@ import { themeModeLabel } from "../app/ThemeToggle";
 import { UI_STYLES, currentUiStyle, setUiStyle, uiStyleLabel } from "../app/uiStyle";
 import { openAbout } from "../about/About";
 import { openGuide } from "../onboarding/Guide";
-import { openPdfFromMenu } from "../notes/lifecycle";
+import { openPdfFromMenu, pickFileInNewWindow } from "../notes/lifecycle";
 import { updateAttention } from "../pwa/UpdateButton";
 import { listRecent, openRecent, type Entry } from "../recent/RecentList";
 import { attachFromDetached, detach, detachedPane, openFullViewWindow, requestAttach, windowRole } from "../session";
@@ -92,6 +92,12 @@ export function registerAppCommands(): void {
   // ---- File ----------------------------------------------------------------------------------------
   registerCommand({ id: "file.open", label: () => t("menu.openPdf", "Open PDF…"), run: openPdfFromMenu });
   registerCommand({
+    id: "file.openNewWindow",
+    label: () => t("menu.openPdfNewWindow", "Open PDF in new window…"),
+    visible: () => !isMobile.value,
+    run: pickFileInNewWindow,
+  });
+  registerCommand({
     id: "file.synctex",
     label: () => t("menu.addSynctex", "Add .synctex.gz…"),
     enabled: hasDoc,
@@ -101,7 +107,7 @@ export function registerAppCommands(): void {
       }),
   });
   registerCommand({ id: "file.settings", label: () => t("menu.settings", "Settings…"), badge: () => updateAttention.value, run: () => openSettings() });
-  registerMenuItems(MENU.file, ["file.open", { submenu: "file.recent", label: () => t("menu.openRecent", "Open recent") }], { group: "open", order: 10 });
+  registerMenuItems(MENU.file, ["file.open", "file.openNewWindow", { submenu: "file.recent", label: () => t("menu.openRecent", "Open recent") }], { group: "open", order: 10 });
   registerMenuItems("file.recent", recentEntries);
   registerMenuItems(MENU.file, ["file.synctex"], { group: "import", order: 21 });
   registerMenuItems(MENU.file, ["file.settings"], { group: "app", order: 90 });

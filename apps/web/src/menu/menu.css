@@ -110,7 +110,15 @@
 .menu-sep { height: 1px; margin: var(--space-1) var(--space-1); background: var(--menu-sep); }
 
 /* ---- iPhone: ☰ + list sheet ------------------------------------------------------------------------------ */
-.menubar--phone { height: calc(var(--menubar-h) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
+/* Fixed to the top edge: iOS 26 Safari tints the status bar with a fixed header's background; a header in normal
+   flow gets the translucent "scroll edge" fade as if it were page content scrolling under the status bar. The full
+   notes sheet (--z-sheet) still covers it; an open menu sheet lifts it above everything (--z-menu). */
+.menubar--phone {
+  position: fixed; top: 0; left: 0; right: 0; z-index: calc(var(--z-sheet) - 1);
+  height: calc(var(--menubar-h) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px);
+}
+.menubar--phone.is-open { z-index: var(--z-menu); }
+.menubar--phone + .app { margin-top: calc(var(--menubar-h) + env(safe-area-inset-top, 0px)); }
 .menubar--phone .menubar-item { height: calc(var(--menubar-h) - 2px); min-width: calc(var(--menubar-h) + 6px); justify-content: center; }
 .menu-sheet-backdrop { position: fixed; inset: 0; z-index: var(--z-menu); }
 .menu.menu-sheet {

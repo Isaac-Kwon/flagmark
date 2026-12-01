@@ -334,7 +334,7 @@ line 30-32
 - **PDF 데이터 전달**: 메인 창이 PDF Blob을 분리 창에 `postMessage`로 넘긴다(Blob은 structured clone 가능).
 - **같은 PDF를 독립 탭 두 개에서 열면**: Web Locks(`pdf-reviewer:doc-<sha256>`)로 감지. 두 번째 탭은 Notes를 읽기 전용으로 열고 안내.
 - **포커스**: 분리 상태에서 인용하면, 사용자 제스처 안에서 `notesWindow.focus()`를 시도한다. 실패해도 삽입은 완료된 것으로 본다.
-- **PDF 여러 개**: 다른 PDF는 새 창(탭)에서 연다. 창마다 독립된 세션이다.
+- **PDF 여러 개**: 이미 PDF가 열린 창에 다른 PDF를 열면(드롭, 열기, 최근 문서) 그 창의 문서를 교체한다. 이전 문서의 노트는 저장된 뒤 닫히고(sha256 기준 저장), 분리된 pane 창은 닫힌다. 나란히 보려면 명시적 "새 창에서 열기" 명령(파일 메뉴, 데스크톱 전용)을 쓴다. 창마다 독립된 세션이다. PDF와 `.synctex.gz`를 함께 드롭(또는 열기에서 함께 선택)하면 PDF를 연 뒤 SyncTeX를 붙인다(순서 무관).
 
 ---
 
@@ -743,7 +743,7 @@ GitHub Pages에서는 같은 계정의 다른 저장소들이 같은 origin(`<ow
   - `scope`를 `/pdf-reviewer/`보다 넓게 잡지 않는다(끝의 `/` 포함).
   - `name`은 같은 도메인의 다른 앱과 겹치지 않게.
   - Chrome 설치 조건인 512px 아이콘, maskable 아이콘 포함.
-  - **`navigate-new`**: PDF를 하나 더 열면 새 창. 창마다 독립 세션(§5)이라는 전제와 맞는다.
+  - **`navigate-new`**: OS에서 PDF를 하나 더 열면("연결 프로그램") 새 창. 창마다 독립 세션(§5)이라는 전제와 맞는다. 앱 안에서의 열기·드롭은 현재 창의 문서를 교체한다(§5).
   - `file_handlers`로 열린 파일은 `launchQueue`로 받는다. 분리된 pane 창이 받으면 메인 창으로 넘긴다.
   - iOS에는 `file_handlers`가 없다. 파일 선택으로 연다.
 - **Service worker**: `/pdf-reviewer/sw.js`를 `register("/pdf-reviewer/sw.js", { scope: "/pdf-reviewer/" })`로 등록한다. `Service-Worker-Allowed` 헤더로 범위를 넓히지 않는다.

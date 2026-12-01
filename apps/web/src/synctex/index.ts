@@ -20,6 +20,7 @@ export const synctexStatus = signal<{ sha256: string; fileName: string; state: S
 
 interface Active {
   sha256: string;
+  sessionId: string;
   data: SynctexData;
   paths: Map<number, string | null>;
 }
@@ -116,7 +117,7 @@ export async function attachSynctex(file: File): Promise<void> {
       noteMismatch();
       return;
     }
-    active = { sha256: sha, data, paths: relativizeInputs(data.inputs) };
+    active = { sha256: sha, sessionId: d.sessionId, data, paths: relativizeInputs(data.inputs) };
     synctexStatus.value = { sha256: sha, fileName: file.name, state: "active" };
     showStatus(t("synctex.loaded", "SyncTeX loaded: quotes include source positions ({name}).", { name: file.name }));
   } catch (err) {
@@ -144,34 +145,14 @@ export function synctexSrcFor(page: number, entry: PageLinesEntry, start: TextPo
 }
 
 // Forget the SyncTeX data when another document replaces this one.
+let statusSession: string | null = null;
 if (typeof window !== "undefined") {
   doc.subscribe((d) => {
-    if (active && d?.sha256 !== active.sha256) active = null;
+    // Also when the same PDF is opened again (fresh load, new session): the new load starts without SyncTeX.
+    if (active && (d?.sha256 !== active.sha256 || d.sessionId !== active.sessionId)) active = null;
     const st = synctexStatus.peek();
     if (st && d?.sha256 !== st.sha256) synctexStatus.value = null;
+    else if (st && d && d.sessionId !== statusSession) synctexStatus.value = null;
+    statusSession = d?.sessionId ?? null;
   });
-}
-
-/**
- * Drag & drop (§10.1): a .synctex.gz dropped together with a PDF is attached to the document that drop
- * opens in this window; dropped alone it is attached to the open document. Returns false when there is
- * no document to attach it to (the caller then shows its usual "drop a PDF" hint).
- */
-export function attachSynctexOnDrop(file: File, withPdf: boolean): boolean {
-  if (!withPdf) {
-    if (!doc.peek()) return false;
-    void attachSynctex(file);
-    return true;
-  }
-  // A PDF dropped while another document is open opens in a new window (§5): nothing to attach here.
-  if (doc.peek()) return true;
-  let stop: (() => void) | null = null;
-  const timer = setTimeout(() => stop?.(), 120_000);
-  stop = doc.subscribe((d) => {
-    if (!d) return;
-    clearTimeout(timer);
-    queueMicrotask(() => stop?.());
-    void attachSynctex(file);
-  });
-  return true;
 }

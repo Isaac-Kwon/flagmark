@@ -121,7 +121,8 @@ html[data-device="phone"], html[data-device="phone"] body { overscroll-behavior:
 .app--phone { position: relative; display: block; }
 .app--phone > .pane--pdf {
   position: absolute; inset: 0 0 var(--pdf-bottom, 0px) 0;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  /* The top inset is the menubar's (menu.css .menubar--phone); only the side insets are left here. */
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   background: var(--toolbar-bg);
 }
 /* Toasts and the offline badge float above the sheet. */

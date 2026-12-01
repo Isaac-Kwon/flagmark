@@ -1,5 +1,4 @@
 // Pane detachment and multi-window sessions (§5, §11 C1 item 5).
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -196,25 +195,4 @@ test("windows of different documents do not interfere", async ({ page, context }
   await expect(notesPage(other)).toHaveText(/^3p/);
   await expect(other.locator("textarea.notes-editor")).toBeVisible();
   await other.close();
-});
-
-test("dropping another PDF opens it in a new window with its own session", async ({ page }) => {
-  await openPdf(page);
-  const b64 = readFileSync(FIX("en-twocol.pdf")).toString("base64");
-  const dt = await page.evaluateHandle((data) => {
-    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const t = new DataTransfer();
-    t.items.add(new File([bytes], "en-twocol.pdf", { type: "application/pdf" }));
-    return t;
-  }, b64);
-  const popupP = page.waitForEvent("popup");
-  await page.dispatchEvent("body", "drop", { dataTransfer: dt });
-  const win = await popupP;
-  await expect(win.locator(".textLayer [data-pr-item]").first()).toBeAttached({ timeout: 20_000 });
-  await expect(win.locator("textarea.notes-editor")).toBeEditable();
-  await expect(win).toHaveURL(/\/pdf-reviewer\/$/);
-  // The first window keeps its document.
-  await expect(page.locator(".textLayer [data-pr-item]").first()).toBeAttached();
-  const names = await Promise.all([page, win].map((p) => p.evaluate(() => document.querySelector(".textLayer")?.textContent?.slice(0, 20))));
-  expect(names[0]).not.toEqual(names[1]);
 });

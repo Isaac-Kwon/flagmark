@@ -7,6 +7,8 @@ import { Icon } from "../app/Icon";
 import { DialogHost } from "./dialog";
 import { pickAndOpen } from "./lifecycle";
 import { OnboardingCard } from "../onboarding/Guide";
+import { InstallGate } from "../onboarding/InstallGate";
+import { needsHomeScreenInstall } from "../onboarding/install";
 import { RecentList } from "../recent/RecentList";
 import "./notes.css";
 
@@ -22,6 +24,14 @@ export function OpenScreenBar() {
 
 export function OpenScreen() {
   const [over, setOver] = useState(false);
+  if (needsHomeScreenInstall()) {
+    return (
+      <main class="open">
+        <InstallGate />
+        <DialogHost />
+      </main>
+    );
+  }
   return (
     <main class="open">
       <section class="card open-card">

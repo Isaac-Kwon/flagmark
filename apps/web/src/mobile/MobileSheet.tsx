@@ -36,7 +36,8 @@ function firstLine(text: string): string {
 
 export function MobileSheet({ children }: { children: ComponentChildren }) {
   const snap = sheetSnap.value;
-  const [dragH, setDragH] = useState<number | null>(null);
+  /** A vertical drag is in progress (the sheet then sits at drag height and moves by transform only). */
+  const [dragging, setDragging] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -55,7 +56,9 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
   const heights = snapHeights(visualHeight.value, safeBottom.value, safeTop.value);
   // Keep the sheet inside the visual viewport while the keyboard is up (editor stays visible).
   const maxH = Math.max(COLLAPSED_CONTENT_PX, visualHeight.value - safeTop.value);
-  const height = Math.min(dragH ?? heights[snap], maxH);
+  const height = Math.min(heights[snap], maxH);
+  /** Box height while dragging: the tallest the sheet can get, so the drag itself never re-lays out the notes. */
+  const dragBoxH = Math.max(heights.collapsed, Math.min(heights.full, maxH));
 
   // The PDF pane ends where the sheet starts (collapsed/half); a full sheet just covers it.
   const layoutH = viewportHeight.value;
@@ -145,7 +148,17 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
     const target = e.target as Element;
     if (target.closest("input, select")) return;
     stopGesture.current?.();
-    const g = { id: e.pointerId, x: e.clientX, y: e.clientY, startH: height, axis: null as "x" | "y" | null, onButton: !!target.closest("button") };
+    const el = rootRef.current;
+    if (!el) return;
+    const g = { id: e.pointerId, x: e.clientX, y: e.clientY, startH: height, h: height, axis: null as "x" | "y" | null, onButton: !!target.closest("button"), raf: 0 };
+    const clampH = (h: number) => Math.max(heights.collapsed, Math.min(dragBoxH, h));
+    // The drag never renders or changes layout: the sheet is laid out once at dragBoxH and only its transform
+    // moves (compositor-only), at most once per frame. Re-rendering the notes and re-laying out the editor and
+    // the page on every pointermove made the drag lag on iPhone.
+    const paint = () => {
+      g.raf = 0;
+      el.style.transform = `translateY(${Math.round(dragBoxH - g.h)}px)`;
+    };
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== g.id) return;
       const dx = ev.clientX - g.x;
@@ -154,21 +167,40 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
         if (Math.abs(dx) < LOCK_PX && Math.abs(dy) < LOCK_PX) return;
         g.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
         swallowClick.current = true;
+        if (g.axis === "y") {
+          // Set synchronously (the render below is async) so no frame shows the tall box untranslated.
+          el.classList.add("msheet--drag");
+          el.style.height = `${dragBoxH}px`;
+          paint();
+          setDragging(true);
+        }
       }
-      if (g.axis === "y") setDragH(Math.max(heights.collapsed, Math.min(heights.full, g.startH - dy)));
+      if (g.axis === "y") {
+        g.h = clampH(g.startH - dy);
+        if (!g.raf) g.raf = requestAnimationFrame(paint);
+      }
     };
     const end = (ev: PointerEvent, cancelled: boolean) => {
       if (ev.pointerId !== g.id) return;
       stopGesture.current?.();
+      if (g.raf) cancelAnimationFrame(g.raf);
       const dx = ev.clientX - g.x;
       const dy = ev.clientY - g.y;
-      if (cancelled) return void setDragH(null);
       if (g.axis === "y") {
-        const want = g.startH - dy;
-        const best = ORDER.reduce((p, q) => (Math.abs(heights[q] - want) < Math.abs(heights[p] - want) ? q : p));
-        setDragH(null);
+        const want = cancelled ? g.h : clampH(g.startH - dy);
+        const best = cancelled ? snap : ORDER.reduce((p, q) => (Math.abs(heights[q] - want) < Math.abs(heights[p] - want) ? q : p));
+        // Back to a real height at the dragged size (flushed), then let the height transition run to the snap.
+        el.style.transform = "";
+        el.style.height = `${Math.round(want)}px`;
+        void el.offsetHeight;
+        el.classList.remove("msheet--drag");
+        el.style.height = `${Math.round(Math.min(heights[best], maxH))}px`;
+        setDragging(false);
         setSnap(best);
-      } else if (g.axis === "x") {
+        return;
+      }
+      if (cancelled) return;
+      if (g.axis === "x") {
         if (Math.abs(dx) >= SWIPE_PX) void goPageDelta(dx < 0 ? 1 : -1);
       } else if (!g.onButton && snap === "collapsed") {
         setSnap("half"); // tap on the collapsed bar opens it
@@ -207,11 +239,11 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
 
   return (
     <section
-      class={`msheet${dragH !== null ? " msheet--drag" : ""}${menuOpen ? " msheet--menu" : ""}`}
+      class={`msheet${dragging ? " msheet--drag" : ""}${menuOpen ? " msheet--menu" : ""}`}
       ref={rootRef}
       aria-label={t("notes.sheet", "Notes")}
       data-snap={snap}
-      style={{ height: `${Math.round(height)}px`, bottom: `${kb}px` }}
+      style={{ height: `${Math.round(dragging ? dragBoxH : height)}px`, bottom: `${kb}px` }}
     >
       <div
         class="msheet-head"

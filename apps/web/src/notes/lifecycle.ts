@@ -1,5 +1,5 @@
 // Document lifecycle: open (picker / drop / launchQueue), hash, restore, Web Lock, global wiring (§5, §7.1).
-import { batch } from "@preact/signals";
+import { batch, effect } from "@preact/signals";
 import { DEFAULT_REVIEW_ID } from "@pdf-reviewer/core";
 import { actions, registerActions } from "../app/actions";
 import { currentPage, dirtySinceExport, doc, history, notes, notesReadOnly, showStatus } from "../app/state";
@@ -14,8 +14,9 @@ import { copyOutput, importReview, saveOutput } from "./exporting";
 import { installKeyboard } from "./keyboardShortcuts";
 import { flush, initPersistence } from "./persistence";
 import { recordToNotes } from "./pure";
-import { attachSynctexOnDrop, isSynctexFile } from "../synctex";
+import { attachSynctex } from "../synctex";
 import { openInNewWindow } from "../session/newWindow";
+import { classifyFiles, isPdfFile } from "./dropFiles";
 
 let opening = false;
 let heldSha: string | null = null;
@@ -79,6 +80,8 @@ export async function installDocument(
   patch?: () => void,
 ): Promise<void> {
   const { blob, fileName, sha256 } = d;
+  // A document replacing another one in this window (§5): the old one's debounced note writes are flushed first.
+  const replacing = !!doc.peek() && !patch;
   await flush();
   const writable = await acquireDocLock(sha256);
   const stored = await notesStore.loadNotes(sha256, DEFAULT_REVIEW_ID).catch((e) => {
@@ -105,55 +108,107 @@ export async function installDocument(
   }
   if (!writable) {
     showStatus(t("open.lockedElsewhere", "This PDF is already open in another tab. Notes are read-only here."), "error");
+  } else if (replacing) {
+    showStatus(t("open.opened", "Opened {name}", { name: fileName }));
   }
 }
 
-function isPdf(f: File): boolean {
-  return f.type === "application/pdf" || /\.pdf$/i.test(f.name);
-}
-
+/**
+ * Open a PDF in this window. Another open PDF is replaced (§5): its notes are already persisted per sha256, so
+ * installDocument() only has to flush pending writes and swap the document. The same PDF again is a fresh load
+ * (notes come back from storage), which also covers "the file changed on disk but is identical" without a special case.
+ */
 export async function openFile(file: File): Promise<void> {
-  if (!isPdf(file)) {
+  if (!isPdfFile(file)) {
     showStatus(t("open.notPdf", "{name} is not a PDF file.", { name: file.name }), "error");
-    return;
-  }
-  // §5: another PDF never replaces the open one; it gets its own window and session. Runs synchronously
-  // up to window.open so a user gesture (if any) still counts.
-  if (doc.peek()) {
-    openInNewWindow(file);
     return;
   }
   await openHandle(pdfSource.fromFile(file));
 }
 
-/** Show the file picker (must run inside a user gesture). */
-export async function pickAndOpen(): Promise<void> {
-  const h = await pdfSource.pick();
-  if (h) await openHandle(h);
+/** Resolves once the PDF of the current document is parsed (numPages known); false on timeout or when replaced. */
+function whenPdfReady(timeoutMs = 120_000): Promise<boolean> {
+  const sid = doc.peek()?.sessionId;
+  return new Promise((resolve) => {
+    let stop: (() => void) | null = null;
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    const finish = (v: boolean) => {
+      clearTimeout(timer);
+      resolve(v);
+      queueMicrotask(() => stop?.());
+    };
+    stop = effect(() => {
+      const d = doc.value;
+      if (!d || d.sessionId !== sid) finish(false);
+      else if (d.numPages > 0) finish(true);
+    });
+  });
 }
 
 /**
- * File ▸ Open PDF… (must run inside the user gesture). Without a document this window opens it; otherwise the
- * chosen PDF opens in a new window like a drop does (§5).
+ * Open a set of files together (drop, picker, OS launch, detached window): the PDF replaces the open document,
+ * then its .synctex.gz is attached and a review .md imported to that new document (§10.1, §4.8). Order of `files`
+ * does not matter. Without a PDF, a SyncTeX file / review goes to the document already open.
+ */
+export async function openFiles(files: readonly File[]): Promise<void> {
+  const c = classifyFiles(files);
+  if (c.pdf) {
+    await openFile(c.pdf);
+    const d = doc.peek();
+    if (!d || d.fileName !== c.pdf.name) return; // failed or superseded
+    if (c.synctex || c.review) {
+      if (!(await whenPdfReady())) return;
+      if (c.synctex) void attachSynctex(c.synctex);
+      if (c.review) await actions.importReview(c.review);
+    }
+    return;
+  }
+  if (!doc.peek() || (!c.synctex && !c.review)) {
+    showStatus(t("open.dropPdf", "Drop a PDF file."), "error");
+    return;
+  }
+  if (c.synctex) void attachSynctex(c.synctex);
+  if (c.review) await actions.importReview(c.review);
+}
+
+/** Show the file picker (must run inside a user gesture). */
+export async function pickAndOpen(): Promise<void> {
+  await openPdfFromMenu();
+}
+
+/**
+ * File ▸ Open PDF… (must run inside the user gesture). The chosen PDF replaces the open one; a .synctex.gz
+ * selected with it is attached to it.
  */
 export async function openPdfFromMenu(): Promise<void> {
-  if (!doc.peek()) return pickAndOpen();
+  const handles = await pdfSource.pickMany();
+  if (handles.length === 0) return;
+  const files: File[] = [];
+  for (const h of handles) {
+    const blob = await h.getBlob();
+    const file = blob instanceof File ? blob : new File([blob], h.fileName, { type: /\.pdf$/i.test(h.fileName) ? "application/pdf" : "" });
+    if (h.locator && isPdfFile(file)) attachLocator(file, h.locator);
+    files.push(file);
+  }
+  await actions.openFiles(files);
+}
+
+/** File ▸ Open PDF in new window…: the chosen PDF gets its own window and session; this window keeps its document (§5). */
+export async function pickFileInNewWindow(): Promise<void> {
   const h = await pdfSource.pick();
   if (!h) return;
   const blob = await h.getBlob();
   const file = blob instanceof File ? blob : new File([blob], h.fileName, { type: "application/pdf" });
   if (h.locator) attachLocator(file, h.locator);
-  await actions.openFile(file);
+  openInNewWindow(file);
 }
 
 function onDrop(e: DragEvent): void {
   const files = e.dataTransfer?.files;
   e.preventDefault();
   if (!files || files.length === 0) return;
-  const pdf = [...files].find(isPdf);
-  // Optional .synctex.gz (§10.1) dropped with the PDF or after it.
-  const stx = [...files].find(isSynctexFile);
-  if (stx && attachSynctexOnDrop(stx, !!pdf) && !pdf) return;
+  const list = [...files];
+  const pdf = classifyFiles(list).pdf;
   if (pdf) {
     // The handle must be requested synchronously inside the drop event.
     const item = settings.peek().pdfStorage === "handle"
@@ -161,22 +216,18 @@ function onDrop(e: DragEvent): void {
       : undefined;
     const getHandle = (item as unknown as { getAsFileSystemHandle?: () => Promise<unknown> } | undefined)?.getAsFileSystemHandle?.();
     if (getHandle) {
-      void getHandle.then((h) => h && attachLocator(pdf, h)).catch(() => {}).finally(() => void actions.openFile(pdf));
-    } else {
-      void actions.openFile(pdf);
+      void getHandle.then((h) => h && attachLocator(pdf, h)).catch(() => {}).finally(() => void actions.openFiles(list));
+      return;
     }
-    return;
   }
-  const md = [...files].find((f) => /\.(md|markdown|txt)$/i.test(f.name));
-  if (md && doc.peek()) void actions.importReview(md);
-  else showStatus(t("open.dropPdf", "Drop a PDF file."), "error");
+  void actions.openFiles(list);
 }
 
 let started = false;
 export function initLifecycle(): void {
   if (started || typeof window === "undefined") return;
   started = true;
-  registerActions({ insertQuote, openFile, copyOutput, saveOutput, importReview });
+  registerActions({ insertQuote, openFile, openFiles, copyOutput, saveOutput, importReview });
   initPersistence();
   requestPersistentStorage();
   installKeyboard();
@@ -194,11 +245,14 @@ export function initLifecycle(): void {
   const lq = (window as any).launchQueue;
   if (lq?.setConsumer) {
     lq.setConsumer(async (params: { files?: Array<{ getFile(): Promise<File> }> }) => {
-      const h = params.files?.[0];
-      if (!h) return;
-      const file = await h.getFile();
-      attachLocator(file, h);
-      await actions.openFile(file);
+      if (!params.files?.length) return;
+      const files: File[] = [];
+      for (const h of params.files) {
+        const file = await h.getFile();
+        attachLocator(file, h);
+        files.push(file);
+      }
+      await actions.openFiles(files);
     });
   }
   // #pdf=<URL> links (7.2): host confirmation first.

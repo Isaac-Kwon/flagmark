@@ -16,6 +16,8 @@ export interface Actions {
   insertQuote(q: QuoteRequest): void;
   /** Open a PDF file chosen by the user (document lifecycle implements). */
   openFile(file: File): Promise<void>;
+  /** Open a drop / selection: the PDF replaces the open one, a .synctex.gz and a review .md go to it (§5, §10.1). */
+  openFiles(files: readonly File[]): Promise<void>;
   /** Copy the full review output to the clipboard (§4.7). */
   copyOutput(): Promise<void>;
   /** Save the review .md (§4.7). */
@@ -36,6 +38,7 @@ const notImpl = (name: string) => () => {
 export const actions: Actions = {
   insertQuote: notImpl("insertQuote"),
   openFile: notImpl("openFile"),
+  openFiles: notImpl("openFiles"),
   copyOutput: notImpl("copyOutput"),
   saveOutput: notImpl("saveOutput"),
   importReview: notImpl("importReview"),

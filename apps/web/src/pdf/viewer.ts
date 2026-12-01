@@ -446,7 +446,9 @@ export class PdfViewerController {
   /** Programmatic scroll to the top of `page`; the resulting scroll events do not feed back (§6). */
   scrollToPage(page: number): void {
     const v = this.viewer;
-    if (!v || v.pagesCount === 0) return;
+    // A torn-down, detached or hidden viewer (e.g. another PDF replaced this one) cannot scroll: pdf.js would log
+    // "offsetParent is not set -- cannot scroll".
+    if (!v || v.pagesCount === 0 || this.destroyed || !this.container.offsetParent) return;
     const p = Math.max(1, Math.min(page, v.pagesCount));
     this.programmatic = true;
     this.restartScrollTimer();

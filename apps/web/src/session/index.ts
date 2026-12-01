@@ -446,7 +446,7 @@ function onMainMessage(m: Envelope, source: Window | null): void {
       break;
     case "launch-files":
       // §12.1: files a detached window received go through the main window (-> a new window each).
-      for (const f of m.files) void actions.openFile(f);
+      void actions.openFiles(m.files);
       break;
     case "view-hello":
       onViewHello(m, source);
@@ -525,9 +525,24 @@ function initMain(): void {
     writeStored(null);
   }
 
+  let lastSid: string | null = null;
   effect(() => {
     const d = doc.value;
     const pane = detachedPane.value;
+    // Another document replaced this window's one (§5): its detached pane / full-view windows belong to the old
+    // session, so close them and take the pane back (they would only show the old document).
+    if (d && lastSid && d.sessionId !== lastSid && windowRole.kind !== "detached" && windowRole.kind !== "viewer") {
+      if (detachedPane.peek()) requestAttach();
+      if (viewerWin) {
+        try {
+          viewerWin.close();
+        } catch {
+          /* ignore */
+        }
+        unlinkViewer();
+      }
+    }
+    lastSid = d?.sessionId ?? lastSid;
     if (d) {
       if (pending && pending.sid !== d.sessionId) {
         pending = null;
@@ -662,6 +677,10 @@ function initDetached(): void {
       const msg: Msg = { type: "launch-files", files: [file] };
       if (!toWindow(window.opener as Window | null, msg)) post(msg);
     },
+    openFiles: async (files: readonly File[]) => {
+      const msg: Msg = { type: "launch-files", files: [...files] };
+      if (!toWindow(window.opener as Window | null, msg)) post(msg);
+    },
   });
   window.addEventListener("pagehide", () => post({ type: "bye" }));
   // Secondary close signal: a reload keeps the opener browsing context; closing the main window
@@ -760,6 +779,10 @@ function initViewer(): void {
   registerActions({
     openFile: async (file: File) => {
       const msg: Msg = { type: "launch-files", files: [file] };
+      if (!toWindow(window.opener as Window | null, msg)) post(msg);
+    },
+    openFiles: async (files: readonly File[]) => {
+      const msg: Msg = { type: "launch-files", files: [...files] };
       if (!toWindow(window.opener as Window | null, msg)) post(msg);
     },
     importReview: async () => {},

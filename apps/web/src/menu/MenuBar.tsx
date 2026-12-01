@@ -575,7 +575,7 @@ function PhoneMenu() {
 
   let n = 0;
   return (
-    <header class="menubar menubar--phone" data-testid="menubar">
+    <header class={open ? "menubar menubar--phone is-open" : "menubar menubar--phone"} data-testid="menubar">
       <button
         ref={btnRef}
         type="button"

@@ -265,6 +265,7 @@ export async function electronBooted(shell: PdfReviewerShell, running: ReleaseRe
     if (reply?.rolledBack) showStatus(rolledBackMessage(reply.rolledBack.from, reply.rolledBack.to), "error");
   }
   const files = await shell.takeLaunchFiles().catch(() => []);
-  const f = files[0];
-  if (f) await actions.openFile(new File([new Uint8Array(f.data)], f.name, { type: "application/pdf" }));
+  if (files.length) {
+    await actions.openFiles(files.map((f) => new File([new Uint8Array(f.data)], f.name, { type: /\.pdf$/i.test(f.name) ? "application/pdf" : "" })));
+  }
 }
