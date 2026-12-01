@@ -1,7 +1,7 @@
 // C3 item 16 (§8.1): pretty editing mode (CodeMirror live preview), quote cards and two-way recall.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { FIX, notesPageLabel, openFixture, pdfPageInput } from "./c1-helpers";
+import { FIX, fullViewText, notesPageLabel, openFixture, pdfPageInput } from "./c1-helpers";
 
 const SENTENCE = "이 문서는 PDF 리뷰어의 시험용 고정 입력 파일이다.";
 
@@ -60,9 +60,9 @@ async function enablePretty(page: Page) {
 /** Full view text with the history timestamps masked. */
 async function fullOutput(page: Page): Promise<string> {
   await page.getByRole("button", { name: /Full view/i }).click();
-  const v = await page.locator("textarea.dlg-fulltext").inputValue();
+  const v = await fullViewText(page);
   await page.keyboard.press("Escape");
-  await expect(page.locator("textarea.dlg-fulltext")).toHaveCount(0);
+  await expect(page.getByTestId("fullview")).toHaveCount(0);
   return v.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d/g, "<time>");
 }
 
@@ -254,7 +254,7 @@ test("recall across windows: detached pretty Notes <-> PDF in the main window", 
 
   // Quote in the main window lands as a card in the detached (pretty) editor.
   await quoteSentence(page);
-  const head = notesWin.locator(".cm-quote-card-head");
+  const head = notesWin.locator(".notes-cm .cm-quote-card-head");
   await expect(head).toHaveText("1p · line 5");
 
   // Card -> PDF in the other window.
@@ -266,7 +266,7 @@ test("recall across windows: detached pretty Notes <-> PDF in the main window", 
   await expect(notesWin.locator(".notes-page")).toHaveText(/^2p/);
   await page.locator('.page[data-page-number="1"] .prRecallMark').click();
   await expect(notesWin.locator(".notes-page")).toHaveText(/^1p/);
-  await expect(notesWin.locator(".cm-quote-card")).toBeVisible();
+  await expect(notesWin.locator(".notes-cm .cm-quote-card")).toBeVisible();
 });
 
 test("position uncertain badge: review from another PDF whose quotes are not on the page", async ({ page }) => {

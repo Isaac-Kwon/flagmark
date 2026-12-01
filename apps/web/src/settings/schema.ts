@@ -17,14 +17,28 @@ export const ACCENTS = ["blue", "green", "purple", "orange", "rose", "gray"] as 
 export type Accent = (typeof ACCENTS)[number];
 
 /** UI style (docs/DESIGN.md "UI styles"): independent of theme / accent / contrast. Applied as <html data-style>. */
-export const UI_STYLES = ["overleaf", "macos", "notion"] as const;
+export const UI_STYLES = ["professional", "fancy", "minimal"] as const;
 export type UiStyle = (typeof UI_STYLES)[number];
+/** Stored ids from before the rename (Overleaf / macOS / Notion -> Professional / Fancy / Minimal). */
+export const LEGACY_UI_STYLES: Record<string, UiStyle> = { overleaf: "professional", macos: "fancy", notion: "minimal" };
+
+/** PDF view layout: continuous scrolling or one page (spread) at a time; single page, two pages (1-2, 3-4) or two pages with a separate cover (1, 2-3). */
+export const PDF_SCROLL_MODES = ["continuous", "page"] as const;
+export type PdfScrollMode = (typeof PDF_SCROLL_MODES)[number];
+export const PDF_SPREAD_MODES = ["none", "odd", "even"] as const;
+export type PdfSpreadMode = (typeof PDF_SPREAD_MODES)[number];
 
 export interface Settings {
   reviewerName: string;
   /** UI language code as written by app/i18n.ts (null = follow the browser). */
   lang: string | null;
   prettyEditor: boolean;
+  /** Full view (§8) opens Formatted (live-preview look) instead of raw Markdown. Independent of prettyEditor. */
+  fullViewFormatted: boolean;
+  /** Full view beside the per-page editor / in its own window scrolls along with the current page. */
+  fullViewFollow: boolean;
+  /** A Notes-only window (detached Notes, or main while the PDF is detached) shows the full view beside the editor. */
+  notesFullViewSplit: boolean;
   /** null = device default (on, except small touch devices). */
   lineOverlay: boolean | null;
   monospace: boolean;
@@ -36,6 +50,8 @@ export interface Settings {
   theme: ThemeMode;
   accent: Accent;
   uiStyle: UiStyle;
+  pdfScroll: PdfScrollMode;
+  pdfSpread: PdfSpreadMode;
 }
 
 export const FONT_SCALES = [0.9, 1, 1.15, 1.3, 1.5] as const;
@@ -44,6 +60,9 @@ export const DEFAULT_SETTINGS: Settings = {
   reviewerName: "",
   lang: null,
   prettyEditor: false,
+  fullViewFormatted: true,
+  fullViewFollow: true,
+  notesFullViewSplit: true,
   lineOverlay: null,
   monospace: false,
   fontScale: 1,
@@ -52,7 +71,9 @@ export const DEFAULT_SETTINGS: Settings = {
   onboardingDone: false,
   theme: "system",
   accent: "blue",
-  uiStyle: "overleaf",
+  uiStyle: "professional",
+  pdfScroll: "continuous",
+  pdfSpread: "none",
 };
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -70,6 +91,11 @@ export function parseRaw(json: string | null): Record<string, unknown> {
   }
 }
 
+function normalizeUiStyle(v: unknown, def: UiStyle): UiStyle {
+  if ((UI_STYLES as readonly unknown[]).includes(v)) return v as UiStyle;
+  return typeof v === "string" && Object.hasOwn(LEGACY_UI_STYLES, v) ? LEGACY_UI_STYLES[v] : def;
+}
+
 /** Typed settings from a raw object: unknown or invalid values fall back to the defaults. */
 export function normalizeSettings(raw: Record<string, unknown>): Settings {
   const d = DEFAULT_SETTINGS;
@@ -79,6 +105,9 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     reviewerName: typeof raw.reviewerName === "string" ? raw.reviewerName : d.reviewerName,
     lang: typeof raw.lang === "string" ? raw.lang : null,
     prettyEditor: bool(raw.prettyEditor, d.prettyEditor),
+    fullViewFormatted: bool(raw.fullViewFormatted, d.fullViewFormatted),
+    fullViewFollow: bool(raw.fullViewFollow, d.fullViewFollow),
+    notesFullViewSplit: bool(raw.notesFullViewSplit, d.notesFullViewSplit),
     lineOverlay: typeof raw.lineOverlay === "boolean" ? raw.lineOverlay : null,
     monospace: bool(raw.monospace, d.monospace),
     fontScale: scale,
@@ -87,7 +116,9 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     onboardingDone: bool(raw.onboardingDone, d.onboardingDone),
     theme: (THEME_MODES as readonly unknown[]).includes(raw.theme) ? (raw.theme as ThemeMode) : d.theme,
     accent: (ACCENTS as readonly unknown[]).includes(raw.accent) ? (raw.accent as Accent) : d.accent,
-    uiStyle: (UI_STYLES as readonly unknown[]).includes(raw.uiStyle) ? (raw.uiStyle as UiStyle) : d.uiStyle,
+    uiStyle: normalizeUiStyle(raw.uiStyle, d.uiStyle),
+    pdfScroll: (PDF_SCROLL_MODES as readonly unknown[]).includes(raw.pdfScroll) ? (raw.pdfScroll as PdfScrollMode) : d.pdfScroll,
+    pdfSpread: (PDF_SPREAD_MODES as readonly unknown[]).includes(raw.pdfSpread) ? (raw.pdfSpread as PdfSpreadMode) : d.pdfSpread,
   };
 }
 

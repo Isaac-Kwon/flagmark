@@ -9,7 +9,8 @@ import { Icon } from "./Icon";
 import { t } from "./i18n";
 import { OfflineBadge } from "../pwa/OfflineBadge";
 import { DialogHost } from "../notes/dialog";
-import { detachedPane, windowRole } from "../session";
+import { detachedPane, requestMainPage, windowRole } from "../session";
+import { FullView } from "../notes/FullView";
 import { DetachedWaiting } from "../session/DetachButton";
 import { isPhone, isPortrait, isTablet } from "../mobile/device";
 import { MobileSheet } from "../mobile/MobileSheet";
@@ -17,6 +18,14 @@ import { MenuBar } from "../menu/MenuBar";
 import "../mobile/lineOverlayDefault";
 
 export function App() {
+  // The full-view window (?view=full): only the read-only full view, no menubar (its commands are in its bar).
+  if (windowRole.kind === "viewer") {
+    return (
+      <div class="app-shell">
+        <FullViewWindowBody />
+      </div>
+    );
+  }
   // One-pane windows (detached pane, or the main window while the other pane is detached) get a compact bar.
   const compact = windowRole.kind === "detached" || detachedPane.value !== null;
   return (
@@ -83,15 +92,15 @@ function AppBody() {
             <NotesPane />
           </section>
         )}
-        {/* NotesPane hosts the dialogs; without it they are rendered here. */}
+        {/* NotesPane hosts the dialogs and (inline, in its footer) the offline badge; without it they are here. */}
         {single === "pdf" && <DialogHost />}
         {statusEl}
-        <OfflineBadge />
+        {single === "pdf" && <OfflineBadge />}
       </div>
     );
   }
 
-  // No document yet: keep the same split layout with empty panes (Overleaf-style shell);
+  // No document yet: keep the same split layout with empty panes (tool-style shell);
   // the panes fill in once a PDF is opened. The PDF side hosts the open/drop prompt.
   const hasDoc = !!doc.value;
 
@@ -132,6 +141,27 @@ function AppBody() {
       </section>
       {statusEl}
       <OfflineBadge />
+    </div>
+  );
+}
+
+/** Full-view window: waits for the main window's snapshot, then shows the full view ("Go to page" -> main). */
+function FullViewWindowBody() {
+  const status = statusMessage.value;
+  const statusEl = status && <div class={`status status--${status.kind}`} role="status">{status.text}</div>;
+  if (!doc.value) {
+    return (
+      <div class="app app--empty">
+        <DetachedWaiting />
+        {statusEl}
+      </div>
+    );
+  }
+  return (
+    <div class="fvw">
+      <FullView variant="window" onGoTo={requestMainPage} />
+      <DialogHost />
+      {statusEl}
     </div>
   );
 }

@@ -33,7 +33,7 @@ export function initAppearance(): void {
     const s = settings.value;
     root.dataset.theme = s.theme;
     root.dataset.accent = s.accent;
-    root.dataset.style = s.uiStyle; // overleaf | macos | notion (app/styles/*.css); --toolbar-bg below follows it
+    root.dataset.style = s.uiStyle; // professional | fancy | minimal (app/styles/*.css); --toolbar-bg below follows it
     root.style.setProperty("--font-scale", String(s.fontScale));
     if (s.highContrast) root.dataset.contrast = "high";
     else delete root.dataset.contrast;

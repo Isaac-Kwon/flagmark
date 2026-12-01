@@ -3,19 +3,33 @@ import { useState } from "preact/hooks";
 import { doc, notes, showStatus } from "../app/state";
 import { t } from "../app/i18n";
 import { actions } from "../app/actions";
-import { setNotesExternal } from "./controller";
+import { goToPage, setNotesExternal } from "./controller";
 import { openDialog } from "./dialog";
-import { previewText } from "./exporting";
+import { FullView } from "./FullView";
+import { openFullViewWindow } from "../session";
 import { joinNotes, outOfRangePages } from "./pure";
 
-/** Read-only view of exactly what copy/save would output. Does not touch the export history. */
+/**
+ * Read-only view of exactly what copy/save would output (§8), Markdown or Formatted (FullView.tsx). Does not touch
+ * the export history. "Go to page" closes the dialog and switches the page.
+ */
 export function openFullView(): void {
-  const text = previewText();
   void openDialog<void>(
     t("full.title", "Full view"),
     (close) => (
       <>
-        <textarea class="dlg-fulltext" readOnly value={text} aria-label={t("full.title", "Full view")} data-autofocus />
+        <FullView
+          variant="dialog"
+          onGoTo={(p) => {
+            close(null);
+            void goToPage(p);
+          }}
+          onNewWindow={() => {
+            close(null);
+            // Still inside the click: window.open is not blocked (§5).
+            openFullViewWindow();
+          }}
+        />
         <div class="dlg-actions">
           <button
             type="button"

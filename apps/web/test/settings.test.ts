@@ -16,14 +16,20 @@ describe("settings schema", () => {
     expect(s.reviewerName).toBe("");
     expect(s.monospace).toBe(true);
   });
-  it("uiStyle defaults to overleaf, accepts the known styles and ignores junk", () => {
-    expect(DEFAULT_SETTINGS.uiStyle).toBe("overleaf");
-    expect(normalizeSettings({}).uiStyle).toBe("overleaf");
-    expect(normalizeSettings({ uiStyle: "macos" }).uiStyle).toBe("macos");
-    expect(normalizeSettings({ uiStyle: "notion" }).uiStyle).toBe("notion");
-    expect(normalizeSettings({ uiStyle: "windows95" }).uiStyle).toBe("overleaf");
-    expect(normalizeSettings({ uiStyle: 3 }).uiStyle).toBe("overleaf");
-    expect(parseRaw(mergeIntoRaw(JSON.stringify({ theme: "dark" }), { uiStyle: "notion" }))).toEqual({ theme: "dark", uiStyle: "notion" });
+  it("uiStyle defaults to professional, accepts the known styles and ignores junk", () => {
+    expect(DEFAULT_SETTINGS.uiStyle).toBe("professional");
+    expect(normalizeSettings({}).uiStyle).toBe("professional");
+    expect(normalizeSettings({ uiStyle: "fancy" }).uiStyle).toBe("fancy");
+    expect(normalizeSettings({ uiStyle: "minimal" }).uiStyle).toBe("minimal");
+    expect(normalizeSettings({ uiStyle: "windows95" }).uiStyle).toBe("professional");
+    expect(normalizeSettings({ uiStyle: 3 }).uiStyle).toBe("professional");
+    expect(normalizeSettings({ uiStyle: "toString" }).uiStyle).toBe("professional");
+    expect(parseRaw(mergeIntoRaw(JSON.stringify({ theme: "dark" }), { uiStyle: "minimal" }))).toEqual({ theme: "dark", uiStyle: "minimal" });
+  });
+  it("migrates the pre-rename style ids (overleaf / macos / notion)", () => {
+    expect(normalizeSettings({ uiStyle: "overleaf" }).uiStyle).toBe("professional");
+    expect(normalizeSettings({ uiStyle: "macos" }).uiStyle).toBe("fancy");
+    expect(normalizeSettings({ uiStyle: "notion" }).uiStyle).toBe("minimal");
   });
   it("merge keeps keys written by other modules", () => {
     const raw = JSON.stringify({ lang: "ko", prettyEditor: true, other: 1 });
@@ -48,6 +54,23 @@ describe("settings schema", () => {
     const raw = JSON.stringify({ lang: "ko", other: 1 });
     expect(parseRaw(mergeIntoRaw(raw, { theme: "light", accent: "rose" }))).toEqual({ lang: "ko", other: 1, theme: "light", accent: "rose" });
   });
+  it("full view settings: Formatted, follow and split on by default; invalid values fall back", () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ fullViewFormatted: true, fullViewFollow: true, notesFullViewSplit: true });
+    // Independent of the per-page editor mode (prettyEditor stays off by default, §8.1).
+    expect(DEFAULT_SETTINGS.prettyEditor).toBe(false);
+    expect(normalizeSettings({ fullViewFormatted: false, fullViewFollow: false, notesFullViewSplit: false })).toMatchObject({
+      fullViewFormatted: false,
+      fullViewFollow: false,
+      notesFullViewSplit: false,
+    });
+    expect(normalizeSettings({ fullViewFormatted: "no", fullViewFollow: 0, notesFullViewSplit: null })).toMatchObject({
+      fullViewFormatted: true,
+      fullViewFollow: true,
+      notesFullViewSplit: true,
+    });
+    const raw = JSON.stringify({ prettyEditor: true, other: 1 });
+    expect(parseRaw(mergeIntoRaw(raw, { fullViewFormatted: false }))).toEqual({ prettyEditor: true, other: 1, fullViewFormatted: false });
+  });
   it("blank reviewer names become null", () => {
     expect(reviewerOrNull("  ")).toBeNull();
     expect(reviewerOrNull(" J. Doe ")).toBe("J. Doe");
@@ -63,5 +86,28 @@ describe("own data size", () => {
   it("counts only non-blank note pages", () => {
     expect(countNotePages({ 1: "x", 2: "  ", 3: "y" })).toBe(2);
     expect(countNotePages(undefined)).toBe(0);
+  });
+});
+
+describe("PDF view layout settings", () => {
+  it("default to continuous scrolling and a single page", () => {
+    expect(DEFAULT_SETTINGS.pdfScroll).toBe("continuous");
+    expect(DEFAULT_SETTINGS.pdfSpread).toBe("none");
+    expect(normalizeSettings({}).pdfScroll).toBe("continuous");
+    expect(normalizeSettings({}).pdfSpread).toBe("none");
+  });
+  it("accept the known values", () => {
+    expect(normalizeSettings({ pdfScroll: "page" }).pdfScroll).toBe("page");
+    for (const m of ["none", "odd", "even"]) expect(normalizeSettings({ pdfSpread: m }).pdfSpread).toBe(m);
+  });
+  it("ignore junk values", () => {
+    const s = normalizeSettings({ pdfScroll: "horizontal", pdfSpread: 2 });
+    expect(s.pdfScroll).toBe("continuous");
+    expect(s.pdfSpread).toBe("none");
+    expect(normalizeSettings({ pdfScroll: true, pdfSpread: null }).pdfScroll).toBe("continuous");
+  });
+  it("merge keeps other keys", () => {
+    const json = mergeIntoRaw(JSON.stringify({ theme: "dark" }), { pdfSpread: "even" });
+    expect(parseRaw(json)).toEqual({ theme: "dark", pdfSpread: "even" });
   });
 });

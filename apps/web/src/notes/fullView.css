@@ -1,0 +1,97 @@
+/* Full view (§8): dialog, split half beside the per-page editor, and the full-view window. Tokens: app/tokens.css;
+   decoration styles for the Formatted mode come from editor-cm/cm.css (:is(.notes-cm, .fv-cm)). */
+.fv { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); color: var(--text); }
+.fv--split, .fv--window { flex: 1; height: 100%; }
+/* Inside the modal: a fixed-height reading area so the dialog itself does not scroll. */
+.fv--dialog { flex: 1; height: min(64vh, 720px); min-height: 45vh; border: var(--border-w) solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+
+.fv-bar { flex: none; }
+.fv-bar.tb { flex-wrap: nowrap; overflow: hidden; }
+.fv-bar--light {
+  display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; padding: var(--space-1) var(--space-2);
+  background: var(--surface-2); border-bottom: 1px solid var(--border);
+}
+.fv-title { min-width: 0; margin: 0 var(--space-1); white-space: nowrap; }
+.fv-title-text { flex: none; }
+.fv-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--toolbar-fg-muted); font-weight: var(--fw-regular); }
+.fv-file::before { content: "·"; margin-right: var(--space-2); }
+.fv-page { flex: none; padding: 0 var(--space-1); }
+.fv-bar.tb .btn { flex: none; }
+/* Narrow bars: icon-only Follow. */
+@container fvpane (max-width: 460px) {
+  .fv-bar .btn--toggle .btn-text, .fv-file { display: none; }
+}
+.fv--split, .fv--window { container: fvpane / inline-size; }
+
+/* Light-bar variant of the Markdown | Formatted switch (the toolbar variant lives in notes.css under .tb). */
+.fv-bar--light .btn.mode-switch, .fv-bar--light .btn.mode-switch[aria-pressed="true"] {
+  gap: 2px; padding: 2px; min-height: var(--control-h-sm); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-muted);
+}
+
+/* ---- Markdown mode: the exact output text, one block per section ---- */
+.fv-raw {
+  position: relative; flex: 1; min-height: 0; overflow: auto; padding: var(--space-2) 0 var(--space-6);
+  background: var(--surface); outline: none;
+}
+.fv-raw:focus-visible { box-shadow: inset 0 0 0 var(--focus-w) var(--focus); }
+.fv-sec { position: relative; padding: 0 var(--space-4); border-left: 3px solid transparent; }
+.fv-text {
+  margin: 0; font: 13px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text);
+  tab-size: 4;
+}
+.fv-marker { color: var(--accent-text); font-weight: var(--fw-semibold); cursor: pointer; border-radius: var(--radius-sm); }
+.fv-marker:hover { text-decoration: underline; text-underline-offset: 2px; }
+.fv-sec[data-kind="page"] > .fv-text { padding-right: 7.5em; }
+.fv-goto { position: absolute; top: 0; right: var(--space-2); color: var(--text-muted); opacity: 0; }
+.fv-sec:hover > .fv-goto, .fv-goto:focus-visible, .fv-sec.is-current > .fv-goto { opacity: 1; }
+@media (hover: none) { .fv-goto { opacity: 1; } }
+/* Current page: accent bar + faint band (same language as the per-page editor's focus bar). */
+.fv-sec.is-current { border-left-color: var(--accent); background: var(--accent-soft); }
+
+/* ---- Formatted mode (read-only CodeMirror) ---- */
+.fv-cm { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); color: var(--text); }
+.fv-cm .cm-editor { flex: 1; min-height: 0; height: 100%; background: var(--surface); color: var(--text); }
+.fv-cm .cm-editor.cm-focused { outline: none; }
+.fv-cm .cm-scroller { font: var(--editor-font-size, 15px)/1.6 var(--font-ui); overflow: auto; }
+.fv-cm .cm-content { padding: var(--space-2) 0 var(--space-6); }
+.fv-cm .cm-line { padding: 0 var(--space-4); }
+.fv-cm ::selection, .fv-cm .cm-line::selection { background: var(--selection); }
+/* The review header line (# review: …) is metadata: smaller than a note heading. */
+.fv-cm .cm-content > .cm-line.cm-md-h1:first-child { font-size: 1.1em; color: var(--text-muted); }
+/* Quote cards in the read-only view: the head still recalls (pointer), the body is plain reading text. */
+.fv-cm .cm-quote-card--view .cm-quote-card-body, .fv-cm .cm-quote-card--view .cm-quote-card-latex { cursor: auto; }
+
+/* Page heading row (replaces the `---` + `[Np]` lines). */
+.fv-cm .cm-fv-page {
+  display: flex; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 var(--space-1); padding: 0 var(--space-2) 0 var(--space-4);
+  border-left: 3px solid transparent; font-family: var(--font-ui);
+}
+.fv-cm .cm-fv-page.is-current { border-left-color: var(--accent); background: var(--accent-soft); }
+.fv-cm .cm-fv-page.is-current .cm-fv-page-label { background: var(--accent); color: var(--accent-fg); }
+.fv-cm .cm-fv-page.is-current .cm-fv-page-rule { background: var(--accent); opacity: 0.35; }
+.fv-cm .cm-fv-page-label {
+  flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-full);
+  background: var(--accent-soft-strong); color: var(--accent-text); font: var(--fw-semibold) var(--fs-sm) / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.fv-cm .cm-fv-page-label:hover { background: var(--accent); color: var(--accent-fg); }
+.fv-cm .cm-fv-page-label:focus-visible, .fv-cm .cm-fv-goto:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
+.fv-cm .cm-fv-page-rule { flex: 1; height: 1px; background: var(--border); }
+.fv-cm .cm-fv-goto { flex: none; color: var(--text-muted); }
+.fv-cm .cm-fv-goto .icon { width: 14px; height: 14px; }
+.fv-cm .cm-fv-rule { height: 1px; margin: var(--space-5) var(--space-4) var(--space-2); background: var(--border-strong); }
+
+/* ---- Split: per-page editor | full view (Notes-only windows) ----
+   Side by side when the window is wide enough, stacked (editor on top) when it is narrow. */
+.notes-split { display: flex; flex-direction: row; flex: 1; min-width: 0; min-height: 0; height: 100%; }
+.notes-split > .notes { flex: 1 1 0; min-width: 0; }
+.notes-split > .notes-split__full { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; border-left: 1px solid var(--border-strong); }
+/* Media query (not a container query): the split only exists in Notes-only windows, where Notes is full width. */
+@media (max-width: 819px) {
+  .notes-split { flex-direction: column; }
+  .notes-split > .notes, .notes-split > .notes-split__full { min-height: 0; }
+  .notes-split > .notes-split__full { border-left: 0; border-top: 1px solid var(--border-strong); }
+}
+
+/* ---- Full-view window (?view=full) ---- */
+.fvw { flex: 1; min-height: 0; display: flex; flex-direction: column; }

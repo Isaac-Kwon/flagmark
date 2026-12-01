@@ -132,12 +132,20 @@
 .prOutline__empty { color: var(--text-muted); padding: var(--space-2); margin: 0; }
 
 .prPdf__wrap { position: relative; flex: 1; min-width: 0; overflow: hidden; }
-/* pdf.js requires an absolutely positioned scroll container. Mid-gray canvas like Overleaf's preview. */
+/* pdf.js requires an absolutely positioned scroll container. Mid-gray canvas like a LaTeX editor's preview. */
 .prPdf__container {
   position: absolute;
   inset: 0;
   overflow: auto;
+  /* Reserve the vertical scrollbar's width even when it is not needed. Without it, "Fit width" on a document whose
+     height is within a scrollbar width of the pane flips the scrollbar on and off: clientWidth changes, the refit
+     changes the page height, the scrollbar toggles again... and the page jumps left and right forever. */
+  scrollbar-gutter: stable;
   background: var(--canvas-bg);
+}
+/* Older browsers without scrollbar-gutter: always show the vertical scrollbar instead (same effect). */
+@supports not (scrollbar-gutter: stable) {
+  .prPdf__container { overflow-y: scroll; }
 }
 .prPdf__container:focus { outline: none; }
 .prPdf__container:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
@@ -145,6 +153,8 @@
 .prPdf__container .pdfViewer {
   --page-margin: 12px auto 0;
   --page-border: 1px solid var(--page-edge);
+  /* Gap between the two pages of a spread (pdf.js' default overlaps them: it assumes a 9 px transparent border). */
+  --spreadHorizontalWrapped-margin-LR: 4px;
   padding-bottom: var(--space-4);
 }
 .prPdf__container .pdfViewer .page { box-shadow: var(--page-shadow); }

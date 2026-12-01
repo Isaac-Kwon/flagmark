@@ -59,7 +59,7 @@
 .status--error { background: var(--toast-error-bg); color: #ffffff; }
 :root[data-contrast="high"] .status { border: 2px solid var(--toast-fg); }
 
-/* Offline badge: bottom-right corner of the PDF pane (clear of the notes footer actions). */
+/* Offline badge: bottom-right corner of the PDF pane (clear of the notes footer actions and the resizer). */
 .offline-badge {
   position: fixed;
   left: calc(var(--left, 55%) - 22px);
@@ -83,10 +83,13 @@
 .offline-badge[data-state="ready"] { opacity: 0.75; }
 .offline-badge[data-state="ready"]::before { background: var(--success-text); }
 .offline-badge[data-state="error"]::before { background: var(--danger); }
-.app--single .offline-badge, .app--stacked .offline-badge { left: auto; right: var(--space-2); transform: none; }
+/* One PDF pane / iPad portrait: bottom-right, clear of the PDF scrollbar. Notes-only windows have no floating badge:
+   it is part of the Notes footer flow there (.offline-badge--inline), so it can never cover the footer buttons. */
+.app--single .offline-badge, .app--stacked .offline-badge { left: auto; right: 22px; transform: none; }
+.offline-badge.offline-badge--inline { position: static; left: auto; right: auto; bottom: auto; transform: none; flex: none; box-shadow: none; }
 .app--stacked .offline-badge { bottom: calc(100% - var(--left, 55%) + 8px); }
 
-/* ---- Empty-pane shell (Overleaf-style) ------------------------------------------------------------
+/* ---- Empty-pane shell (tool-style) ------------------------------------------------------------
    Shown by index.html before JS runs and while no PDF is open. The bars match the PDF toolbar / notes
    header height so nothing jumps when content fills in. */
 .pane-bar {

@@ -14,6 +14,7 @@ import { prettyEditorOn, prettySupported, setPrettyEditor } from "../editor-cm/p
 import { getEditor, goPageDelta, goPageWithNotes } from "./controller";
 import { openShortcutsDialog } from "./keyboardShortcuts";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
+import { fullViewJumpRequest, fullViewSplitShown, notesOnlyWindow } from "./FullView";
 import { outOfRangePages } from "./pure";
 
 const hasDoc = () => !!doc.value;
@@ -81,6 +82,15 @@ export function registerNotesMenu(): void {
     run: () => updateSettings({ monospace: !settings.peek().monospace }),
   });
   registerMenuItems(MENU.view, ["view.markdown", "view.formatted", "-", "view.monospace"], { group: "editor", order: 10 });
+  // Notes-only windows (detached Notes, or main while the PDF is detached): full view beside the editor.
+  registerCommand({
+    id: "view.fullViewSplit",
+    label: () => t("menu.fullViewSplit", "Full view beside notes"),
+    checked: () => settings.value.notesFullViewSplit,
+    visible: () => notesOnlyWindow() && hasDoc(),
+    run: () => updateSettings({ notesFullViewSplit: !settings.peek().notesFullViewSplit }),
+  });
+  registerMenuItems(MENU.view, ["view.fullViewSplit"], { group: "window", order: 51 });
 
   // ---- Go ------------------------------------------------------------------------------------------
   const page = () => currentPage.value.page;
@@ -121,6 +131,13 @@ export function registerNotesMenu(): void {
   });
   registerMenuItems(MENU.go, ["go.prevPage", "go.nextPage"], { group: "page", order: 10 });
   registerMenuItems(MENU.go, ["go.prevNotes", "go.nextNotes"], { group: "notes", order: 20 });
+  registerCommand({
+    id: "go.fullViewCurrent",
+    label: () => t("menu.fullViewCurrent", "Current page in the full view"),
+    visible: fullViewSplitShown,
+    run: () => void fullViewJumpRequest.value++,
+  });
+  registerMenuItems(MENU.go, ["go.fullViewCurrent"], { group: "fullview", order: 35 });
   registerMenuItems(MENU.go, ["go.outOfRange"], { group: "oor", order: 40 });
 
   // ---- Help ----------------------------------------------------------------------------------------

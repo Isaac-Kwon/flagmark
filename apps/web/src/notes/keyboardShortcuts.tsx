@@ -7,6 +7,7 @@ import { isDialogOpen, openDialog } from "./dialog";
 import { isMac, isQuestionMark, keyName } from "./keys";
 import { formatShortcut } from "../menu/registry";
 import { SHORTCUTS } from "../menu/shortcuts";
+import { windowRole } from "../session/role";
 
 function isEditableTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
@@ -92,6 +93,8 @@ export function openShortcutsDialog(): void {
 
 function onKeyDown(e: KeyboardEvent): void {
   if (e.defaultPrevented) return;
+  // The full-view window is a read-only mirror: exporting there would fork the export history (§5).
+  if (windowRole.kind === "viewer") return;
   const mac = isMac();
   const mod = mac ? e.metaKey : e.ctrlKey;
   const name = keyName(e);

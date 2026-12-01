@@ -1,9 +1,9 @@
 // Design tokens and base component styles first (docs/DESIGN.md); feature stylesheets imported later refine them.
 import "./app/tokens.css";
 import "./app/ui.css";
-// UI styles (overleaf = the base above; macos / notion override tokens + shapes under <html data-style>).
-import "./app/styles/macos.css";
-import "./app/styles/notion.css";
+// UI styles (professional = the base above; fancy / minimal override tokens + shapes under <html data-style>).
+import "./app/styles/fancy.css";
+import "./app/styles/minimal.css";
 // Applies the stored theme / accent / contrast / font scale to <html> before the first render (no flash).
 import "./app/theme";
 import { render } from "preact";

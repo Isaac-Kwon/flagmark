@@ -43,9 +43,9 @@ describe("design tokens", () => {
   it("theme modes are system, light and dark", () => {
     expect([...THEME_MODES]).toEqual(["system", "light", "dark"]);
   });
-  it("ui styles: the dark colour blocks (explicit + system) are identical, and the styles are overleaf, macos, notion", () => {
-    expect([...UI_STYLES]).toEqual(["overleaf", "macos", "notion"]);
-    for (const st of UI_STYLES.filter((x) => x !== "overleaf")) {
+  it("ui styles: the dark colour blocks (explicit + system) are identical, and the styles are professional, fancy, minimal", () => {
+    expect([...UI_STYLES]).toEqual(["professional", "fancy", "minimal"]);
+    for (const st of UI_STYLES.filter((x) => x !== "professional")) {
       const src = read(`styles/${st}.css`);
       const explicit = block(`:root[data-style="${st}"][data-theme="dark"]:not([data-contrast="high"])`, src);
       expect(block(`:root[data-style="${st}"]:not([data-theme="light"]):not([data-contrast="high"])`, src)).toEqual(explicit);

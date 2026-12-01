@@ -3,7 +3,7 @@
 // - Windows load the web layer from the permanent origin app://pdf-reviewer/pdf-reviewer/ (protocol.ts).
 // - Security: contextIsolation + sandbox, no Node in renderers, a narrow preload API (preload.ts), the web CSP
 //   as a response header, external URLs (and links inside PDFs) open in the default browser, same-origin
-//   window.open (detached panes ?pane=…, new-PDF windows ?open=…) creates app windows with the same preload.
+//   window.open (detached panes ?pane=…, the full-view window ?view=full…, new-PDF windows ?open=…) creates app windows with the same preload.
 // - Web layer selection / fallback (webStore.ts), web layer update (webUpdater.ts), shell update (shellUpdater.ts).
 import { BrowserWindow, app, dialog, ipcMain, session, shell, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents, type WebPreferences } from "electron";
 import { existsSync, statSync } from "node:fs";
@@ -190,7 +190,7 @@ async function fallBack(layerId: string, reason: string): Promise<void> {
 function wireWebContents(wc: WebContents): void {
   wc.setWindowOpenHandler(({ url }) => {
     if (isAppUrl(url)) {
-      // Same-origin app URL (?pane=…, ?open=…): a real app window with the same preload and session; window.open
+      // Same-origin app URL (?pane=…, ?view=full…, ?open=…): a real app window with the same preload and session; window.open
       // keeps its opener so the detach / new-window handshakes (§5) work unchanged.
       return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: webPreferences() } };
     }

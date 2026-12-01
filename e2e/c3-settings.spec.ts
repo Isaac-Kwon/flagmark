@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { FIX, openFixture, openSettingsDialog } from "./c1-helpers";
+import { FIX, fullViewText, openFixture, openSettingsDialog } from "./c1-helpers";
 
 const PDF = "ko-xelatex.pdf";
 
@@ -75,7 +75,7 @@ test("reviewer name appears in the header and saved file name; unnamed export om
   await openFixture(page, PDF, { goto: false });
   await writeNote(page, "hello");
   await page.getByRole("button", { name: "Full view" }).click();
-  const header = (await page.locator("textarea.dlg-fulltext").inputValue()).split("\n")[0];
+  const header = (await fullViewText(page)).split("\n")[0];
   expect(header).toContain("· J. Doe ·");
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save", exact: true }).click()]);
@@ -90,7 +90,7 @@ test("without a reviewer name the author field and file-name part are omitted", 
   await openFixture(page, PDF);
   await writeNote(page, "hello");
   await page.getByRole("button", { name: "Full view" }).click();
-  const header = (await page.locator("textarea.dlg-fulltext").inputValue()).split(String.fromCharCode(10))[0];
+  const header = (await fullViewText(page)).split(String.fromCharCode(10))[0];
   expect(header).toMatch(/^# review: ko-xelatex[.]pdf · sha256:[0-9a-f]{8} · lineAlgo:[0-9]+$/);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save", exact: true }).click()]);

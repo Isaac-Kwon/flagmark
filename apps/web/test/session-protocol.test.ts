@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyNoteChanges, channelName, detachedUrl, diffNotes, isEnvelope, parseRole } from "../src/session/protocol";
+import { applyNoteChanges, channelName, detachedUrl, diffNotes, isEnvelope, parseRole, viewerUrl } from "../src/session/protocol";
 
 const SID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
@@ -12,6 +12,13 @@ describe("parseRole", () => {
     expect(parseRole("")).toEqual({ kind: "main" });
     expect(parseRole(`?pane=other&session=${SID}`)).toEqual({ kind: "main" });
     expect(parseRole("?pane=notes&session=bad<id>")).toEqual({ kind: "main" });
+  });
+  it("recognises the full-view window and round-trips viewerUrl", () => {
+    expect(parseRole(`?view=full&session=${SID}`)).toEqual({ kind: "viewer", sessionId: SID });
+    expect(parseRole(viewerUrl("/pdf-reviewer/", SID).split("/pdf-reviewer/")[1])).toEqual({ kind: "viewer", sessionId: SID });
+    expect(parseRole("?view=full")).toEqual({ kind: "main" });
+    expect(parseRole("?view=full&session=bad<id>")).toEqual({ kind: "main" });
+    expect(parseRole(`?view=other&session=${SID}`)).toEqual({ kind: "main" });
   });
   it("recognises incoming document windows", () => {
     expect(parseRole(`?open=${SID}`)).toEqual({ kind: "incoming", nonce: SID });

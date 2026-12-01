@@ -25,7 +25,7 @@ const modes = [
   { name: "hc-light", scheme: "light", s: { theme: "light", highContrast: true } },
   { name: "hc-dark", scheme: "dark", s: { theme: "dark", highContrast: true } },
 ];
-const styles = ["overleaf", "macos", "notion"];
+const styles = ["professional", "fancy", "minimal"];
 const accents = ["blue", "green", "purple", "orange", "rose", "gray"];
 const browser = await chromium.launch();
 let fails = 0;

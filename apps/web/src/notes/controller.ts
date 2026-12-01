@@ -8,6 +8,8 @@ import type { NotesEditor } from "./editor";
 import { scheduleSave, flush } from "./persistence";
 import { adjacentPageWithNotes } from "./pure";
 import { pagesWithNotes } from "../app/state";
+import { isPhone } from "../mobile/device";
+import { sheetSnap } from "../mobile/sheetState";
 
 /** Bumped when notes were changed from outside the editor (import, out-of-range moves) so the editor reloads. */
 export const externalRevision = signal(0);
@@ -138,12 +140,14 @@ function processQuotes(): void {
   if (valid.length === 0) return;
   // Show the first request's page; the sync effect swaps the editor text synchronously.
   setCurrentPage(valid[0].page, "quote");
+  let caret: number | null = null;
   for (const q of valid) {
     const block = formatQuoteBlock({ lines: q.lines, area: q.area, src: q.src, text: q.text, latex: q.latex });
     if (editor && editorPage === q.page) {
       const plan = planQuoteInsertion(editor.getValue(), hasCursor ? editor.getCursor() : null, block);
       editor.insertText(plan.offset, plan.insert);
       editor.setCursor(plan.cursorAfter);
+      caret = plan.cursorAfter;
       hasCursor = true;
     } else {
       const m = new Map(notes.peek());
@@ -155,5 +159,35 @@ function processQuotes(): void {
       scheduleSave(q.page);
     }
   }
+  if (caret !== null) focusForComment(caret);
+}
+
+/**
+ * After a quote the caret goes where the comment is written: the blank line right below the quote block
+ * (planQuoteInsertion puts cursorAfter there; the output format is unchanged). The editor is focused and the
+ * caret scrolled into view, so typing continues the note. Also runs in a detached Notes window (quotes are
+ * routed there over the BroadcastChannel): the window is asked to take OS focus, which the browser may deny;
+ * the editor then still holds the caret and gets focus as soon as the user switches to that window.
+ * Phone layout: when the Notes sheet is collapsed we open it to half height but only place the caret
+ * (no focus), so the on-screen keyboard does not cover the PDF while the user is still quoting; tapping the
+ * editor starts the comment. With the sheet already open the user is writing, so the editor is focused.
+ */
+function focusForComment(offset: number): void {
+  const e = editor;
+  if (!e) return;
+  let focus = true;
+  if (isPhone.peek()) {
+    if (sheetSnap.peek() === "collapsed") {
+      sheetSnap.value = "half";
+      focus = false;
+    }
+  } else if (typeof document !== "undefined" && !document.hasFocus()) {
+    try {
+      window.focus();
+    } catch {
+      /* best effort: browsers may block focus() without a user gesture */
+    }
+  }
+  e.focusAt(offset, focus);
 }
 

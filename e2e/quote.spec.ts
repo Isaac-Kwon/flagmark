@@ -2,6 +2,7 @@
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { fullViewText } from "./c1-helpers";
 
 const KO = resolve(import.meta.dirname, "../fixtures/ko-xelatex.pdf");
 const SENTENCE = "이 문서는 PDF 리뷰어의 시험용 고정 입력 파일이다.";
@@ -62,9 +63,9 @@ test("quote a sentence, undo with one Ctrl+Z, export contract", async ({ page, b
 
   // Full view shows the §4.1 output without appending history.
   await page.getByRole("button", { name: /Full view/i }).click();
-  const full = page.locator("textarea.dlg-fulltext");
-  await expect(full).toHaveValue(/^# review: ko-xelatex\.pdf · sha256:b9894c45 · lineAlgo:1\n---\n\[1p\]\nline 5\n```\n/);
-  await expect(full).toHaveValue(
+  const full = await fullViewText(page);
+  expect(full).toMatch(/^# review: ko-xelatex\.pdf · sha256:b9894c45 · lineAlgo:1\n---\n\[1p\]\nline 5\n```\n/);
+  expect(full).toMatch(
     /\n---\n## Export history\n- \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d · \(anonymous\) · sha256:b9894c45\n$/,
   );
 });

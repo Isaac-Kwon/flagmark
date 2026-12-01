@@ -4,7 +4,7 @@
 import { currentPage, showStatus } from "../app/state";
 import { t } from "../app/i18n";
 import { installDocument } from "../notes/lifecycle";
-import { windowRole } from "../session/role";
+import { isSecondaryWindow } from "../session/role";
 import { deleteMeta, getMeta, markBooted, type RolledBack } from "./appdb";
 import { releaseId, type ReleaseRef } from "./manifest";
 import { askWorker, swRegistration } from "./pwaProvider";
@@ -16,7 +16,7 @@ const MSG = "pdf-reviewer:";
 export async function restoreStashedDocument(): Promise<boolean> {
   const info = pendingStash();
   if (!info) return false;
-  if (windowRole.kind === "detached") {
+  if (isSecondaryWindow()) {
     await deleteStash(info);
     return false;
   }

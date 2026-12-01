@@ -1,4 +1,4 @@
-// UI style (overleaf | macos | notion; docs/DESIGN.md "UI styles"): labels + setter shared by the Settings dialog
+// UI style (professional | fancy | minimal; docs/DESIGN.md "UI styles"): labels + setter shared by the Settings dialog
 // and the menubar's View > UI style submenu. The style itself is applied to <html data-style> by app/theme.ts.
 import { UI_STYLES, type UiStyle } from "../settings/schema";
 import { settings, updateSettings } from "../settings/store";
@@ -9,12 +9,12 @@ export type { UiStyle };
 
 export function uiStyleLabel(id: UiStyle): string {
   switch (id) {
-    case "macos":
-      return t("uiStyle.macos", "macOS");
-    case "notion":
-      return t("uiStyle.notion", "Notion minimal");
+    case "fancy":
+      return t("uiStyle.fancy", "Fancy");
+    case "minimal":
+      return t("uiStyle.minimal", "Minimal");
     default:
-      return t("uiStyle.overleaf", "Overleaf");
+      return t("uiStyle.professional", "Professional");
   }
 }
 

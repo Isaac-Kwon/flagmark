@@ -3,7 +3,7 @@
 // WebKit emulation (an approximation of iOS Safari; real-device checks live in docs/manual-test-ios.md).
 import { devices, type Locator, type Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { FIX, openFixture } from "./c1-helpers";
+import { FIX, fullViewText, openFixture } from "./c1-helpers";
 
 // The project decides the browser engine; only keep the viewport / touch / UA part of the descriptor.
 const strip = (d: (typeof devices)[string]) => {
@@ -29,6 +29,18 @@ async function box(l: Locator) {
 }
 
 /** Drag with the mouse (pointer events are the same ones a finger produces on the sheet handle). */
+/** Box of a locator once it stops moving (the sheet animates its height after a snap change). */
+async function stableBox(l: Locator) {
+  let prev = await box(l);
+  for (let i = 0; i < 40; i++) {
+    await l.page().waitForTimeout(50);
+    const cur = await box(l);
+    if (Math.abs(cur.y - prev.y) < 0.5 && Math.abs(cur.height - prev.height) < 0.5) return cur;
+    prev = cur;
+  }
+  return prev;
+}
+
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -97,19 +109,19 @@ test.describe("iPhone 15 (phone layout)", () => {
 
     // Drag the handle: collapsed -> half -> full -> back down.
     const grip = () => page.locator(".msheet-grip");
-    let g = await box(grip());
+    let g = await stableBox(grip());
     await drag(page, { x: g.x + g.width / 2, y: g.y + g.height / 2 }, { x: g.x + g.width / 2, y: vh * 0.5 });
     await expect(s).toHaveAttribute("data-snap", "half");
     const half = await box(s);
     expect(half.height).toBeGreaterThan(vh * 0.35);
     expect(half.height).toBeLessThan(vh * 0.65);
 
-    g = await box(grip());
+    g = await stableBox(grip());
     await drag(page, { x: g.x + g.width / 2, y: g.y + g.height / 2 }, { x: g.x + g.width / 2, y: 4 });
     await expect(s).toHaveAttribute("data-snap", "full");
     expect((await box(s)).height).toBeGreaterThan(vh * 0.9);
 
-    g = await box(grip());
+    g = await stableBox(grip());
     await drag(page, { x: g.x + g.width / 2, y: g.y + g.height / 2 }, { x: g.x + g.width / 2, y: vh - 4 });
     await expect(s).toHaveAttribute("data-snap", "collapsed");
 
@@ -176,7 +188,11 @@ test.describe("iPhone 15 (phone layout)", () => {
       if (snap === "collapsed") {
         await q.click();
         await expect(editor(page)).toHaveValue(/^line 5\n```\n이 문서는 PDF 리뷰어의 시험용 고정 입력 파일이다\.\n```\n/);
-        // The collapsed header now previews the quote.
+        // Quoting from a collapsed sheet opens it to half so the caret (below the quote) is visible.
+        await expect(s).toHaveAttribute("data-snap", "half");
+        // Collapse again: the collapsed header previews the quote.
+        await page.getByRole("button", { name: "Make the notes sheet smaller" }).click();
+        await expect(s).toHaveAttribute("data-snap", "collapsed");
         await expect(page.locator(".msheet-summary")).toHaveText("line 5");
       }
     }
@@ -255,8 +271,7 @@ test.describe("iPhone 15 (phone layout)", () => {
 
     await page.getByRole("button", { name: "More actions" }).click();
     await page.getByRole("button", { name: "Full view" }).click();
-    const full = page.locator("textarea.dlg-fulltext");
-    const out = await full.inputValue();
+    const out = await fullViewText(page);
     expect(out).toContain(page1.replace("고칠 메모.", "고칠 메모. (모바일에서 수정)"));
     expect(out).toContain(`[2p]\n${page2}`);
     expect(out).toContain("area 10,40,90,60 · src fig/block.tex:7-9\n```\n```\n영역 인용 아래 메모");

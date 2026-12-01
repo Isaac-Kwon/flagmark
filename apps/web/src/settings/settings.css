@@ -90,21 +90,21 @@
 .style-prev__notes b { display: block; height: 3px; border-radius: 1px; background: var(--pv-line); }
 .style-prev__notes u { display: block; height: 9px; margin-top: 1px; border-radius: var(--pv-qr, 1px); background: var(--pv-side); border-left: 2px solid var(--pv-acc); }
 
-.style-prev[data-prev="macos"] { --pv-bar: #ececef; --pv-bar-i: #8a8a92; --pv-bg: #ffffff; --pv-side: #f1f1f4; --pv-canvas: #cdced4; --pv-line: #d4d4da; --pv-edge: #d6d6dc; --pv-r: 7px; --pv-ir: 3px; --pv-qr: 3px; }
-.style-prev[data-prev="macos"] .style-prev__bar { background: linear-gradient(#f6f6f8, #e8e8ec); }
-.style-prev[data-prev="notion"] { --pv-bar: #ffffff; --pv-bar-i: #b9b8b2; --pv-bg: #ffffff; --pv-side: #f7f6f3; --pv-canvas: #ebeae6; --pv-line: #dcdad4; --pv-edge: #ebeae6; --pv-r: 4px; --pv-qr: 1px; }
-.style-prev[data-prev="notion"] .style-prev__bar { border-bottom-color: transparent; }
-.style-prev[data-prev="notion"] .style-prev__notes { padding-inline: 6px; gap: 4px; }
+.style-prev[data-prev="fancy"] { --pv-bar: #ececef; --pv-bar-i: #8a8a92; --pv-bg: #ffffff; --pv-side: #f1f1f4; --pv-canvas: #cdced4; --pv-line: #d4d4da; --pv-edge: #d6d6dc; --pv-r: 7px; --pv-ir: 3px; --pv-qr: 3px; }
+.style-prev[data-prev="fancy"] .style-prev__bar { background: linear-gradient(#f6f6f8, #e8e8ec); }
+.style-prev[data-prev="minimal"] { --pv-bar: #ffffff; --pv-bar-i: #b9b8b2; --pv-bg: #ffffff; --pv-side: #f7f6f3; --pv-canvas: #ebeae6; --pv-line: #dcdad4; --pv-edge: #ebeae6; --pv-r: 4px; --pv-qr: 1px; }
+.style-prev[data-prev="minimal"] .style-prev__bar { border-bottom-color: transparent; }
+.style-prev[data-prev="minimal"] .style-prev__notes { padding-inline: 6px; gap: 4px; }
 
-:root[data-theme="dark"] .style-prev[data-prev="overleaf"] { --pv-bar: #141619; --pv-bg: #1d2025; --pv-side: #252a30; --pv-canvas: #34383f; --pv-line: #434952; --pv-edge: #373c44; }
-:root[data-theme="dark"] .style-prev[data-prev="macos"] { --pv-bar: #2d2d30; --pv-bar-i: #8e8e94; --pv-bg: #1e1e20; --pv-side: #28282b; --pv-canvas: #3a3a3d; --pv-line: #4a4a4e; --pv-edge: #38383b; }
-:root[data-theme="dark"] .style-prev[data-prev="macos"] .style-prev__bar { background: linear-gradient(#333336, #2a2a2d); }
-:root[data-theme="dark"] .style-prev[data-prev="notion"] { --pv-bar: #191919; --pv-bar-i: #6a6a6a; --pv-bg: #191919; --pv-side: #202020; --pv-canvas: #252525; --pv-line: #3f3f3f; --pv-edge: #2f2f2f; }
+:root[data-theme="dark"] .style-prev[data-prev="professional"] { --pv-bar: #141619; --pv-bg: #1d2025; --pv-side: #252a30; --pv-canvas: #34383f; --pv-line: #434952; --pv-edge: #373c44; }
+:root[data-theme="dark"] .style-prev[data-prev="fancy"] { --pv-bar: #2d2d30; --pv-bar-i: #8e8e94; --pv-bg: #1e1e20; --pv-side: #28282b; --pv-canvas: #3a3a3d; --pv-line: #4a4a4e; --pv-edge: #38383b; }
+:root[data-theme="dark"] .style-prev[data-prev="fancy"] .style-prev__bar { background: linear-gradient(#333336, #2a2a2d); }
+:root[data-theme="dark"] .style-prev[data-prev="minimal"] { --pv-bar: #191919; --pv-bar-i: #6a6a6a; --pv-bg: #191919; --pv-side: #202020; --pv-canvas: #252525; --pv-line: #3f3f3f; --pv-edge: #2f2f2f; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .style-prev[data-prev="overleaf"] { --pv-bar: #141619; --pv-bg: #1d2025; --pv-side: #252a30; --pv-canvas: #34383f; --pv-line: #434952; --pv-edge: #373c44; }
-  :root:not([data-theme="light"]) .style-prev[data-prev="macos"] { --pv-bar: #2d2d30; --pv-bar-i: #8e8e94; --pv-bg: #1e1e20; --pv-side: #28282b; --pv-canvas: #3a3a3d; --pv-line: #4a4a4e; --pv-edge: #38383b; }
-  :root:not([data-theme="light"]) .style-prev[data-prev="macos"] .style-prev__bar { background: linear-gradient(#333336, #2a2a2d); }
-  :root:not([data-theme="light"]) .style-prev[data-prev="notion"] { --pv-bar: #191919; --pv-bar-i: #6a6a6a; --pv-bg: #191919; --pv-side: #202020; --pv-canvas: #252525; --pv-line: #3f3f3f; --pv-edge: #2f2f2f; }
+  :root:not([data-theme="light"]) .style-prev[data-prev="professional"] { --pv-bar: #141619; --pv-bg: #1d2025; --pv-side: #252a30; --pv-canvas: #34383f; --pv-line: #434952; --pv-edge: #373c44; }
+  :root:not([data-theme="light"]) .style-prev[data-prev="fancy"] { --pv-bar: #2d2d30; --pv-bar-i: #8e8e94; --pv-bg: #1e1e20; --pv-side: #28282b; --pv-canvas: #3a3a3d; --pv-line: #4a4a4e; --pv-edge: #38383b; }
+  :root:not([data-theme="light"]) .style-prev[data-prev="fancy"] .style-prev__bar { background: linear-gradient(#333336, #2a2a2d); }
+  :root:not([data-theme="light"]) .style-prev[data-prev="minimal"] { --pv-bar: #191919; --pv-bar-i: #6a6a6a; --pv-bg: #191919; --pv-side: #202020; --pv-canvas: #252525; --pv-line: #3f3f3f; --pv-edge: #2f2f2f; }
 }
 
 /* Settings ▸ Updates (UpdatesSection.tsx). */

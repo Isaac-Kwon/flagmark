@@ -18,7 +18,8 @@ import { doc, history as reviewHistory } from "../app/state";
 import { t } from "../app/i18n";
 import type { NotesEditor } from "../notes/editor";
 import { isQuoteUncertain, recallCard, recallRevision } from "../recall/notesRecall";
-import { computeLivePreview, type CardSpec } from "./livePreview";
+import { computeLivePreview } from "./livePreview";
+import { CardWidget, el, type CardBehavior } from "./cards";
 import "./cm.css";
 
 /** Mutable per-editor context read by the decoration field (DOM state the EditorState cannot see). */
@@ -42,104 +43,10 @@ interface Preview {
 const FLASH_MS = 1600;
 
 // ---------------------------------------------------------------------------------------------
-// Widgets (DOM APIs only, never innerHTML: §7.2)
+// Widgets (DOM APIs only, never innerHTML: §7.2). Quote cards: ./cards.ts (shared with the full view).
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-
-class CardWidget extends WidgetType {
-  constructor(
-    readonly card: CardSpec,
-    readonly page: number,
-    readonly uncertain: boolean,
-    readonly flash: boolean,
-  ) {
-    super();
-  }
-
-  eq(o: CardWidget): boolean {
-    return (
-      o.page === this.page &&
-      o.card.head.raw === this.card.head.raw &&
-      o.card.text === this.card.text &&
-      o.card.latex === this.card.latex &&
-      o.uncertain === this.uncertain &&
-      o.flash === this.flash
-    );
-  }
-
-  get estimatedHeight(): number {
-    const lines = this.card.text.split("\n").length + (this.card.latex ? this.card.latex.split("\n").length : 0);
-    return 34 + lines * 21;
-  }
-
-  toDOM(view: EditorView): HTMLElement {
-    const { card, page } = this;
-    const root = el("div", this.flash ? "cm-quote-card cm-quote-card--flash" : "cm-quote-card");
-    root.dataset.page = String(page);
-
-    const head = el("div", "cm-quote-card-head");
-    const showLabel = t("recall.showInPdf", "Show in PDF");
-    head.title = showLabel;
-    head.setAttribute("role", "button");
-    head.setAttribute("aria-label", `${page}p · ${card.head.fields.join(" · ")} · ${showLabel}`);
-    // Chips (page, line, area, src). The " · " separators stay in the text (tests, copy) but are not drawn.
-    const ref = el("span", "cm-quote-card-ref");
-    [`${page}p`, ...card.head.fields].forEach((f, i) => {
-      if (i > 0) ref.append(el("span", "cm-quote-card-sep", " · "));
-      const kind = i === 0 ? "page" : /^(line|area|src)/.exec(f)?.[1] ?? "other";
-      ref.append(el("span", `cm-quote-card-chip cm-quote-card-chip--${kind}`, f));
-    });
-    head.append(ref);
-    if (this.uncertain) {
-      const badge = el("span", "badge badge--warn cm-quote-card-badge", t("recall.uncertain", "Position uncertain"));
-      badge.title = t(
-        "recall.uncertainTitle",
-        "This review was written for a different PDF and the quoted text was not found on this page.",
-      );
-      head.append(badge);
-    }
-    // mousedown: keep the editor's focus/selection as they are; click: recall (§8.1 card -> PDF).
-    head.addEventListener("mousedown", (e) => e.preventDefault());
-    head.addEventListener("click", (e) => {
-      e.preventDefault();
-      recallCard(page, card.head, card.text);
-    });
-    root.append(head);
-
-    const body = el("div", "cm-quote-card-body", card.text);
-    root.append(body);
-    if (card.latex !== undefined) root.append(el("div", "cm-quote-card-latex", card.latex));
-
-    // Clicking the quote itself opens the block for editing: caret on the first quote line.
-    const edit = (e: MouseEvent) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      let pos: number;
-      try {
-        pos = view.posAtDOM(root);
-      } catch {
-        return;
-      }
-      const d = view.state.doc;
-      const line = d.lineAt(Math.min(pos, d.length));
-      const target = d.line(Math.min(line.number + 2, d.lines));
-      view.dispatch({ selection: { anchor: Math.min(target.to, target.from) } });
-      view.focus();
-    };
-    body.addEventListener("mousedown", edit);
-    root.querySelector(".cm-quote-card-latex")?.addEventListener("mousedown", edit as EventListener);
-    return root;
-  }
-
-  ignoreEvent(): boolean {
-    return true;
-  }
-}
+/** Card head click in the editor: recall in the PDF (§8.1 card -> PDF). */
+const EDITOR_CARDS: CardBehavior = { onHead: (page, card) => recallCard(page, card.head, card.text), editable: true };
 
 class BulletWidget extends WidgetType {
   eq(): boolean {
@@ -163,7 +70,7 @@ function buildDecorations(state: EditorState, page: number, flash: number | null
   const lp = computeLivePreview(state.doc.toString(), sels);
   const out: Range<Decoration>[] = [];
   for (const c of lp.cards) {
-    const widget = new CardWidget(c, page, isQuoteUncertain(page, c.text), flash !== null && flash >= c.from && flash <= c.to);
+    const widget = new CardWidget(c, page, isQuoteUncertain(page, c.text), flash !== null && flash >= c.from && flash <= c.to, EDITOR_CARDS);
     out.push(Decoration.replace({ widget, block: true }).range(c.from, c.to));
   }
   for (const s of lp.inline) {
@@ -377,6 +284,12 @@ export class CodeMirrorEditor implements NotesEditor {
 
   focus(): void {
     this.view.focus();
+  }
+
+  focusAt(offset: number, focus = true): void {
+    const pos = Math.max(0, Math.min(offset, this.view.state.doc.length));
+    this.view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "nearest", yMargin: 24 }) });
+    if (focus) this.view.focus();
   }
 
   undo(): void {

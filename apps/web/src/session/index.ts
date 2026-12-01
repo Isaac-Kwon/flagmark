@@ -17,6 +17,8 @@ import { t } from "../app/i18n";
 import { externalRevision } from "../notes/controller";
 import { installDocument } from "../notes/lifecycle";
 import { scheduleSave } from "../notes/persistence";
+import { goToPage } from "../notes/controller";
+import { settings } from "../settings/store";
 import { initNewWindowHandshake } from "./newWindow";
 import {
   CLOSE_GRACE_MS,
@@ -36,8 +38,9 @@ import {
   type PaneName,
   type Snapshot,
   type StatePatch,
+  viewerUrl,
 } from "./protocol";
-import { windowRole } from "./role";
+import { isStateOwner, windowRole } from "./role";
 import { deliverRecall, setRecallForwarder, type RecallMsg } from "../recall/bus";
 
 export { windowRole } from "./role";
@@ -45,8 +48,10 @@ export type { PaneName } from "./protocol";
 
 /** Main window: the pane that currently lives in a separate window (null = normal two-pane layout). */
 export const detachedPane = signal<PaneName | null>(null);
-/** Detached window: link state shown while it has no document yet. */
+/** Detached / full-view window: link state shown while it has no document yet. */
 export const detachedStatus = signal<"connecting" | "lost">("connecting");
+/** Main window: a full-view window (?view=full) is open for this session. */
+export const fullViewWindowOpen = signal(false);
 
 const pageId = crypto.randomUUID();
 let channel: BroadcastChannel | null = null;
@@ -64,6 +69,9 @@ let lastSeq = 0;
 /** Reloaded main window waiting for its detached window to hand the document back. */
 let pending: { sid: string; pane: PaneName } | null = null;
 let byeTimer: ReturnType<typeof setTimeout> | undefined;
+/** The full-view window (read-only mirror, protocol.ts "viewer") and whether it has greeted us. */
+let viewerWin: Window | null = null;
+let viewerLinked = false;
 
 // Detached window
 let mainId: string | null = null;
@@ -117,13 +125,14 @@ function tryFocus(w: Window | null | undefined): void {
 
 /** True if this window shows pane `p`. */
 function showsPane(p: PaneName): boolean {
+  if (windowRole.kind === "viewer") return false;
   return windowRole.kind === "detached" ? windowRole.pane === p : detachedPane.peek() !== p;
 }
 
 function owns(f: FieldName): boolean {
   const o = FIELD_OWNER[f];
   if (o === "any") return true;
-  if (o === "main") return windowRole.kind !== "detached";
+  if (o === "main") return isStateOwner();
   return showsPane(o);
 }
 
@@ -131,10 +140,13 @@ function accepts(f: FieldName): boolean {
   return FIELD_OWNER[f] === "any" || !owns(f);
 }
 
-/** Changes are mirrored only while a detached window exists for this session. */
+/**
+ * Changes are mirrored only while another window of this session exists (a detached pane or the full-view
+ * window). The full-view window itself never mirrors anything back: it is read-only.
+ */
 function linked(): boolean {
-  if (!channel) return false;
-  return windowRole.kind === "detached" ? doc.peek() !== null : detachedPane.peek() !== null;
+  if (!channel || windowRole.kind === "viewer") return false;
+  return windowRole.kind === "detached" ? doc.peek() !== null : detachedPane.peek() !== null || viewerLinked;
 }
 
 const FIELDS: { [K in FieldName]-?: { get(): StatePatch[K]; set(v: StatePatch[K]): void } } = {
@@ -190,7 +202,7 @@ function applyNotes(changes: NoteChange[]): void {
     // Reload the editor only when its own page changed remotely (keeps undo history otherwise).
     if (changes.some(([p]) => p === shown)) externalRevision.value++;
   });
-  if (windowRole.kind !== "detached") for (const [p] of changes) scheduleSave(p);
+  if (isStateOwner()) for (const [p] of changes) scheduleSave(p);
 }
 
 function applyState(patch: StatePatch): void {
@@ -199,7 +211,7 @@ function applyState(patch: StatePatch): void {
       if (k in FIELDS && accepts(k)) FIELDS[k].set(patch[k] as never);
     }
   });
-  if (windowRole.kind !== "detached" && "history" in patch) scheduleSave();
+  if (isStateOwner() && "history" in patch) scheduleSave();
 }
 
 function snapshot(): Snapshot | null {
@@ -247,6 +259,12 @@ const recallPane = (m: RecallMsg): PaneName => (m.kind === "highlight" ? "pdf" :
 
 function installRecallRouting(): void {
   setRecallForwarder((m) => {
+    // The full-view window shows no pane: card -> PDF requests always go to the session.
+    if (windowRole.kind === "viewer") {
+      if (!channel || m.kind !== "highlight") return false;
+      post({ type: "recall", recall: m });
+      return true;
+    }
     if (!linked() || showsPane(recallPane(m))) return false;
     if (m.kind === "reveal") tryFocus(windowRole.kind === "detached" ? (window.opener as Window | null) : peerWin);
     post({ type: "recall", recall: m });
@@ -284,7 +302,7 @@ function useChannel(sid: string | null): void {
   if (sid === channelSid) return;
   if (channel) {
     // Abandoning a session (main only): its detached window closes itself after the grace period.
-    if (windowRole.kind !== "detached") post({ type: "closing" });
+    if (isStateOwner()) post({ type: "closing" });
     channel.close();
   }
   channel = null;
@@ -292,14 +310,16 @@ function useChannel(sid: string | null): void {
   if (!sid) return;
   channel = new BroadcastChannel(channelName(sid));
   channel.onmessage = (e: MessageEvent) => onMessage(e.data, null);
-  if (windowRole.kind !== "detached") post({ type: "heartbeat", pane: detachedPane.peek() });
+  if (isStateOwner()) post({ type: "heartbeat", pane: detachedPane.peek() });
 }
 
 /** Open pane `pane` in a new window. Must run synchronously inside the click handler (§5). */
 export function detach(pane: PaneName): void {
   const d = doc.peek();
   if (!d || windowRole.kind === "detached" || detachedPane.peek()) return;
-  const size = pane === "notes" ? "width=560,height=820" : "width=900,height=1000";
+  // A detached Notes window shows the full view beside the editor (NotesPane split) unless that is turned off.
+  const size =
+    pane === "notes" ? (settings.peek().notesFullViewSplit ? "width=1120,height=860" : "width=560,height=820") : "width=900,height=1000";
   let w: Window | null = null;
   try {
     w = window.open(detachedUrl(import.meta.env.BASE_URL, pane, d.sessionId), `pdf-reviewer-${pane}-${d.sessionId}`, `popup,${size}`);
@@ -428,7 +448,62 @@ function onMainMessage(m: Envelope, source: Window | null): void {
       // §12.1: files a detached window received go through the main window (-> a new window each).
       for (const f of m.files) void actions.openFile(f);
       break;
+    case "view-hello":
+      onViewHello(m, source);
+      break;
+    case "view-goto":
+      // Not remote(): the page change is broadcast to every window (detached pane, viewer) like a Notes switch.
+      if (viewerLinked) void goToPage(m.page);
+      break;
+    case "view-bye":
+      viewerLinked = false;
+      break;
   }
+}
+
+// ---- Full-view window (main side) ------------------------------------------------------------
+
+function onViewHello(m: Extract<Msg, { type: "view-hello" }>, source: Window | null): void {
+  if (m.sessionId !== doc.peek()?.sessionId) return;
+  if (source) viewerWin = source;
+  viewerLinked = true;
+  fullViewWindowOpen.value = true;
+  const s = snapshot();
+  if (!s) return;
+  const msg: Msg = { type: "view-init", snapshot: s };
+  if (!toWindow(viewerWin, msg)) post(msg);
+}
+
+function unlinkViewer(): void {
+  viewerWin = null;
+  viewerLinked = false;
+  fullViewWindowOpen.value = false;
+}
+
+/**
+ * Open the full view of this window's document in its own window, or focus it when it is already open.
+ * Must run synchronously inside the click / menu handler (popup blockers, §5).
+ */
+export function openFullViewWindow(): void {
+  const d = doc.peek();
+  if (!d || !isStateOwner()) return;
+  if (viewerWin && !viewerWin.closed) {
+    tryFocus(viewerWin);
+    return;
+  }
+  let w: Window | null = null;
+  try {
+    w = window.open(viewerUrl(import.meta.env.BASE_URL, d.sessionId), `pdf-reviewer-fullview-${d.sessionId}`, "popup,width=820,height=900");
+  } catch {
+    w = null;
+  }
+  if (!w) {
+    showStatus(t("detach.blocked", "The browser blocked the new window. Allow pop-ups for this site and try again."), "error");
+    return;
+  }
+  viewerWin = w;
+  viewerLinked = false;
+  fullViewWindowOpen.value = true;
 }
 
 function initMain(): void {
@@ -465,7 +540,7 @@ function initMain(): void {
 
   window.addEventListener("message", (e: MessageEvent) => {
     if (e.origin !== location.origin) return;
-    if (isEnvelope(e.data) && (e.data.type === "hello" || e.data.type === "launch-files")) {
+    if (isEnvelope(e.data) && (e.data.type === "hello" || e.data.type === "launch-files" || e.data.type === "view-hello")) {
       onMessage(e.data, e.source as Window | null);
     }
   });
@@ -474,6 +549,7 @@ function initMain(): void {
   }, HEARTBEAT_MS);
   setInterval(() => {
     if (peerWin?.closed && detachedPane.peek()) reattach();
+    if (viewerWin?.closed) unlinkViewer();
   }, 1000);
   window.addEventListener("pagehide", () => post({ type: "closing" }));
   window.addEventListener("pageshow", (e) => {
@@ -605,10 +681,111 @@ function initDetached(): void {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Full-view window (read-only mirror; protocol.ts "viewer")
+
+function sendViewHello(): void {
+  if (windowRole.kind !== "viewer") return;
+  lastHello = Date.now();
+  const msg: Msg = { type: "view-hello", sessionId: windowRole.sessionId };
+  if (!toWindow(window.opener as Window | null, msg)) post(msg);
+}
+
+/** Full-view window: ask the main window to show `page` (PDF + Notes); our page follows its broadcast. */
+export function requestMainPage(page: number): void {
+  if (windowRole.kind !== "viewer") return;
+  post({ type: "view-goto", page });
+}
+
+function applyViewerSnapshot(s: Snapshot): void {
+  remote(() => {
+    const cur = doc.peek();
+    if (!cur || cur.sessionId !== s.sessionId) {
+      // The full view needs no PDF bytes: an empty Blob keeps the OpenDoc shape.
+      doc.value = { sessionId: s.sessionId, fileName: s.fileName, sha256: s.sha256, blob: new Blob([]), numPages: s.numPages };
+    } else if (s.numPages && cur.numPages !== s.numPages) {
+      doc.value = { ...cur, numPages: s.numPages };
+    }
+    notes.value = new Map(s.notes);
+    history.value = s.history;
+    dirtySinceExport.value = s.dirty;
+    currentPage.value = s.page;
+    notesReadOnly.value = s.readOnly;
+  });
+}
+
+function onViewerMessage(m: Envelope): void {
+  switch (m.type) {
+    case "heartbeat":
+      lastBeat = Date.now();
+      clearTimeout(closingTimer);
+      if (mainId === null) mainId = m.from;
+      if (m.from !== mainId || (!doc.peek() && lastBeat - lastHello > 3000)) {
+        // A new main page load (main was reloaded and kept this session): greet it again.
+        mainId = m.from;
+        sendViewHello();
+      }
+      break;
+    case "closing": {
+      const at = Date.now();
+      clearTimeout(closingTimer);
+      closingTimer = setTimeout(() => {
+        if (lastBeat < at) window.close();
+      }, CLOSE_GRACE_MS);
+      break;
+    }
+    case "view-init":
+      mainId = m.from;
+      applyViewerSnapshot(m.snapshot);
+      break;
+    case "notes-changed":
+      if (doc.peek()) applyNotes(m.changes);
+      break;
+    case "goto":
+      if (doc.peek()) remote(() => setCurrentPage(m.page, m.source));
+      break;
+    case "state":
+      if (doc.peek()) applyState(m.patch);
+      break;
+  }
+}
+
+function initViewer(): void {
+  if (windowRole.kind !== "viewer") return;
+  const bootAt = Date.now();
+  useChannel(windowRole.sessionId);
+  window.addEventListener("message", (e: MessageEvent) => {
+    if (e.origin === location.origin) onMessage(e.data, e.source as Window | null);
+  });
+  // Files dropped here belong to the main window (§12.1); a review import only makes sense there too.
+  registerActions({
+    openFile: async (file: File) => {
+      const msg: Msg = { type: "launch-files", files: [file] };
+      if (!toWindow(window.opener as Window | null, msg)) post(msg);
+    },
+    importReview: async () => {},
+  });
+  window.addEventListener("pagehide", () => post({ type: "view-bye" }));
+  // Secondary close signal (as for detached panes): the main window's browsing context is gone.
+  const hadOpener = !!window.opener;
+  setInterval(() => {
+    const opener = window.opener as Window | null;
+    if (opener?.closed || (hadOpener && !opener)) window.close();
+    if (!doc.peek() && Date.now() - bootAt > 8000) detachedStatus.value = "lost";
+  }, 1000);
+  effect(() => {
+    const name = doc.value?.fileName;
+    const label = t("full.title", "Full view");
+    document.title = name ? `${label} · ${name} — PDF Reviewer` : `${label} — PDF Reviewer`;
+  });
+  sendViewHello();
+}
+
+// ---------------------------------------------------------------------------------------------
 
 function onMessage(data: unknown, source: Window | null): void {
   if (!isEnvelope(data) || data.from === pageId) return;
   if (windowRole.kind === "detached") onDetachedMessage(data);
+  else if (windowRole.kind === "viewer") onViewerMessage(data);
   else onMainMessage(data, source);
 }
 
@@ -621,5 +798,6 @@ export function initSession(): void {
   installOutgoing();
   initNewWindowHandshake();
   if (windowRole.kind === "detached") initDetached();
+  else if (windowRole.kind === "viewer") initViewer();
   else initMain();
 }

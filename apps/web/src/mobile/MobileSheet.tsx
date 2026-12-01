@@ -1,6 +1,6 @@
 // Phone layout (§2.2): the Notes pane lives in a bottom sheet over the full-screen PDF.
 // Three snap heights (collapsed / half / full), draggable handle, ◀ 12p ▶ header with swipe paging.
-import { signal } from "@preact/signals";
+
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../app/i18n";
@@ -11,7 +11,8 @@ import { keyboardOffset, safeBottom, safeTop, startViewportTracking, visualHeigh
 import { viewportHeight } from "./device";
 import "./mobile.css";
 
-export type SheetSnap = "collapsed" | "half" | "full";
+import { sheetSnap, type SheetSnap } from "./sheetState";
+export { sheetSnap, type SheetSnap };
 const ORDER: SheetSnap[] = ["collapsed", "half", "full"];
 /** Grip row + page bar. */
 const COLLAPSED_CONTENT_PX = 68;
@@ -20,8 +21,6 @@ const SWIPE_PX = 48;
 /** Movement (px) before a gesture locks to an axis. */
 const LOCK_PX = 8;
 
-/** Current snap (shared so tests and other modules can read it). */
-export const sheetSnap = signal<SheetSnap>("collapsed");
 
 function snapHeights(vvh: number, sab: number, sat: number): Record<SheetSnap, number> {
   const collapsed = COLLAPSED_CONTENT_PX + sab;

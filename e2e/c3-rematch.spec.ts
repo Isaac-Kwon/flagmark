@@ -3,7 +3,7 @@
 // the expected classification follows fixtures/README.md "rev changes".
 import { devices, type Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openFixture } from "./c1-helpers";
+import { fullViewText, openFixture } from "./c1-helpers";
 
 const fence = (head: string, text: string, comment: string) => [head, "```", text, "```", comment].join("\n");
 
@@ -61,9 +61,7 @@ async function startRematch(page: Page, text = review(), phone = false) {
 /** The exported review as shown in Full view (no side effects). */
 async function fullView(page: Page): Promise<string> {
   await page.getByRole("button", { name: /Full view/i }).click();
-  const full = page.locator("textarea.dlg-fulltext");
-  await expect(full).toBeVisible();
-  const v = await full.inputValue();
+  const v = await fullViewText(page);
   await page.keyboard.press("Escape");
   return v;
 }

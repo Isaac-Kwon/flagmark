@@ -1,7 +1,7 @@
 // C1 item 3 (§6): PageDown during an IME composition keeps the text exactly once, switches the notes page and the PDF.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { notesPageLabel, openFixture, pdfPageInput } from "./c1-helpers";
+import { fullViewText, notesPageLabel, openFixture, pdfPageInput } from "./c1-helpers";
 
 /**
  * Simulates a composition: compositionstart, a composing input event, PageDown (isComposing) and,
@@ -44,7 +44,7 @@ for (const [label, endAfterMs] of [
 
     // And it is part of the export exactly once.
     await page.getByRole("button", { name: /Full view/i }).click();
-    const full = await page.locator("textarea.dlg-fulltext").inputValue();
+    const full = await fullViewText(page);
     expect(full.split("안녕하세요").length - 1).toBe(1);
   });
 }

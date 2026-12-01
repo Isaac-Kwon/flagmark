@@ -1,4 +1,4 @@
-/* UI style "macOS" (docs/DESIGN.md "UI styles"): a native-app feel on top of the same semantic tokens.
+/* UI style "Fancy" (inspired by native macOS apps) (docs/DESIGN.md "UI styles"): a native-app feel on top of the same semantic tokens.
    Light, translucent-looking gray toolbars (flat colour + a faint gradient, no real blur), 6-8 px rounded controls,
    pill segmented controls, soft shadows, a sidebar-like outline panel, graphite surfaces in dark.
 
@@ -11,7 +11,7 @@
    start with :root[data-style] and therefore win on specificity. */
 
 /* ---- 1. Shape tokens ---------------------------------------------------------------------------- */
-:root[data-style="macos"] {
+:root[data-style="fancy"] {
   --radius-sm: 5px;
   --radius-md: 7px;
   --radius-lg: 9px;
@@ -21,7 +21,7 @@
 }
 
 /* ---- 2a. Colours: light ------------------------------------------------------------------------- */
-:root[data-style="macos"]:not([data-contrast="high"]) {
+:root[data-style="fancy"]:not([data-contrast="high"]) {
   --bg: #e9e9ed;
   --surface: #ffffff;
   --surface-2: #f4f4f7;
@@ -76,7 +76,7 @@
 }
 
 /* ---- 2b. Colours: dark (explicit) --------------------------------------------------------------- */
-:root[data-style="macos"][data-theme="dark"]:not([data-contrast="high"]) {
+:root[data-style="fancy"][data-theme="dark"]:not([data-contrast="high"]) {
   --bg: #161618;
   --surface: #1e1e20;
   --surface-2: #28282b;
@@ -129,7 +129,7 @@
 
 /* ---- 2c. Colours: dark (system). KEEP IDENTICAL to 2b (test/tokens.test.ts). -------------------- */
 @media (prefers-color-scheme: dark) {
-  :root[data-style="macos"]:not([data-theme="light"]):not([data-contrast="high"]) {
+  :root[data-style="fancy"]:not([data-theme="light"]):not([data-contrast="high"]) {
     --bg: #161618;
     --surface: #1e1e20;
     --surface-2: #28282b;
@@ -182,19 +182,19 @@
 }
 
 /* ---- 3a. Toolbars: light bar = light colour scheme and accent-on-light focus -------------------- */
-:root[data-style="macos"]:not([data-contrast="high"]) :is(.tb, .msheet-head, .prOutline--sheet .prOutline__head.tb) {
+:root[data-style="fancy"]:not([data-contrast="high"]) :is(.tb, .msheet-head, .prOutline--sheet .prOutline__head.tb) {
   color-scheme: light;
   --focus: var(--accent-on-light);
   --accent-text: var(--accent-on-light);
 }
 /* ... and back to the dark-bar defaults of ui.css when the theme is dark. */
-:root[data-style="macos"][data-theme="dark"]:not([data-contrast="high"]) :is(.tb, .msheet-head, .prOutline--sheet .prOutline__head.tb) {
+:root[data-style="fancy"][data-theme="dark"]:not([data-contrast="high"]) :is(.tb, .msheet-head, .prOutline--sheet .prOutline__head.tb) {
   color-scheme: dark;
   --focus: var(--accent-on-dark);
   --accent-text: var(--accent-on-dark);
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-style="macos"]:not([data-theme="light"]):not([data-contrast="high"]) :is(.tb, .msheet-head, .prOutline--sheet .prOutline__head.tb) {
+  :root[data-style="fancy"]:not([data-theme="light"]):not([data-contrast="high"]) :is(.tb, .msheet-head, .prOutline--sheet .prOutline__head.tb) {
     color-scheme: dark;
     --focus: var(--accent-on-dark);
     --accent-text: var(--accent-on-dark);
@@ -202,76 +202,76 @@
 }
 
 /* Faint gradient + top highlight: the "titlebar" surface. */
-:root[data-style="macos"]:not([data-contrast="high"]) :is(.tb, .pane-bar, .msheet-head) {
+:root[data-style="fancy"]:not([data-contrast="high"]) :is(.tb, .pane-bar, .msheet-head) {
   background-image: var(--chrome-grad);
   box-shadow: inset 0 1px 0 var(--chrome-hi);
 }
-:root[data-style="macos"]:not([data-contrast="high"]) .tb .btn[aria-pressed="true"],
-:root[data-style="macos"]:not([data-contrast="high"]) .tb .btn[aria-expanded="true"] {
+:root[data-style="fancy"]:not([data-contrast="high"]) .tb .btn[aria-pressed="true"],
+:root[data-style="fancy"]:not([data-contrast="high"]) .tb .btn[aria-expanded="true"] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-text) 40%, transparent);
 }
-:root[data-style="macos"]:not([data-contrast="high"]) .prFindCount--none { color: var(--danger-text); }
-:root[data-style="macos"]:not([data-contrast="high"]) .prFindInput::-webkit-search-cancel-button { filter: none; opacity: 0.6; }
-:root[data-style="macos"]:not([data-contrast="high"])[data-theme="dark"] .prFindInput::-webkit-search-cancel-button { filter: invert(0.7); opacity: 1; }
+:root[data-style="fancy"]:not([data-contrast="high"]) .prFindCount--none { color: var(--danger-text); }
+:root[data-style="fancy"]:not([data-contrast="high"]) .prFindInput::-webkit-search-cancel-button { filter: none; opacity: 0.6; }
+:root[data-style="fancy"]:not([data-contrast="high"])[data-theme="dark"] .prFindInput::-webkit-search-cancel-button { filter: invert(0.7); opacity: 1; }
 @media (prefers-color-scheme: dark) {
-  :root[data-style="macos"]:not([data-theme="light"]):not([data-contrast="high"]) .prFindInput::-webkit-search-cancel-button { filter: invert(0.7); opacity: 1; }
+  :root[data-style="fancy"]:not([data-theme="light"]):not([data-contrast="high"]) .prFindInput::-webkit-search-cancel-button { filter: invert(0.7); opacity: 1; }
 }
 
 /* ---- 3b. Controls ------------------------------------------------------------------------------- */
-:root[data-style="macos"] .tb { padding-inline: var(--space-2); gap: var(--space-0); }
-:root[data-style="macos"] .tb .btn { border-radius: var(--radius-md); }
-:root[data-style="macos"] .tb-field { border-radius: var(--radius-md); }
-:root[data-style="macos"] .tb-search > .tb-field { border-radius: var(--radius-full); padding-left: 28px; }
-:root[data-style="macos"] .tb-search > .icon { left: 9px; }
+:root[data-style="fancy"] .tb { padding-inline: var(--space-2); gap: var(--space-0); }
+:root[data-style="fancy"] .tb .btn { border-radius: var(--radius-md); }
+:root[data-style="fancy"] .tb-field { border-radius: var(--radius-md); }
+:root[data-style="fancy"] .tb-search > .tb-field { border-radius: var(--radius-full); padding-left: 28px; }
+:root[data-style="fancy"] .tb-search > .icon { left: 9px; }
 
 /* Bordered buttons: white keycap with a hairline and a soft shadow. */
-:root[data-style="macos"] .btn { border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
-:root[data-style="macos"] .btn--ghost, :root[data-style="macos"] .tb .btn, :root[data-style="macos"] .btn--toggle:not([aria-pressed="true"]).btn--ghost { box-shadow: none; }
-:root[data-style="macos"]:not([data-contrast="high"]) .btn:not(.btn--primary):not(.btn--ghost):not(.btn--danger) { border-color: var(--border-strong); }
-:root[data-style="macos"] .btn--primary { box-shadow: var(--shadow-sm); }
-:root[data-style="macos"] .field { border-radius: var(--radius-md); }
-:root[data-style="macos"] .card { border-radius: var(--radius-lg); }
-:root[data-style="macos"] .badge, :root[data-style="macos"] .banner { font-weight: var(--fw-medium); }
+:root[data-style="fancy"] .btn { border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
+:root[data-style="fancy"] .btn--ghost, :root[data-style="fancy"] .tb .btn, :root[data-style="fancy"] .btn--toggle:not([aria-pressed="true"]).btn--ghost { box-shadow: none; }
+:root[data-style="fancy"]:not([data-contrast="high"]) .btn:not(.btn--primary):not(.btn--ghost):not(.btn--danger) { border-color: var(--border-strong); }
+:root[data-style="fancy"] .btn--primary { box-shadow: var(--shadow-sm); }
+:root[data-style="fancy"] .field { border-radius: var(--radius-md); }
+:root[data-style="fancy"] .card { border-radius: var(--radius-lg); }
+:root[data-style="fancy"] .badge, :root[data-style="fancy"] .banner { font-weight: var(--fw-medium); }
 
 /* Segmented controls: pill track, raised pill for the selected option. */
-:root[data-style="macos"]:not([data-contrast="high"]) .seg { border-color: transparent; background: var(--seg-bg); border-radius: var(--radius-full); padding: 2px; }
-:root[data-style="macos"] .seg { border-radius: var(--radius-full); }
-:root[data-style="macos"] .seg-opt { border-radius: var(--radius-full); padding: 0 12px; }
-:root[data-style="macos"]:not([data-contrast="high"]) .seg-opt:has(input:checked) { background: var(--seg-on-bg); color: var(--seg-on-fg); box-shadow: var(--shadow-sm); }
+:root[data-style="fancy"]:not([data-contrast="high"]) .seg { border-color: transparent; background: var(--seg-bg); border-radius: var(--radius-full); padding: 2px; }
+:root[data-style="fancy"] .seg { border-radius: var(--radius-full); }
+:root[data-style="fancy"] .seg-opt { border-radius: var(--radius-full); padding: 0 12px; }
+:root[data-style="fancy"]:not([data-contrast="high"]) .seg-opt:has(input:checked) { background: var(--seg-on-bg); color: var(--seg-on-fg); box-shadow: var(--shadow-sm); }
 
 /* Notes "Markdown | Formatted" switch (notes/notes.css .mode-switch). */
-:root[data-style="macos"]:not([data-contrast="high"]) .tb .btn.mode-switch,
-:root[data-style="macos"]:not([data-contrast="high"]) .tb .btn.mode-switch[aria-pressed="true"] {
+:root[data-style="fancy"]:not([data-contrast="high"]) .tb .btn.mode-switch,
+:root[data-style="fancy"]:not([data-contrast="high"]) .tb .btn.mode-switch[aria-pressed="true"] {
   border-color: transparent; background: var(--seg-bg); border-radius: var(--radius-full); box-shadow: none; color: var(--toolbar-fg-muted);
 }
-:root[data-style="macos"]:not([data-contrast="high"]) .tb .btn.mode-switch:hover:not(:disabled) { background: var(--toolbar-active); border-color: transparent; }
-:root[data-style="macos"] .mode-switch__opt { border-radius: var(--radius-full); padding: 0 10px; }
-:root[data-style="macos"]:not([data-contrast="high"]) .mode-switch__opt.is-on { background: var(--seg-on-bg); color: var(--seg-on-fg); box-shadow: var(--shadow-sm); }
+:root[data-style="fancy"]:not([data-contrast="high"]) .tb .btn.mode-switch:hover:not(:disabled) { background: var(--toolbar-active); border-color: transparent; }
+:root[data-style="fancy"] .mode-switch__opt { border-radius: var(--radius-full); padding: 0 10px; }
+:root[data-style="fancy"]:not([data-contrast="high"]) .mode-switch__opt.is-on { background: var(--seg-on-bg); color: var(--seg-on-fg); box-shadow: var(--shadow-sm); }
 
 /* ---- 3c. Panels --------------------------------------------------------------------------------- */
 /* Outline = sidebar: tinted column, rounded selection rows, no accent-coloured hover text. */
-:root[data-style="macos"] .prOutline { padding: var(--space-2); }
-:root[data-style="macos"] .prOutline__title, :root[data-style="macos"] .prOutline__twisty { border-radius: var(--radius-md); }
-:root[data-style="macos"] .prOutline__title:hover { color: var(--text); background: var(--active); }
-:root[data-style="macos"] .prOutline__title { padding: 4px 8px; }
+:root[data-style="fancy"] .prOutline { padding: var(--space-2); }
+:root[data-style="fancy"] .prOutline__title, :root[data-style="fancy"] .prOutline__twisty { border-radius: var(--radius-md); }
+:root[data-style="fancy"] .prOutline__title:hover { color: var(--text); background: var(--active); }
+:root[data-style="fancy"] .prOutline__title { padding: 4px 8px; }
 /* Notes footer = bottom bar of the window. */
-:root[data-style="macos"]:not([data-contrast="high"]) .notes-foot { background: var(--toolbar-bg); background-image: var(--chrome-grad); border-top-color: var(--toolbar-border); }
-:root[data-style="macos"] .status { border-radius: 10px; }
-:root[data-style="macos"] .prNote, :root[data-style="macos"] .offline-badge { box-shadow: var(--shadow-md); }
-:root[data-style="macos"] .resizer { border-color: var(--border); }
+:root[data-style="fancy"]:not([data-contrast="high"]) .notes-foot { background: var(--toolbar-bg); background-image: var(--chrome-grad); border-top-color: var(--toolbar-border); }
+:root[data-style="fancy"] .status { border-radius: 10px; }
+:root[data-style="fancy"] .prNote, :root[data-style="fancy"] .offline-badge:not(.offline-badge--inline) { box-shadow: var(--shadow-md); }
+:root[data-style="fancy"] .resizer { border-color: var(--border); }
 
 /* Dialogs: sheet-like, no title divider, soft backdrop. */
-:root[data-style="macos"] .dlg { border-radius: var(--radius-xl); }
-:root[data-style="macos"]:not([data-contrast="high"]) .dlg { border-color: var(--border-strong); }
-:root[data-style="macos"]:not([data-contrast="high"]) .dlg-head { border-bottom-color: transparent; padding-bottom: var(--space-1); }
-:root[data-style="macos"] .dlg-title { font-size: var(--fs-lg); }
-:root[data-style="macos"]:not([data-contrast="high"]) .set-heading { border-bottom-color: transparent; text-transform: none; letter-spacing: 0; font-size: var(--fs-sm); }
-:root[data-style="macos"]:not([data-contrast="high"]) .set-row + .set-row { border-top-color: var(--border); }
+:root[data-style="fancy"] .dlg { border-radius: var(--radius-xl); }
+:root[data-style="fancy"]:not([data-contrast="high"]) .dlg { border-color: var(--border-strong); }
+:root[data-style="fancy"]:not([data-contrast="high"]) .dlg-head { border-bottom-color: transparent; padding-bottom: var(--space-1); }
+:root[data-style="fancy"] .dlg-title { font-size: var(--fs-lg); }
+:root[data-style="fancy"]:not([data-contrast="high"]) .set-heading { border-bottom-color: transparent; text-transform: none; letter-spacing: 0; font-size: var(--fs-sm); }
+:root[data-style="fancy"]:not([data-contrast="high"]) .set-row + .set-row { border-top-color: var(--border); }
 
 /* Quote cards: rounded card with a soft lift. */
-:root[data-style="macos"] .notes-cm .cm-quote-card { border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
-:root[data-style="macos"] .notes-cm .cm-quote-card-chip { border-radius: var(--radius-full); }
+:root[data-style="fancy"] :is(.notes-cm, .fv-cm) .cm-quote-card { border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+:root[data-style="fancy"] :is(.notes-cm, .fv-cm) .cm-quote-card-chip { border-radius: var(--radius-full); }
 
-/* Phone sheet: rounded top like a macOS sheet. */
-:root[data-style="macos"] .msheet, :root[data-style="macos"] .prOutline--sheet { border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
-:root[data-style="macos"] .msheet-grip-bar { width: 40px; }
+/* Phone sheet: rounded top like a native sheet. */
+:root[data-style="fancy"] .msheet, :root[data-style="fancy"] .prOutline--sheet { border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+:root[data-style="fancy"] .msheet-grip-bar { width: 40px; }

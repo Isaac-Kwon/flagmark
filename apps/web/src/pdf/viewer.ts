@@ -9,6 +9,8 @@ import { getPageLines, getPageText, setLineCacheDocument } from "./lineCache";
 import { tagTextLayer } from "./selection";
 import { isPhone, isTablet } from "../mobile/device";
 import { installPdfRecall } from "../recall/pdfRecall";
+import { settings } from "../settings/store";
+import type { PdfScrollMode, PdfSpreadMode } from "../settings/schema";
 
 /** Line number overlay toggle (§3). Default off on small touch devices (§2.3). */
 export const lineOverlayEnabled = signal(!isSmallTouchDevice());
@@ -21,6 +23,11 @@ export interface OutlineNode {
   bold: boolean;
   italic: boolean;
   children: OutlineNode[];
+}
+
+/** Spread mode in effect: the iPhone layout is always single page (§2.3), whatever the setting says. */
+export function effectivePdfSpread(): PdfSpreadMode {
+  return isPhone.value ? "none" : settings.value.pdfSpread;
 }
 
 export type FindStatus = "idle" | "pending" | "found" | "notfound" | "wrapped";
@@ -67,6 +74,10 @@ export class PdfViewerController {
   /** True while a programmatic scroll is settling; the next debounce tick is swallowed. */
   private programmatic = false;
   private lastQuery = "";
+  /** Page scroll mode: a wheel gesture that already scrolled inside the page must not flip it; flips lock until the wheel is quiet. */
+  private wheelLocked = false;
+  private wheelNatural = false;
+  private wheelQuiet: ReturnType<typeof setTimeout> | null = null;
   /** Per-page DOM decorators (recall highlights / margin markers, §8.1); re-run after every page render. */
   readonly pageDecorators = new Set<(pageDiv: HTMLDivElement, page: number) => void>();
 
@@ -166,10 +177,80 @@ export class PdfViewerController {
     const onScroll = () => this.onScroll();
     this.container.addEventListener("scroll", onScroll, { passive: true });
     this.disposers.push(() => this.container.removeEventListener("scroll", onScroll));
+    const onWheel = (e: WheelEvent) => this.onWheel(e);
+    this.container.addEventListener("wheel", onWheel, { passive: false });
+    this.disposers.push(() => this.container.removeEventListener("wheel", onWheel));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Layout: continuous / page scrolling and single / two-page spreads (pdf.js ScrollMode / SpreadMode)
+
+  /** Apply the scroll + spread settings; keeps the page the user is looking at. */
+  private applyLayout(scroll: PdfScrollMode, spread: PdfSpreadMode): void {
+    const v = this.viewer;
+    if (!v || !this.pdfjs) return;
+    const { ScrollMode, SpreadMode } = this.pdfjs.viewer;
+    const sm = scroll === "page" ? ScrollMode.PAGE : ScrollMode.VERTICAL;
+    const sp = spread === "odd" ? SpreadMode.ODD : spread === "even" ? SpreadMode.EVEN : SpreadMode.NONE;
+    if (v.scrollMode === sm && v.spreadMode === sp) return;
+    const keep = this.ready.peek() ? this.centerPage() : null;
+    v.spreadMode = sp;
+    v.scrollMode = sm;
+    if (keep !== null) this.scrollToPage(keep);
+  }
+
+  private isPageMode(): boolean {
+    return !!this.viewer && !!this.pdfjs && this.viewer.scrollMode === this.pdfjs.viewer.ScrollMode.PAGE;
+  }
+
+  /** First page of the row (spread) that contains `page`. */
+  rowStart(page: number): number {
+    const mode = this.viewer?.spreadMode;
+    const SM = this.pdfjs?.viewer.SpreadMode;
+    if (!SM || mode === SM.NONE || mode === undefined) return page;
+    if (mode === SM.ODD) return page % 2 === 1 ? page : page - 1;
+    return page === 1 ? 1 : page % 2 === 0 ? page : page - 1;
+  }
+
+  /** Last page of the row (spread) that contains `page`. */
+  rowEnd(page: number): number {
+    const SM = this.pdfjs?.viewer.SpreadMode;
+    const mode = this.viewer?.spreadMode;
+    if (!SM || mode === SM.NONE || mode === undefined) return page;
+    const start = this.rowStart(page);
+    if (mode === SM.EVEN && start === 1) return 1;
+    return Math.min(start + 1, this.pagesCount);
+  }
+
+  /** Wheel in page mode: at the end of the page a further wheel turn flips to the next / previous page. */
+  private onWheel(e: WheelEvent): void {
+    if (!this.isPageMode() || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.container.clientHeight : 1;
+    const dy = e.deltaY * unit;
+    if (Math.abs(dy) < 1 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (this.wheelQuiet) clearTimeout(this.wheelQuiet);
+    this.wheelQuiet = setTimeout(() => {
+      this.wheelQuiet = null;
+      this.wheelLocked = false;
+      this.wheelNatural = false;
+    }, 180);
+    const c = this.container;
+    const down = dy > 0;
+    // A freshly shown page rests a page margin (12 px) below the very top: that already counts as the top.
+    const canScroll = down ? c.scrollTop + c.clientHeight < c.scrollHeight - 1 : c.scrollTop > 16;
+    if (canScroll) {
+      this.wheelNatural = true;
+      return;
+    }
+    e.preventDefault();
+    if (this.wheelLocked || this.wheelNatural) return;
+    this.wheelLocked = true;
+    this.stepPage(down ? 1 : -1);
   }
 
   private onPagesInit(): void {
     if (!this.viewer) return;
+    this.applyLayout(settings.peek().pdfScroll, effectivePdfSpread());
     this.viewer.currentScaleValue = "page-width";
     this.ready.value = true;
     // pdf.js only re-fits "Fit width / Fit page / Automatic" on a window resize. The container also changes size when
@@ -193,6 +274,7 @@ export class PdfViewerController {
         if (raf) cancelAnimationFrame(raf);
       });
     }
+    this.disposers.push(effect(() => this.applyLayout(settings.value.pdfScroll, effectivePdfSpread())));
     // Initial position = current page (e.g. last position restored by the document lifecycle).
     const initial = currentPage.peek().page;
     if (initial > 1) this.scrollToPage(initial);
@@ -205,7 +287,7 @@ export class PdfViewerController {
         const center = this.centerPage();
         if (source === "quote") {
           if (!this.isPageVisible(page)) this.scrollToPage(page);
-        } else if (center !== page) {
+        } else if (this.rowStart(center) !== this.rowStart(page)) {
           this.scrollToPage(page);
         }
         if (pdfViewingPage.peek() === page) pdfViewingPage.value = null;
@@ -330,6 +412,11 @@ export class PdfViewerController {
   centerPage(): number {
     const v = this.viewer;
     if (!v || v.pagesCount === 0) return 1;
+    if (this.isPageMode()) {
+      // Only the shown page / spread is attached to the viewer.
+      const shown = this.viewerEl.querySelector<HTMLElement>(".page[data-page-number]");
+      return shown ? Number(shown.dataset.pageNumber) : this.rowStart(v.currentPageNumber);
+    }
     const c = this.container.getBoundingClientRect();
     const cy = c.top + c.height / 2;
     let lo = 0;
@@ -342,13 +429,15 @@ export class PdfViewerController {
     const r = this.pageDiv(lo + 1).getBoundingClientRect();
     if (cy > r.bottom && lo + 1 < v.pagesCount) {
       const next = this.pageDiv(lo + 2).getBoundingClientRect();
-      if (next.top - cy < cy - r.bottom) return lo + 2;
+      if (next.top - cy < cy - r.bottom) return this.rowStart(lo + 2);
     }
-    return lo + 1;
+    // A spread counts as one position: its left page.
+    return this.rowStart(lo + 1);
   }
 
   isPageVisible(page: number): boolean {
     if (!this.viewer || page < 1 || page > this.viewer.pagesCount) return false;
+    if (!this.viewerEl.contains(this.pageDiv(page))) return false; // page scroll mode: other pages are detached
     const c = this.container.getBoundingClientRect();
     const r = this.pageDiv(page).getBoundingClientRect();
     return r.bottom > c.top && r.top < c.bottom;
@@ -396,7 +485,10 @@ export class PdfViewerController {
       return;
     }
     if (!this.ready.value) return;
-    const p = this.centerPage();
+    let p = this.centerPage();
+    // Notes may sit on the right page of the spread the PDF shows: that is the same position.
+    const shared = currentPage.peek().page;
+    if (this.rowStart(p) === this.rowStart(shared)) p = shared;
     if (notesEditorFocused.peek()) {
       pdfViewingPage.value = p === currentPage.peek().page ? null : p;
     } else {
@@ -408,7 +500,10 @@ export class PdfViewerController {
   /** Move one page relative to the center page (PageDown/PageUp in the PDF pane, §6). */
   stepPage(delta: number): void {
     if (!this.viewer) return;
-    const target = Math.max(1, Math.min(this.centerPage() + delta, this.viewer.pagesCount));
+    // One page, or one spread (two-page views), further.
+    const here = this.centerPage();
+    const raw = delta > 0 ? this.rowEnd(here) + delta : this.rowStart(this.rowStart(here) + delta);
+    const target = this.rowStart(Math.max(1, Math.min(raw, this.viewer.pagesCount)));
     setCurrentPage(target, "pdf-nav");
     // If the shared page did not change (already there), still bring the page top into view.
     if (this.centerPage() !== target) this.scrollToPage(target);
@@ -473,6 +568,7 @@ export class PdfViewerController {
   destroy(): void {
     this.destroyed = true;
     if (this.scrollTimer) clearTimeout(this.scrollTimer);
+    if (this.wheelQuiet) clearTimeout(this.wheelQuiet);
     for (const d of this.disposers.splice(0)) d();
     this.ready.value = false;
     try {

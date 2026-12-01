@@ -4,14 +4,18 @@ import { LANGS, lang, setLang, t, type Lang } from "../app/i18n";
 import { choiceDialog, openDialog } from "../notes/dialog";
 import { openGuide } from "../onboarding/Guide";
 import { lineOverlayEnabled } from "../pdf/viewer";
+import { pdfSpreadLabel } from "../pdf/menu";
 import { notesStore, pdfCopies, pdfSource } from "../storage";
 import { formatBytes } from "../pwa/manifest";
-import { ACCENTS, FONT_SCALES, THEME_MODES, UI_STYLES, type Accent, type PdfStorageMode } from "./schema";
+import { ACCENTS, FONT_SCALES, PDF_SPREAD_MODES, THEME_MODES, UI_STYLES, type Accent, type PdfSpreadMode, type PdfStorageMode } from "./schema";
 import { uiStyleLabel } from "../app/uiStyle";
 import { Icon, type IconName } from "../app/Icon";
 import { themeModeLabel } from "../app/ThemeToggle";
 import { settings, updateSettings } from "./store";
 import { UpdatesSection, requestSettingsSection } from "./UpdatesSection";
+import { prettySupported } from "../editor-cm/prefs";
+import { coarsePointer } from "../mobile/device";
+import { isPhone } from "../mobile/device";
 
 // Language names are shown in their own language and are never translated.
 export const LANG_NAMES: Record<Lang, string> = {
@@ -214,9 +218,70 @@ function SettingsBody(props: { close: () => void }) {
           <Row label={t("settings.overlay", "Show line numbers on the PDF")} labelFor="set-overlay">
             <input id="set-overlay" class="switch" type="checkbox" role="switch" data-testid="set-overlay" checked={overlay} onChange={(e) => (lineOverlayEnabled.value = (e.currentTarget as HTMLInputElement).checked)} />
           </Row>
+          <Row label={t("settings.pdfScroll", "Continuous scroll in the PDF")} labelFor="set-pdf-scroll" hint={t("settings.pdfScrollHint", "Off shows one page at a time: scroll past the end of a page, or press PageDown, to turn it.")}>
+            <input
+              id="set-pdf-scroll"
+              class="switch"
+              type="checkbox"
+              role="switch"
+              data-testid="set-pdf-scroll"
+              checked={s.pdfScroll === "continuous"}
+              onChange={(e) => updateSettings({ pdfScroll: (e.currentTarget as HTMLInputElement).checked ? "continuous" : "page" })}
+            />
+          </Row>
+          {!isPhone.value && (
+            <Row label={t("settings.pdfSpread", "PDF page layout")} labelFor="set-pdf-spread">
+              <select
+                id="set-pdf-spread"
+                class="field"
+                data-testid="set-pdf-spread"
+                value={s.pdfSpread}
+                onChange={(e) => updateSettings({ pdfSpread: (e.currentTarget as HTMLSelectElement).value as PdfSpreadMode })}
+              >
+                {PDF_SPREAD_MODES.map((m) => (
+                  <option value={m}>{pdfSpreadLabel(m)}</option>
+                ))}
+              </select>
+            </Row>
+          )}
           <Row label={t("settings.mono", "Monospace font in Notes")} labelFor="set-mono">
             <input id="set-mono" class="switch" type="checkbox" role="switch" data-testid="set-mono" checked={s.monospace} onChange={(e) => updateSettings({ monospace: (e.currentTarget as HTMLInputElement).checked })} />
           </Row>
+          {/* Full view (§8): its own default mode, independent of the per-page editor's switch. */}
+          <Row
+            label={t("settings.fullViewMode", "Full view opens in")}
+            labelFor="set-fullview-mode"
+            hint={prettySupported ? undefined : t("settings.fullViewMobile", "Not supported on mobile: the full view shows Markdown.")}
+          >
+            <select
+              id="set-fullview-mode"
+              class="field"
+              data-testid="set-fullview-mode"
+              disabled={!prettySupported}
+              value={prettySupported && s.fullViewFormatted ? "formatted" : "markdown"}
+              onChange={(e) => updateSettings({ fullViewFormatted: (e.currentTarget as HTMLSelectElement).value === "formatted" })}
+            >
+              <option value="formatted">{t("notes.modeFormatted", "Formatted")}</option>
+              <option value="markdown">{t("notes.modeMarkdown", "Markdown")}</option>
+            </select>
+          </Row>
+          {!coarsePointer.value && (
+            <Row
+              label={t("settings.fullViewSplit", "Full view beside notes")}
+              labelFor="set-fullview-split"
+              hint={t("settings.fullViewSplitHint", "When Notes has a window to itself (a separate Notes window, or the PDF is in its own window), show the full view next to the page editor.")}
+            >
+              <input
+                id="set-fullview-split"
+                class="switch"
+                type="checkbox"
+                role="switch"
+                data-testid="set-fullview-split"
+                checked={s.notesFullViewSplit}
+                onChange={(e) => updateSettings({ notesFullViewSplit: (e.currentTarget as HTMLInputElement).checked })}
+              />
+            </Row>
+          )}
         </Section>
 
         <Section title={t("settings.storage", "PDF storage")} id="set-h-storage">

@@ -9,7 +9,7 @@
 // restores its document from the stash with the same sessionId, so the detached window's hello matches.
 import { currentPage, doc } from "../app/state";
 import { flush } from "../notes/persistence";
-import { windowRole } from "../session/role";
+import { isSecondaryWindow, roleSessionId } from "../session/role";
 import { stashPdf } from "./stash";
 
 export const UPDATE_CHANNEL = "pdf-reviewer:update";
@@ -27,14 +27,14 @@ let onSwitched: (id: string) => void = () => {};
 
 /** Session id of this window: the open document's, or the one a detached window was opened for. */
 export function mySession(): string | null {
-  return doc.peek()?.sessionId ?? (windowRole.kind === "detached" ? windowRole.sessionId : null);
+  return doc.peek()?.sessionId ?? roleSessionId();
 }
 
 /** Flush notes and, in a main window, stash the open PDF so the reloaded page can restore it. */
 export async function prepareThisWindow(): Promise<void> {
   await flush().catch(() => {});
   const d = doc.peek();
-  if (!d || windowRole.kind === "detached") return; // detached windows mirror main and never persist (§5)
+  if (!d || isSecondaryWindow()) return; // detached / full-view windows mirror main and never persist (§5)
   await stashPdf({ sessionId: d.sessionId, fileName: d.fileName, sha256: d.sha256, page: currentPage.peek().page }, d.blob);
 }
 

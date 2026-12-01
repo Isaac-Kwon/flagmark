@@ -15,7 +15,8 @@ import { openGuide } from "../onboarding/Guide";
 import { openPdfFromMenu } from "../notes/lifecycle";
 import { updateAttention } from "../pwa/UpdateButton";
 import { listRecent, openRecent, type Entry } from "../recent/RecentList";
-import { attachFromDetached, detach, detachedPane, requestAttach, windowRole } from "../session";
+import { attachFromDetached, detach, detachedPane, openFullViewWindow, requestAttach, windowRole } from "../session";
+import { fullViewWindowAvailable } from "../notes/FullView";
 import type { PaneName } from "../session";
 import { openSettings } from "../settings/SettingsDialog";
 import { THEME_MODES } from "../settings/schema";
@@ -138,7 +139,15 @@ export function registerAppCommands(): void {
   );
   detachCommand("pdf");
   detachCommand("notes");
-  registerMenuItems(MENU.view, ["view.detachPdf", "view.detachNotes"], { group: "window", order: 50 });
+  // Full view (§8) in its own window: a read-only mirror of this session (desktop only, like pane windows).
+  registerCommand({
+    id: "view.fullViewWindow",
+    label: () => t("menu.fullViewWindow", "Full view in a new window"),
+    visible: fullViewWindowAvailable,
+    // window.open runs synchronously inside the menu activation (popup blockers, §5); focuses an open one.
+    run: openFullViewWindow,
+  });
+  registerMenuItems(MENU.view, ["view.detachPdf", "view.detachNotes", "view.fullViewWindow"], { group: "window", order: 50 });
 
   // ---- Help ----------------------------------------------------------------------------------------
   registerCommand({ id: "help.guide", label: () => t("menu.guide", "Quick guide"), run: () => openGuide() });

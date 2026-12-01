@@ -9,6 +9,11 @@ export interface NotesEditor {
   /** Insert `text` at `offset` so that one undo removes it. Cursor ends after the inserted text. */
   insertText(offset: number, text: string): void;
   focus(): void;
+  /**
+   * Put the caret at `offset` and scroll it into view; focuses the editor unless `focus` is false (caret only,
+   * e.g. on a phone where focusing would pop the keyboard). Used after a quote so the comment is typed right below it.
+   */
+  focusAt(offset: number, focus?: boolean): void;
   hasFocus(): boolean;
   isComposing(): boolean;
   setReadOnly(readOnly: boolean): void;
@@ -144,6 +149,18 @@ export class TextareaEditor implements NotesEditor {
 
   focus(): void {
     this.el.focus();
+  }
+
+  focusAt(offset: number, focus = true): void {
+    const el = this.el;
+    if (focus) el.focus({ preventScroll: true });
+    const pos = Math.max(0, Math.min(offset, el.value.length));
+    try {
+      el.setSelectionRange(pos, pos);
+    } catch {
+      /* not focusable yet */
+    }
+    this.scrollCaretIntoView();
   }
 
   undo(): void {

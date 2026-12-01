@@ -8,6 +8,8 @@ import { t } from "../app/i18n";
 import { MENU, registerCommand, registerMenuItems } from "../menu/registry";
 import { SHORTCUTS } from "../menu/shortcuts";
 import { isPhone } from "../mobile/device";
+import { PDF_SPREAD_MODES, type PdfSpreadMode } from "../settings/schema";
+import { settings, updateSettings } from "../settings/store";
 import { lineOverlayEnabled, type PdfViewerController } from "./viewer";
 
 export interface PdfMenuApi {
@@ -19,6 +21,17 @@ export interface PdfMenuApi {
   /** True when a text-layer selection can be quoted now. */
   canQuote(): boolean;
   quote(): void;
+}
+
+export function pdfSpreadLabel(mode: PdfSpreadMode): string {
+  switch (mode) {
+    case "odd":
+      return t("pdf.spread.odd", "Two pages");
+    case "even":
+      return t("pdf.spread.even", "Two pages (cover separate)");
+    default:
+      return t("pdf.spread.none", "Single page");
+  }
 }
 
 /** Controls of the PDF pane mounted in this window (null when there is none). */
@@ -85,6 +98,26 @@ export function registerPdfMenu(): void {
     run: () => api()?.ctrl.setScaleValue("page-width"),
   });
   registerMenuItems(MENU.view, ["view.lineNumbers", "view.outline"], { group: "pdf", order: 20 });
+
+  // Page layout: continuous or page-at-a-time scrolling; single page, two pages, two pages with a separate cover.
+  registerCommand({
+    id: "view.scrollContinuous",
+    label: () => t("pdf.scrollContinuous", "Continuous scroll"),
+    checked: () => settings.value.pdfScroll === "continuous",
+    run: () => updateSettings({ pdfScroll: settings.peek().pdfScroll === "continuous" ? "page" : "continuous" }),
+  });
+  for (const mode of PDF_SPREAD_MODES) {
+    registerCommand({
+      id: `view.spread.${mode}`,
+      label: () => pdfSpreadLabel(mode),
+      kind: "radio",
+      // Two-page views are not offered on the iPhone layout (§2.3): it is always a single page.
+      visible: () => !isPhone.value,
+      checked: () => settings.value.pdfSpread === mode,
+      run: () => updateSettings({ pdfSpread: mode }),
+    });
+  }
+  registerMenuItems(MENU.view, ["view.scrollContinuous", ...PDF_SPREAD_MODES.map((m) => `view.spread.${m}`)], { group: "layout", order: 25 });
   registerMenuItems(MENU.view, ["view.zoomIn", "view.zoomOut", "view.fitWidth"], { group: "zoom", order: 30 });
 
   // ---- Go ------------------------------------------------------------------------------------------

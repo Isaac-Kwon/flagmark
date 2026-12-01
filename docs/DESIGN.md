@@ -3,13 +3,13 @@
 English first; [한국어 요약](#한국어-요약) below. Spec context: docs/INITIAL_PROMPT.md §1 (accessibility, theme),
 §2.1 (layout), §2.3 (mobile), §7.2 (no external fonts/CDN, no innerHTML).
 
-Direction: an **Overleaf-style work tool** that stays open all day. Dark gray chrome bars with icon buttons,
+Direction: a **professional work tool (the "Professional" UI style)** that stays open all day. Dark gray chrome bars with icon buttons,
 calm neutral surfaces, one accent colour, a mid-gray canvas behind white PDF pages, dense but legible.
 
 ## 1. Principles
 
 1. **Chrome is dark, content is calm.** Every pane header is a dark toolbar (`.tb`). Content areas (notes,
-   cards, dialogs) are neutral surfaces. The PDF sits on a mid-gray canvas (`--canvas-bg`), like Overleaf's preview.
+   cards, dialogs) are neutral surfaces. The PDF sits on a mid-gray canvas (`--canvas-bg`), like a LaTeX editor's preview.
 2. **One accent.** The accent marks the primary action of an area (Copy, Got it, Close in a dialog), the selected /
    pressed state, focus, and the note dots. Everything else is gray. Never introduce a second brand colour.
 3. **Icons in toolbars, text where clearer.** Toolbar buttons are icon-only with a tooltip and an accessible name.
@@ -180,7 +180,7 @@ View, Go, Help, plus menus that tools register). Dropdowns are floating menus wi
 separators, check / radio marks and submenus. iPhone: one ☰ button that opens the same registry as a list sheet.
 `menu.css` uses **only** the tokens below (plus the global type / spacing / motion scales); they are defined in ONE
 delimited block at the end of `tokens.css` ("Menubar + menus") and derive from the semantic roles, so they follow
-light / dark / high contrast automatically. UI style themes (`app/styles/*.css`) override them.
+light / dark / high contrast automatically. UI style themes (`app/styles/*.css`; Professional is the base, Fancy and Minimal override it) override them. Ids: `professional` (default), `fancy`, `minimal`; stored `overleaf` / `macos` / `notion` migrate to them.
 
 - **Registry** (`menu/registry.ts`): `registerCommand({ id, label, shortcut, run, enabled, checked, kind, visible, badge })`
   where the feature lives (`notes/menu.ts`, `pdf/menu.ts`, `menu/appCommands.ts`), then
@@ -209,6 +209,30 @@ light / dark / high contrast automatically. UI style themes (`app/styles/*.css`)
 | `--menu-sep` | `--border` | Separator lines between groups |
 | `--z-menu` | 1500 | Layer of open menus (above toasts, below dialogs) |
 
+### Full view (dialog, split, window)
+
+`notes/FullView.tsx` + `notes/fullView.css`: the whole review exactly as copy/save outputs it, **read-only**, in three
+places — the modal (File ▸ Full view, Notes footer), the **split** half beside the per-page editor in a Notes-only
+window (detached Notes, or main while the PDF is detached), and the **full-view window** (`?view=full`, View ▸ Full
+view in a new window; no menubar, its commands sit in its bar).
+
+- **Bar**: dark `.tb` in the split / window (title "Full view", file name and `12p / 40` in the window, the
+  Markdown | Formatted `.mode-switch`, locate = scroll to the current page, `btn--toggle` Follow, × hides the split);
+  a light `.fv-bar--light` row in the modal (same switch, "Current page", pop-out to the window). The icon-only
+  Follow / file name collapse under 460 px (container query `fvpane`).
+- **Markdown**: `.fv-raw` with one `.fv-sec` block per section (`.fv-text` `pre`, 13 px mono). The `[Np]` marker
+  is accent text and clickable; a ghost "Go to page →" button sits top-right of each page block (shown on hover /
+  focus and on the current page). Current page: 3 px `--accent` left bar on `--accent-soft`.
+- **Formatted**: `.fv-cm`, a read-only CodeMirror view with the same live-preview look as the Formatted editor
+  (`:is(.notes-cm, .fv-cm)` rules in `editor-cm/cm.css` and the style themes). `---` + `[Np]` become a heading row
+  (`.cm-fv-page`: page chip, hairline, ghost "Go to page"); the current page's row gets the accent bar, a filled chip
+  and an accent hairline (no body band: quote cards are block widgets). The review header line is muted and smaller.
+- **Split**: `.notes-split` puts `.notes` and `.notes-split__full` half / half side by side with a
+  `--border-strong` divider; below 820 px window width it stacks (editor on top). Toggle: the `columns` icon in the
+  Notes header (`btn--toggle`), View ▸ Full view beside notes, Settings ▸ Editor (`notesFullViewSplit`).
+- **Offline badge**: floating only over a PDF pane (bottom-right, 22 px from the edge / resizer); windows without a
+  PDF pane render it inline in the Notes footer flow (`.offline-badge--inline`) so it never covers footer buttons.
+
 ## 7. Do / don't
 
 - Do use semantic tokens; don't hard-code hex values (exceptions: the PDF-page markers, which sit on white paper).
@@ -220,7 +244,8 @@ light / dark / high contrast automatically. UI style themes (`app/styles/*.css`)
 - Don't add shadows to static regions, gradients, or more than one radius per component.
 - Don't recolour the PDF page or pdf.js layers; don't use innerHTML or external fonts/icons (§7.2).
 - Don't change accessible names, `data-testid`s or the classes the e2e tests use (`textarea.notes-editor`,
-  `.notes-page`, `.detach-btn`, `.offline-badge[data-state]`, `.cm-quote-card*`, `.msheet*`, `.prPageInput` …)
+  `.notes-page`, `.detach-btn`, `.offline-badge[data-state]`, `.cm-quote-card*`, `.msheet*`, `.prPageInput`,
+  `[data-testid="fullview*"]`, `.fv-text`, `.cm-fv-page`, `fv-goto` …)
   without updating the specs.
 
 ## 8. Notes for Phase B (remaining screens)
@@ -258,7 +283,7 @@ contrast light/dark, iPad landscape (1180 × 820) and phone (390 × 844).
 
 ## 한국어 요약
 
-방향: 하루 종일 켜 두는 **Overleaf 스타일 작업 도구**. 어두운 회색 툴바와 아이콘 버튼, 차분한 중립 표면, 강조색 하나,
+방향: 하루 종일 켜 두는 **프로페셔널 스타일 작업 도구**. 어두운 회색 툴바와 아이콘 버튼, 차분한 중립 표면, 강조색 하나,
 흰 PDF 페이지 뒤의 중간 회색 캔버스, 촘촘하지만 읽기 쉬운 밀도.
 
 ### 원칙
@@ -301,10 +326,18 @@ contrast light/dark, iPad landscape (1180 × 820) and phone (390 × 844).
 토큰화, iPad 툴바 두 줄 줄바꿈(오버플로 메뉴 검토), PDF 비밀번호/오류 오버레이. 각 변경 후 1440 × 900 라이트/다크
 (ko-xelatex.pdf), 빈 화면, 고대비, iPad 가로(1180 × 820), 휴대폰(390 × 844)을 확인한다.
 
-### UI 스타일 (overleaf | macos | notion)
-테마, 강조색, 고대비와 **독립된** 세 번째 축 `uiStyle`(기본 `overleaf`). `app/theme.ts`가 `<html data-style>`을 렌더 전에 설정하고
-`theme-color`는 `--toolbar-bg`를 따른다. `app/styles/macos.css` / `notion.css`가 토큰(라이트, 다크 명시, 다크 시스템 — 동일 복사본)과 컴포넌트 모양을
+### UI 스타일 (professional | fancy | minimal)
+테마, 강조색, 고대비와 **독립된** 세 번째 축 `uiStyle`(기본 `professional`). `app/theme.ts`가 `<html data-style>`을 렌더 전에 설정하고 예전 저장값 `overleaf`/`macos`/`notion`은 `professional`/`fancy`/`minimal`로 이전된다.
+`theme-color`는 `--toolbar-bg`를 따른다. `app/styles/fancy.css` / `minimal.css`가 토큰(라이트, 다크 명시, 다크 시스템 — 동일 복사본)과 컴포넌트 모양을
 덮어쓰며, 색 블록은 모두 `:not([data-contrast="high"])`로 막아 고대비가 항상 우선한다. 메뉴바 토큰도 스타일별로 덮어쓴다.
-macOS = 밝은 회색 그라디언트 툴바(다크는 그래파이트), 둥근 컨트롤, 알약형 세그먼트, 사이드바형 목차, 부드러운 그림자. Notion = 툴바 띠 없음(페이지와 같은 색),
+팬시(fancy) = 밝은 회색 그라디언트 툴바(다크는 그래파이트), 둥근 컨트롤, 알약형 세그먼트, 사이드바형 목차, 부드러운 그림자. 미니멀(minimal) = 툴바 띠 없음(페이지와 같은 색),
 테두리 없는 고스트 버튼과 옅은 회색 호버, 얇은 구분선, 넉넉한 여백, 인용 카드는 왼쪽 선 콜아웃. 설정 > 모양 > 스타일에서 CSS 미리보기 타일 세 개로 선택
 (`data-testid="settings-style-<id>"`). 대비 검사는 스타일 x 테마 x 강조색 x 고대비 전부, e2e는 `e2e/ui-style.spec.ts`.
+
+### 전체 보기 (대화상자, 분할, 창)
+`notes/FullView.tsx`: 복사/저장 출력과 똑같은 텍스트를 **읽기 전용**으로 보여 준다. 대화상자(파일 > 전체 보기), Notes만 있는 창의
+**분할**(분리한 Notes 창 또는 PDF를 분리한 메인 창에서 페이지 편집기 옆 반반, 820px 미만이면 위아래), **전체 보기 창**(`?view=full`,
+보기 > 전체 보기를 새 창으로, 메뉴바 없음) 세 곳에서 같은 컴포넌트를 쓴다. Markdown | 서식 전환(기본값은 설정 > 편집기 >
+"전체 보기 기본 표시", 기본 서식, 페이지 편집기 모드와 독립), 현재 페이지로 스크롤, 따라가기 토글, 섹션마다 "이 페이지로"가 있다.
+서식 모드는 페이지 머리 줄(`.cm-fv-page`)에 강조 막대와 채운 칩으로 현재 페이지를 표시하고, Markdown 모드는 섹션 블록 왼쪽 막대로 표시한다.
+오프라인 배지는 PDF pane 위에서만 떠 있고, PDF가 없는 창에서는 Notes 아래쪽 막대 안에 들어가 버튼을 가리지 않는다.

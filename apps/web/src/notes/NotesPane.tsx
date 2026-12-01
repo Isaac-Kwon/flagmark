@@ -25,6 +25,8 @@ import { installNotesReveal } from "../recall/notesRecall";
 import "./lifecycle";
 import "./menu";
 import { updateAttention } from "../pwa/UpdateButton";
+import { OfflineBadge } from "../pwa/OfflineBadge";
+import { FullView, fullViewSplitShown, notesOnlyWindow } from "./FullView";
 import "./notes.css";
 
 // Monospace toggle lives in the settings store (migrated from the legacy notes-monospace key).
@@ -121,8 +123,11 @@ export function NotesPane() {
 
   // The theme toggle sits in the PDF toolbar; show it here when this window has no PDF pane.
   const pdfHere = windowRole.kind === "detached" ? windowRole.pane === "pdf" : detachedPane.value !== "pdf";
+  // Notes-only window (desktop): the full view can sit beside the editor (split, Settings / View menu toggle).
+  const notesOnly = notesOnlyWindow();
+  const split = fullViewSplitShown();
 
-  return (
+  const pane = (
     <div class="notes">
       <div class="notes-head tb" role="toolbar" aria-label={t("notes.toolbar", "Notes tools")}>
         <span class="tb-group">
@@ -154,6 +159,16 @@ export function NotesPane() {
             <span class="btn-text">{t("notes.monoShort", "Mono")}</span>
           </button>
         </span>
+        {notesOnly && (
+          <IconButton
+            icon="columns"
+            class="btn--toggle"
+            data-testid="notes-split-toggle"
+            aria-pressed={split}
+            label={split ? t("fullView.splitHide", "Hide the full view beside the notes") : t("fullView.splitShow", "Show the full view beside the notes")}
+            onClick={() => updateSettings({ notesFullViewSplit: !split })}
+          />
+        )}
         {!pdfHere && <ThemeToggle />}
         <DetachButton pane="notes" />
       </div>
@@ -197,6 +212,8 @@ export function NotesPane() {
         <span class={dirtySinceExport.value ? "notes-dirty notes-dirty--on" : "notes-dirty"} role="status">
           {dirtySinceExport.value ? t("notes.unsaved", "Unsaved changes (not exported)") : ""}
         </span>
+        {/* Without a PDF pane in this window the offline status sits in the footer flow, never over its buttons. */}
+        {!pdfHere && <OfflineBadge inline />}
         <span class="notes-spacer" />
         <IconButton icon="file-text" variant="ghost" label={t("notes.fullView", "Full view")} text={t("notes.fullView", "Full view")} onClick={openFullView} />
         <IconButton icon="upload" variant="ghost" label={t("notes.import", "Import")} text={t("notes.import", "Import")} onClick={() => fileRef.current?.click()} />
@@ -225,6 +242,17 @@ export function NotesPane() {
         />
       </div>
       <DialogHost />
+    </div>
+  );
+  if (!notesOnly) return pane;
+  return (
+    <div class="notes-split" data-testid="notes-split" data-split={split ? "on" : "off"}>
+      {pane}
+      {split && (
+        <aside class="notes-split__full">
+          <FullView variant="split" onGoTo={(p) => void goToPage(p)} />
+        </aside>
+      )}
     </div>
   );
 }

@@ -37,3 +37,15 @@ export async function openSettingsDialog(page: Page) {
   await runMenu(page, "file", "file.settings");
   await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
 }
+
+/**
+ * Exact text of the open Full view dialog (§8). It opens Formatted by default (Settings ▸ Full view opens in); this
+ * switches that view to Markdown (local to the view) and joins its section blocks, which tile the output text.
+ */
+export async function fullViewText(page: Page): Promise<string> {
+  const fv = page.locator('[data-testid="fullview"][data-variant="dialog"]');
+  await expect(fv).toBeVisible();
+  if ((await fv.getAttribute("data-mode")) === "formatted") await fv.getByTestId("fullview-mode").click();
+  await expect(fv).toHaveAttribute("data-mode", "markdown");
+  return fv.locator(".fv-text").evaluateAll((els) => els.map((e) => e.textContent ?? "").join(""));
+}

@@ -7,6 +7,10 @@
 //                                                  shows one pane; keeps a MIRROR of the state, edits it
 //                                                  locally (so typing/IME never wait for a round trip) and
 //                                                  forwards every change to main. Never persists.
+//   viewer    /pdf-reviewer/?view=full&session=<sessionId>
+//                                                  the full view (§8) in its own window: a READ-ONLY mirror of
+//                                                  notes / history / current page. Never edits or persists;
+//                                                  its only requests are view-goto (and recall).
 //   incoming  /pdf-reviewer/?open=<nonce>          a new document window (another PDF, §5 "PDF 여러 개");
 //                                                  becomes a main window with its own session after it
 //                                                  received the File from its opener.
@@ -43,6 +47,13 @@
 //                                                 showing the Notes pane; the other window ignores it
 //   detached->main  W launch-files {files}        launchQueue/drop files received by a detached window (§12.1)
 //   incoming->opener W want-doc {nonce} / opener->incoming W give-doc {nonce, file}
+//   viewer->main    W/C view-hello {sessionId}     viewer boot (and after a main reload); main answers view-init
+//   main->viewer    W/C view-init {snapshot}       mirror for the viewer (no Blob: the full view needs no PDF)
+//   viewer->main    C view-goto {page}            "Go to page" in the full-view window; main applies it like a
+//                                                 Notes page switch and re-broadcasts goto to everyone
+//   viewer->main    C view-bye                    viewer pagehide (close or reload)
+//   While a viewer is linked, main also mirrors notes-changed / goto / state on the channel (as it does for a
+//   detached pane); the viewer applies every goto / notes-changed / state it hears, whoever sent it.
 //
 // AUTHORITY AND ORDERING
 //   * notes text: whichever window shows the Notes editor is the only one that edits it (quotes are routed
@@ -73,6 +84,7 @@ export function channelName(sessionId: string): string {
 export type WindowRole =
   | { kind: "main" }
   | { kind: "detached"; pane: PaneName; sessionId: string }
+  | { kind: "viewer"; sessionId: string }
   | { kind: "incoming"; nonce: string };
 
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
@@ -84,6 +96,7 @@ export function parseRole(search: string): WindowRole {
   if ((pane === "notes" || pane === "pdf") && session && ID_RE.test(session)) {
     return { kind: "detached", pane, sessionId: session };
   }
+  if (q.get("view") === "full" && session && ID_RE.test(session)) return { kind: "viewer", sessionId: session };
   const nonce = q.get("open");
   if (nonce && ID_RE.test(nonce)) return { kind: "incoming", nonce };
   return { kind: "main" };
@@ -91,6 +104,11 @@ export function parseRole(search: string): WindowRole {
 
 export function detachedUrl(base: string, pane: PaneName, sessionId: string): string {
   return `${base}?pane=${pane}&session=${encodeURIComponent(sessionId)}`;
+}
+
+/** URL of the full-view window of a session. */
+export function viewerUrl(base: string, sessionId: string): string {
+  return `${base}?view=full&session=${encodeURIComponent(sessionId)}`;
 }
 
 /** Everything a detached window needs to mirror the main window (and vice versa after a main reload). */
@@ -148,6 +166,10 @@ export type Msg =
   | { type: "bye" }
   | { type: "attach-request" }
   | { type: "launch-files"; files: File[] }
+  | { type: "view-hello"; sessionId: string }
+  | { type: "view-init"; snapshot: Snapshot }
+  | { type: "view-goto"; page: number }
+  | { type: "view-bye" }
   | { type: "want-doc"; nonce: string }
   | { type: "give-doc"; nonce: string; file: File };
 
