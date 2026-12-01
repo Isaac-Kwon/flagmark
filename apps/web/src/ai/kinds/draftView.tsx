@@ -1,7 +1,7 @@
 // Panel view of a "draft" job: suggestions with editable comments, Add / Dismiss / Add all (docs/LLM.md A.4).
 import { useState } from "preact/hooks";
 import { t } from "../../app/i18n";
-import { registerJobView, type JobViewProps } from "../jobView";
+import { registerJobSummary, registerJobView, type JobViewProps } from "../jobView";
 import type { Aspect, Suggestion } from "../draft";
 import { aspectLabel, rangeStr } from "./shared";
 import "./kinds-doc.css";
@@ -131,3 +131,13 @@ function DraftView({ job, act }: JobViewProps<DraftData>) {
 }
 
 registerJobView<DraftData>("draft", DraftView);
+
+registerJobSummary<DraftData>("draft", (job) => {
+  const d = job.data;
+  const open = d.suggestions.filter((s) => !d.rows[s.key]);
+  if (!open.length) return null;
+  return {
+    label: t("ai.sum.draft", "Comment suggestions"),
+    text: t("ai.sum.draftText", "{n} to review", { n: open.length }),
+  };
+});

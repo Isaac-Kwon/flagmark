@@ -3,11 +3,11 @@
 // when the user applies it (one undoable edit). Quote blocks are never touched.
 import { currentPage, showStatus } from "../../app/state";
 import { t } from "../../app/i18n";
-import { getEditor } from "../../notes/controller";
+import { getEditor, goToPage } from "../../notes/controller";
 import { chat } from "../client";
 import { contextAround, replaceInNote } from "../docText";
 import { enqueue, registerJobKind, type JobKindDef } from "../jobs";
-import { cleanPlainAnswer, commentAt, polishPrompt } from "../tasks";
+import { cleanPlainAnswer, commentAt, polishPrompt, relocateRange } from "../tasks";
 import { chooseProvider } from "../ui";
 
 export interface PolishData {
@@ -68,7 +68,17 @@ const def: JobKindDef<PolishData> = {
     ctl.patchData((x) => ({ ...x, result: out }));
   },
   reset: (d) => ({ ...d, result: null, applied: false }),
-  act(ctx, name, args) {
+  async act(ctx, name, args) {
+    if (name === "reveal") {
+      // The original comment: its page, the caret at the start of the text the suggestion replaces.
+      const d = ctx.job.data;
+      await goToPage(d.page);
+      const ed = getEditor();
+      if (!ed) return;
+      const at = relocateRange(ed.getValue(), d.from, d.body);
+      ed.focusAt(at ?? Math.min(d.from, ed.getValue().length));
+      return;
+    }
     if (name !== "apply") return;
     const d = ctx.job.data;
     const text = String((args as { text?: string } | undefined)?.text ?? d.result ?? "");
@@ -78,6 +88,7 @@ const def: JobKindDef<PolishData> = {
       return;
     }
     ctx.patchData((x) => ({ ...x, applied: true }));
+    ctx.markSeen();
     ctx.setNote({ kind: "info", text: t("ai.polish.done", "Comment replaced.") });
   },
 };

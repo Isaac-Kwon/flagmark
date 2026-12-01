@@ -13,11 +13,11 @@ import { IconButton } from "../../app/IconButton";
 import { formatShortcut } from "../../menu/registry";
 import { SHORTCUTS } from "../../menu/shortcuts";
 import { isMac } from "../../notes/keys";
-import { jobView } from "../jobView";
+import { jobSummary, jobView, oneLine } from "../jobView";
 import { isActive, lastEnqueued, type AiJob, type JobAction, type JobStatus } from "../jobs";
 import { providerById } from "../store";
 import { AiErrorView, UsageLine } from "../ui";
-import { cardExpanded, setCardExpanded } from "./panelState";
+import { cardExpanded, focusedJob, setCardExpanded } from "./panelState";
 import "./panel.css";
 
 /** A finished card counts as looked at after it was on screen this long. */
@@ -25,7 +25,7 @@ const SEEN_DELAY_MS = 1200;
 
 // ---- kind views, loaded on demand in owner windows (the panel window imports them up front) ----------
 
-const viewsRev = signal(0);
+export const viewsRev = signal(0);
 let viewsReq: Promise<unknown> | null = null;
 /** Load every kind's panel view (./views); cards re-render when they arrive. */
 export function ensureViews(): void {
@@ -140,7 +140,8 @@ export function AiPanel(props: AiPanelProps) {
   const groups = groupJobs(sorted);
   const announce = useStatusAnnouncer(props.jobs);
 
-  const followId = props.followEnqueued ? lastEnqueued.value : null;
+  // Scroll to a card opened from the result strip, else (dock) to the job queued last.
+  const followId = focusedJob.value ?? (props.followEnqueued ? lastEnqueued.value : null);
   useEffect(() => {
     if (!followId) return;
     const raf = requestAnimationFrame(() => {
@@ -266,6 +267,16 @@ function JobCard(props: { job: AiJob; act: (a: JobAction) => void; remote: boole
   };
 
   const provider = providerById(job.providerId);
+  // Collapsed head: progress while running, the one-line result and its one-click action when done.
+  const summary = expanded ? null : jobSummary(job);
+  const subline =
+    job.status === "running"
+      ? (job.progress ?? (job.text ? oneLine(job.text.slice(-120), 80) : t("ai.working", "Working…")))
+      : summary
+        ? `${summary.label}: ${summary.text}`
+        : job.status === "error" && job.error
+          ? oneLine(job.error.message, 80)
+          : job.subtitle;
   return (
     <li
       ref={ref}
@@ -283,10 +294,25 @@ function JobCard(props: { job: AiJob; act: (a: JobAction) => void; remote: boole
               {fresh && <span class="aip-dot" aria-hidden="true" />}
               {job.title}
             </span>
-            {job.subtitle && <span class="aip-card__sub">{job.subtitle}</span>}
+            {subline && (
+              <span class="aip-card__sub" title={summary?.title ?? job.subtitle}>
+                {subline}
+              </span>
+            )}
           </span>
         </button>
-        <StatusChip status={job.status} />
+        {summary?.primary ? (
+          <button
+            type="button"
+            class="btn btn--primary btn--sm aip-card__primary"
+            data-testid={summary.primary.testid ?? "ai-job-primary"}
+            onClick={() => act(summary.primary!.action)}
+          >
+            {summary.primary.label}
+          </button>
+        ) : (
+          <StatusChip status={job.status} />
+        )}
         <span class="aip-card__acts">
           {job.page !== null && (
             <IconButton

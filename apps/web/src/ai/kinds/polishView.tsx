@@ -2,7 +2,7 @@
 // Light imports only: the AI panel window loads every view.
 import { useEffect, useState } from "preact/hooks";
 import { t } from "../../app/i18n";
-import { registerJobView, type JobViewProps } from "../jobView";
+import { oneLine, registerJobSummary, registerJobView, type JobViewProps } from "../jobView";
 import type { PolishData } from "./polish";
 import "./kinds.css";
 
@@ -50,3 +50,16 @@ function PolishView({ job, act }: JobViewProps<PolishData>) {
 }
 
 registerJobView<PolishData>("polish", PolishView);
+
+// Finished and not applied: a change suggestion; the preview jumps to the comment, [Apply] replaces it.
+registerJobSummary<PolishData>("polish", (job) => {
+  const d = job.data;
+  if (d.result === null || d.applied || !d.result.trim()) return null;
+  return {
+    label: t("ai.sum.change", "Change suggestion"),
+    text: `p. ${d.page} · “${oneLine(d.body, 32)}” → “${oneLine(d.result, 60)}”`,
+    title: d.result,
+    primary: { label: t("ai.sum.apply", "Apply"), action: { type: "do", name: "apply", args: { text: d.result } }, testid: "ai-sum-apply" },
+    reveal: { type: "do", name: "reveal" },
+  };
+});

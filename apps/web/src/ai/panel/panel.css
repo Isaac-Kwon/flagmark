@@ -134,3 +134,24 @@
     app-region: no-drag;
   }
 }
+
+/* ---- Result strip (ResultStrip.tsx): finished results, one line each, under the notes editor ---- */
+.aip-strip { list-style: none; margin: 0; padding: 2px 0; border-bottom: 1px solid var(--border); background: var(--surface); }
+.aip-strip__row {
+  display: flex; align-items: center; gap: var(--space-1); min-width: 0; padding: 2px var(--space-2);
+}
+.aip-strip__row + .aip-strip__row { border-top: 1px solid var(--border); }
+.aip-strip__tag {
+  flex: none; padding: 0 6px; border-radius: var(--radius-full); background: var(--accent-soft); color: var(--accent-text);
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 18px; white-space: nowrap;
+}
+.aip-strip__row.is-failed .aip-strip__tag { background: var(--danger-soft); color: var(--danger-text); }
+.aip-strip__text {
+  flex: 1 1 auto; min-width: 0; padding: 2px 4px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text);
+  font: inherit; font-size: var(--fs-sm); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.aip-strip__text:hover { background: var(--hover); text-decoration: underline; text-decoration-color: var(--text-muted); }
+.aip-strip__text:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 0; }
+.aip-strip__err { flex: 0 1 auto; min-width: 0; color: var(--danger-text); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aip-strip__more { padding: 0 var(--space-2) 2px; font-size: var(--fs-xs); }
+.aip-card__primary { flex: none; }

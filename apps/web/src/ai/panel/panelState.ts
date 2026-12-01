@@ -1,9 +1,9 @@
 // State of the AI dock under the notes editor (docs/LLM.md A.6): open/collapsed and its height, kept in
 // localStorage `pdf-reviewer:ai-dock`; plus which job cards are expanded (this page load only).
 // DOM-light and loaded eagerly (ai/menu.ts imports it for "Show AI panel" and Alt+I).
-import { effect, signal } from "@preact/signals";
-import { isAiPanelWindow, openAiPanelWindow, panelWindowOpen } from "../bridge";
-import { isActive, lastEnqueued, type AiJob } from "../jobs";
+import { signal } from "@preact/signals";
+import { openAiPanelWindow, panelWindowOpen } from "../bridge";
+import type { AiJob } from "../jobs";
 
 export const DOCK_STORAGE_KEY = "pdf-reviewer:ai-dock";
 /** Height of the expanded dock body in CSS px (the bar above it is not included). */
@@ -75,11 +75,9 @@ export function toggleAiPanel(): void {
 /** Explicit expand / collapse choices of the user, by job id (survive the dock collapsing). */
 const expandedChoice = signal<ReadonlyMap<string, boolean>>(new Map());
 
-/** A card is expanded by default while its job runs, when its result is new, or right after it was queued. */
-export function cardExpanded(job: Pick<AiJob, "id" | "status" | "seen">): boolean {
-  const c = expandedChoice.value.get(job.id);
-  if (c !== undefined) return c;
-  return isActive(job) || !job.seen || lastEnqueued.value === job.id;
+/** Cards start collapsed: the head shows status and a one-line result; details open on demand. */
+export function cardExpanded(job: Pick<AiJob, "id">): boolean {
+  return expandedChoice.value.get(job.id) ?? false;
 }
 
 export function setCardExpanded(id: string, expanded: boolean): void {
@@ -88,14 +86,13 @@ export function setCardExpanded(id: string, expanded: boolean): void {
   expandedChoice.value = next;
 }
 
-// ---- auto-expand -------------------------------------------------------------------------------
+/** Job whose card the dock should scroll to (set by openJobCard). */
+export const focusedJob = signal<string | null>(null);
 
-// A job queued in this window opens the dock (unless the panel has its own window, which shows it anyway).
-if (!isAiPanelWindow) {
-  let prev = lastEnqueued.peek();
-  effect(() => {
-    const id = lastEnqueued.value;
-    if (id && id !== prev && !panelWindowOpen.peek()) setDockOpen(true);
-    prev = id;
-  });
+/** Open the dock (or the panel window) with this job's card expanded and in view. */
+export function openJobCard(id: string): void {
+  setCardExpanded(id, true);
+  focusedJob.value = id;
+  if (panelWindowOpen.peek()) openAiPanelWindow();
+  else setDockOpen(true);
 }

@@ -1,7 +1,7 @@
 // Panel view of an ask job: quote, question, answer (streaming) and [Copy] / [Add to note].
 // Light imports only: the AI panel window loads every view.
 import { t } from "../../app/i18n";
-import { registerJobView, type JobViewProps } from "../jobView";
+import { oneLine, registerJobSummary, registerJobView, type JobViewProps } from "../jobView";
 import type { AskData } from "./ask";
 import "./kinds.css";
 
@@ -47,3 +47,15 @@ function AskView({ job, act }: JobViewProps<AskData>) {
 }
 
 registerJobView<AskData>("ask", AskView);
+
+registerJobSummary<AskData>("ask", (job) => {
+  const d = job.data;
+  if (!d.result || d.inserted) return null;
+  return {
+    label: t("ai.sum.answer", "Answer"),
+    text: `p. ${d.page} · ${oneLine(d.result, 90)}`,
+    title: d.result,
+    primary: { label: t("ai.ask.insert", "Add to note"), action: { type: "do", name: "insert", args: { text: d.result } }, testid: "ai-sum-insert" },
+    reveal: { type: "do", name: "reveal" },
+  };
+});

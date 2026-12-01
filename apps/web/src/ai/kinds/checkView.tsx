@@ -1,7 +1,7 @@
 // Panel view of a "check" job: verdict filter, results with badges, per-row "Add to note" (docs/LLM.md A.4).
 import { useState } from "preact/hooks";
 import { t } from "../../app/i18n";
-import { registerJobView, type JobViewProps } from "../jobView";
+import { registerJobSummary, registerJobView, type JobViewProps } from "../jobView";
 import { isActive } from "../jobs";
 import { VERDICTS, type CheckItem, type CheckResult, type Verdict } from "../check";
 import { excerpt, rangeStr, verdictLabel } from "./shared";
@@ -132,3 +132,15 @@ function CheckView({ job, act }: JobViewProps<CheckData>) {
 }
 
 registerJobView<CheckData>("check", CheckView);
+
+// Verdicts not yet added to the notes: the card opens on click.
+registerJobSummary<CheckData>("check", (job) => {
+  const d = job.data;
+  const open = Object.values(d.results).filter((r) => !r.missing && d.rows[r.id]?.kind !== "added");
+  if (!open.length) return null;
+  const notAddressed = open.filter((r) => r.verdict === "not_addressed" || r.verdict === "partly").length;
+  return {
+    label: t("ai.sum.check", "Check"),
+    text: t("ai.sum.checkText", "{n} verdicts · {k} not or partly addressed", { n: open.length, k: notAddressed }),
+  };
+});

@@ -3,7 +3,7 @@
 // same SSE shapes the real servers send; CORS preflights are answered like a server that allows this origin.
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openFixture, openSettingsDialog, runMenu } from "./c1-helpers";
+import { notesPageLabel, openFixture, openSettingsDialog, pdfPageInput, runMenu } from "./c1-helpers";
 
 const ta = (page: Page) => page.locator("textarea.notes-editor");
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
@@ -58,6 +58,17 @@ async function seedProvider(page: Page, provider: Record<string, unknown>, extra
 
 const menuItems = (page: Page) => page.locator(".menu [data-cmd]");
 const job = (page: Page, kind?: string) => page.locator(kind ? `[data-testid="ai-job"][data-kind="${kind}"]` : '[data-testid="ai-job"]');
+
+/** Result-strip rows (finished results that are not seen yet) shown under the notes while the dock is collapsed. */
+const strip = (page: Page, kind?: string) => page.locator(kind ? `[data-testid="ai-strip-row"][data-kind="${kind}"]` : '[data-testid="ai-strip-row"]');
+/** Open a job's card from its strip row (details button) and return the card. */
+async function openCardFromStrip(page: Page, kind: string) {
+  await strip(page, kind).getByTestId("ai-strip-details").click();
+  await expect(page.getByTestId("ai-dock")).toHaveAttribute("data-state", "open");
+  const card = job(page, kind);
+  await expect(card.locator(".aip-card__toggle")).toHaveAttribute("aria-expanded", "true");
+  return card;
+}
 
 const OLLAMA = { id: "ollama1", name: "Ollama", preset: "ollama", adapter: "openai", baseUrl: "http://localhost:11434/v1", model: "llama-test", apiKey: "", rememberKey: true, maxInputChars: 8000 };
 const QUOTE = "the comparator offset is calibrated once";
@@ -163,23 +174,20 @@ test("AI settings open from Settings > AI as a modal above Settings", async ({ p
   await expect(page.getByTestId("set-ai-state")).toContainText("1 providers");
 });
 
-test("Polish queues a job; the card streams, the suggestion is applied to the comment in one undo step", async ({ page }) => {
+test("Polish queues a job; the result strip applies the suggestion to the comment in one undo step", async ({ page }) => {
   await seedProvider(page, OLLAMA);
   const bodies = await mockOllama(page, "Please state which statistical test was used.");
   await openFixture(page, "en-lineno.pdf");
   await writeComment(page);
   await runMenu(page, "ai", "ai.polish");
-  // The dock opens by itself with the new job.
-  await expect(page.getByTestId("ai-dock")).toHaveAttribute("data-state", "open");
-  const card = job(page, "polish");
-  await expect(card).toHaveCount(1);
-  await expect(card.getByTestId("ai-polish-before")).toHaveText("which test??");
-  await expect(card).toHaveAttribute("data-status", "done");
-  await expect(card.locator('textarea[data-testid="ai-polish-after"]')).toHaveValue("Please state which statistical test was used.");
-  await expect(card.getByTestId("ai-job-sent")).toBeAttached();
-  await card.getByTestId("ai-polish-apply").click();
+  const row = strip(page, "polish");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("which test??");
+  await expect(row).toContainText("Please state which statistical test was used.");
+  await row.getByTestId("ai-sum-apply").click();
   await expect(ta(page)).toHaveValue("line 1\n```\nSome quoted text\n```\n\nPlease state which statistical test was used.\n");
-  await expect(card.getByTestId("ai-polish-apply")).toBeDisabled();
+  // Applied: the row goes away.
+  await expect(strip(page)).toHaveCount(0);
 
   expect(bodies).toHaveLength(1);
   const user = bodies[0].messages.find((m: any) => m.role === "user").content as string;
@@ -193,17 +201,134 @@ test("Polish queues a job; the card streams, the suggestion is applied to the co
   await expect(ta(page)).toHaveValue(NOTE);
 });
 
+test("Polish: the full card shows the request and applies an edited suggestion", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "Please state which statistical test was used.");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await runMenu(page, "ai", "ai.polish");
+  await expect(strip(page, "polish")).toHaveCount(1);
+  const card = await openCardFromStrip(page, "polish");
+  await expect(card.getByTestId("ai-polish-before")).toHaveText("which test??");
+  await expect(card).toHaveAttribute("data-status", "done");
+  await expect(card.getByTestId("ai-job-sent")).toBeAttached();
+  const after = card.locator('textarea[data-testid="ai-polish-after"]');
+  await expect(after).toHaveValue("Please state which statistical test was used.");
+  await after.fill("Which statistical test was used?");
+  await card.getByTestId("ai-polish-apply").click();
+  await expect(ta(page)).toHaveValue("line 1\n```\nSome quoted text\n```\n\nWhich statistical test was used?\n");
+  await expect(card.getByTestId("ai-polish-apply")).toBeDisabled();
+});
+
+test("queuing a job leaves the dock collapsed and the new card collapsed", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "Which statistical test was used?");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await runMenu(page, "ai", "ai.polish");
+  await expect(strip(page, "polish")).toHaveCount(1);
+  const dock = page.getByTestId("ai-dock");
+  await expect(dock).toHaveAttribute("data-state", "closed");
+  await expect(page.getByTestId("ai-job")).toHaveCount(0);
+  await page.getByTestId("ai-dock-toggle").click();
+  await expect(dock).toHaveAttribute("data-state", "open");
+  const card = job(page, "polish");
+  await expect(card).toHaveCount(1);
+  await expect(card.locator(".aip-card__toggle")).toHaveAttribute("aria-expanded", "false");
+  await expect(card.locator('textarea[data-testid="ai-polish-after"]')).toBeHidden();
+});
+
+test("result strip: clicking the preview goes to the comment's page with the caret at the comment", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "Which statistical test was used?");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await runMenu(page, "ai", "ai.polish");
+  await expect(strip(page, "polish")).toHaveCount(1);
+  const label = (await notesPageLabel(page).innerText()).trim();
+  // Leave page 1 for another page: the notes editor shows that page's (empty) notes.
+  await pdfPageInput(page).fill("2");
+  await pdfPageInput(page).press("Enter");
+  await expect(notesPageLabel(page)).not.toHaveText(label);
+  await expect(ta(page)).not.toHaveValue(NOTE);
+  await strip(page, "polish").getByTestId("ai-strip-reveal").click();
+  await expect(notesPageLabel(page)).toHaveText(label);
+  await expect(ta(page)).toHaveValue(NOTE);
+  await expect(ta(page)).toBeFocused();
+  expect(await ta(page).evaluate((e: HTMLTextAreaElement) => e.selectionStart)).toBe(NOTE.indexOf("which test??"));
+  // Revealing does not apply anything, and the row stays.
+  await expect(strip(page, "polish")).toHaveCount(1);
+});
+
+test("result strip: dismissing removes the row but the job stays in the panel", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "Which statistical test was used?");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await runMenu(page, "ai", "ai.polish");
+  await expect(strip(page, "polish")).toHaveCount(1);
+  await strip(page, "polish").getByTestId("ai-strip-dismiss").click();
+  await expect(strip(page)).toHaveCount(0);
+  await expect(ta(page)).toHaveValue(NOTE);
+  await page.getByTestId("ai-dock-toggle").click();
+  await expect(page.getByTestId("ai-dock")).toHaveAttribute("data-state", "open");
+  await expect(job(page, "polish")).toHaveCount(1);
+  await expect(job(page, "polish")).toHaveAttribute("data-status", "done");
+});
+
+test("a failed job shows a row with Try again", async ({ page, issues }) => {
+  issues.allow.push(/Failed to load resource|status of 5|ERR_|net::/);
+  await seedProvider(page, OLLAMA);
+  await page.route("http://localhost:11434/**", (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    return route.fulfill({ status: 500, headers: { ...CORS, "Content-Type": "application/json" }, body: JSON.stringify({ error: { message: "model crashed" } }) });
+  });
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await runMenu(page, "ai", "ai.polish");
+  const row = strip(page, "polish");
+  await expect(row).toHaveCount(1, { timeout: 30_000 });
+  await expect(row).toHaveClass(/is-failed/);
+  const retry = row.getByTestId("ai-sum-retry");
+  await expect(retry).toHaveText("Try again");
+  // The provider recovers; Try again re-queues and the row becomes a normal result.
+  await mockOllama(page, "Which statistical test was used?");
+  await retry.click();
+  await expect(strip(page, "polish").getByTestId("ai-sum-apply")).toBeVisible({ timeout: 30_000 });
+  await expect(strip(page, "polish")).not.toHaveClass(/is-failed/);
+});
+
+test("collapsed card head in the open dock shows the summary and primary action; applying from there works", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "Please state which statistical test was used.");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await page.getByTestId("ai-dock-toggle").click();
+  await runMenu(page, "ai", "ai.polish");
+  const card = job(page, "polish");
+  await expect(card).toHaveAttribute("data-status", "done");
+  await expect(card.locator(".aip-card__toggle")).toHaveAttribute("aria-expanded", "false");
+  await expect(card.locator(".aip-card__sub")).toContainText("which test??");
+  await expect(card.locator(".aip-card__sub")).toContainText("Please state which statistical test was used.");
+  // The strip is for the collapsed dock only.
+  await expect(strip(page)).toHaveCount(0);
+  await card.getByTestId("ai-sum-apply").click();
+  await expect(ta(page)).toHaveValue("line 1\n```\nSome quoted text\n```\n\nPlease state which statistical test was used.\n");
+  await expect(card.getByTestId("ai-sum-apply")).toHaveCount(0);
+});
+
 test("Polish with the keyboard shortcut (Alt+P) queues a job without any dialog", async ({ page }) => {
   await seedProvider(page, OLLAMA);
   await mockOllama(page, "Which statistical test was used?");
   await openFixture(page, "en-lineno.pdf");
   await writeComment(page);
   await page.keyboard.press("Alt+P");
-  await expect(job(page, "polish").getByTestId("ai-polish-after")).toHaveValue("Which statistical test was used?");
+  await expect(strip(page, "polish")).toContainText("Which statistical test was used?");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("Claude: Ask is composed in a dialog; the streamed answer lands in the panel and is added after the comment", async ({ page }) => {
+test("Claude: Ask is composed in a dialog; the streamed answer lands in the panel and is added after the comment (strip one-click Add)", async ({ page }) => {
   await seedProvider(page, { id: "claude1", name: "Claude", preset: "claude", adapter: "anthropic", baseUrl: "https://api.anthropic.com", model: "claude-opus-5-5", apiKey: "sk-ant-test-1234567890", rememberKey: true, maxInputChars: 400000 });
   const seen: { url: string; headers: Record<string, string>; body: any }[] = [];
   await page.route("https://api.anthropic.com/**", async (route) => {
@@ -222,7 +347,10 @@ test("Claude: Ask is composed in a dialog; the streamed answer lands in the pane
   await page.getByTestId("ai-ask-send").click();
   // The compose dialog closes; the answer is in the panel.
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const card = job(page, "ask");
+  const row = strip(page, "ask");
+  await expect(row).toContainText("It means the offset is set once.");
+  // The full answer is in the card.
+  const card = await openCardFromStrip(page, "ask");
   await expect(card.getByTestId("ai-ask-answer")).toHaveText("It means the offset is set once.");
   await card.getByTestId("ai-ask-insert").click();
   await expect(ta(page)).toHaveValue("line 2\n```\nThe offset is calibrated once.\n```\n\nReally?\n\nIt means the offset is set once.\n");
@@ -235,6 +363,21 @@ test("Claude: Ask is composed in a dialog; the streamed answer lands in the pane
   expect(seen[0].body.model).toBe("claude-opus-5-5");
   expect(seen[0].body.fallbacks).toBe("default");
   expect(seen[0].body.output_config).toEqual({ effort: "medium" });
+});
+
+test("Ask: the result strip adds the answer to the note with one click", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "It means the offset is set once.");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page, "line 2\n```\nThe offset is calibrated once.\n```\n\nReally?\n");
+  await runMenu(page, "ai", "ai.ask");
+  await page.getByTestId("ai-ask-question").fill("What does this mean?");
+  await page.getByTestId("ai-ask-send").click();
+  const row = strip(page, "ask");
+  await expect(row.getByTestId("ai-sum-insert")).toBeVisible();
+  await row.getByTestId("ai-sum-insert").click();
+  await expect(ta(page)).toHaveValue("line 2\n```\nThe offset is calibrated once.\n```\n\nReally?\n\nIt means the offset is set once.\n");
+  await expect(strip(page)).toHaveCount(0);
 });
 
 test("unreachable local server: the connection test shows the CORS / local-network setup hint", async ({ page, issues }) => {
@@ -264,7 +407,8 @@ test("Suggest review comments: options dialog, then quotes checked against the p
   await runMenu(page, "ai", "ai.draft");
   await page.getByTestId("ai-draft-run").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const card = job(page, "draft");
+  await expect(strip(page, "draft")).toHaveCount(1);
+  const card = await openCardFromStrip(page, "draft");
   await expect(card.getByTestId("ai-draft-item")).toHaveCount(1);
   await expect(card.getByTestId("ai-draft-dropped")).toBeVisible();
   await card.getByTestId("ai-draft-add").click();
@@ -278,7 +422,8 @@ test("Suggest: a suggestion can be dismissed without touching the notes", async 
   await openFixture(page, "en-lineno.pdf");
   await runMenu(page, "ai", "ai.draft");
   await page.getByTestId("ai-draft-run").click();
-  const card = job(page, "draft");
+  await expect(strip(page, "draft")).toHaveCount(1);
+  const card = await openCardFromStrip(page, "draft");
   await expect(card.getByTestId("ai-draft-item")).toHaveCount(1);
   await card.getByTestId("ai-draft-dismiss").click();
   await expect(card.getByTestId("ai-draft-item")).toHaveCount(0);
@@ -294,7 +439,8 @@ test("Check comments against this PDF: options dialog, verdict in the panel, add
   await runMenu(page, "ai", "ai.check");
   await page.getByTestId("ai-check-run").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const card = job(page, "check");
+  await expect(strip(page, "check")).toHaveCount(1);
+  const card = await openCardFromStrip(page, "check");
   await expect(card.getByTestId("ai-check-item")).toHaveCount(1);
   await expect(card.getByTestId("ai-check-item")).toContainText("Not addressed");
   await card.getByTestId("ai-check-add").click();
@@ -321,7 +467,7 @@ test("no default AI: Polish asks which AI to use; dialogs start on 'Choose an AI
   await expect(choose).toBeVisible();
   expect(bodies).toHaveLength(0);
   await page.getByTestId("ai-choose-run").click();
-  await expect(job(page, "polish").getByTestId("ai-polish-after")).toHaveValue("Which test was used?");
+  await expect(strip(page, "polish")).toContainText("Which test was used?");
 
   // A dialog with a provider selector starts unselected, and its action stays disabled until one is chosen.
   await runMenu(page, "ai", "ai.ask");
@@ -344,7 +490,8 @@ test("reasoning (reasoning_content and a <think> block) is shown collapsed and n
   await openFixture(page, "en-lineno.pdf");
   await writeComment(page);
   await runMenu(page, "ai", "ai.polish");
-  const card = job(page, "polish");
+  await expect(strip(page, "polish")).toHaveCount(1);
+  const card = await openCardFromStrip(page, "polish");
   await expect(card).toHaveAttribute("data-status", "done");
   const thinking = card.getByTestId("ai-job-thinking");
   await expect(thinking).toBeAttached();
@@ -366,7 +513,8 @@ test("a leading <think> block alone (no reasoning_content) is split off the answ
   await openFixture(page, "en-lineno.pdf");
   await writeComment(page);
   await runMenu(page, "ai", "ai.polish");
-  const card = job(page, "polish");
+  await expect(strip(page, "polish")).toHaveCount(1);
+  const card = await openCardFromStrip(page, "polish");
   await expect(card.locator('textarea[data-testid="ai-polish-after"]')).toHaveValue("Name the test used.");
   await expect(card.getByTestId("ai-job-thinking")).toContainText("weighing options");
 });
@@ -418,8 +566,8 @@ test("quick access off: right-click in the notes shows no app menu; on: the menu
   await expect(menu.locator('[data-testid="ai-quick-item"][data-action="ask"]')).toBeVisible();
   await menu.locator('[data-testid="ai-quick-item"][data-action="polish"]').click();
   await expect(menu).toBeHidden();
-  await expect(job(page, "polish")).toHaveCount(1);
-  await expect(job(page, "polish").getByTestId("ai-polish-after")).toHaveValue("Which statistical test was used?");
+  await expect(strip(page, "polish")).toHaveCount(1);
+  await expect(strip(page, "polish")).toContainText("Which statistical test was used?");
 });
 
 test("quick access: the AI button next to a PDF selection appears only when its switch is on", async ({ page }) => {
@@ -442,12 +590,14 @@ test("quick access: the AI button next to a PDF selection appears only when its 
   await expect(page.locator('[data-testid="ai-quick-item"][data-action="explain"]')).toBeVisible();
 });
 
-test("AI panel window: mirrors the jobs, acts on them from there, and the dock shows a notice meanwhile", async ({ page, context }) => {
+test("AI panel window: mirrors the jobs (collapsed cards show summary + primary), acts on them from there, and the dock shows a notice meanwhile", async ({ page, context }) => {
   await seedProvider(page, OLLAMA);
   await mockOllama(page, "Please state which statistical test was used.");
   await openFixture(page, "en-lineno.pdf");
   await writeComment(page);
   await runMenu(page, "ai", "ai.polish");
+  await expect(strip(page, "polish")).toHaveCount(1);
+  await page.getByTestId("ai-dock-toggle").click();
   await expect(job(page, "polish")).toHaveAttribute("data-status", "done");
 
   const popupPromise = context.waitForEvent("page");
@@ -458,18 +608,27 @@ test("AI panel window: mirrors the jobs, acts on them from there, and the dock s
   await expect(win.getByTestId("ai-panel-window")).toBeVisible();
   const mirrored = win.locator('[data-testid="ai-job"][data-kind="polish"]');
   await expect(mirrored).toHaveCount(1, { timeout: 15_000 });
-  await expect(mirrored.locator('textarea[data-testid="ai-polish-after"]')).toHaveValue("Please state which statistical test was used.");
+  // Collapsed card: one-line summary and the primary action in the head.
+  await expect(mirrored.locator(".aip-card__toggle")).toHaveAttribute("aria-expanded", "false");
+  await expect(mirrored.locator(".aip-card__sub")).toContainText("Please state which statistical test was used.");
+  await expect(mirrored.getByTestId("ai-sum-apply")).toBeVisible();
 
-  // The main window's dock only says the panel is elsewhere.
+  // The main window's dock only says the panel is elsewhere (plus the strip row for the unseen result).
   const dock = page.getByTestId("ai-dock");
   await expect(dock).toHaveAttribute("data-state", "window");
   await expect(dock).toContainText("The AI panel is open in a separate window.");
   await expect(page.getByTestId("ai-job")).toHaveCount(0);
 
+  // The full card opens on demand.
+  await mirrored.locator(".aip-card__toggle").click();
+  await expect(mirrored.locator('textarea[data-testid="ai-polish-after"]')).toHaveValue("Please state which statistical test was used.");
+  await mirrored.locator(".aip-card__toggle").click();
+
   // Apply from the panel window: the note in the main window changes.
-  await mirrored.getByTestId("ai-polish-apply").click();
+  await mirrored.getByTestId("ai-sum-apply").click();
   await expect(ta(page)).toHaveValue("line 1\n```\nSome quoted text\n```\n\nPlease state which statistical test was used.\n");
-  await expect(mirrored.getByTestId("ai-polish-apply")).toBeDisabled();
+  await expect(mirrored.getByTestId("ai-sum-apply")).toHaveCount(0);
+  await expect(strip(page)).toHaveCount(0);
 
   // "Back to the notes pane" closes the window and restores the dock with the job.
   await win.getByTestId("ai-panel-dockback").click();

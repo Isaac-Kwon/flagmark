@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { currentPage, notes } from "../../app/state";
 import { lang, t } from "../../app/i18n";
 import { openDialog } from "../../notes/dialog";
-import { getEditor } from "../../notes/controller";
+import { getEditor, goToPage } from "../../notes/controller";
 import { LANG_NAMES } from "../../settings/SettingsDialog";
 import { chat } from "../client";
 import { appendToNote, contextAround, insertInNote } from "../docText";
@@ -101,7 +101,15 @@ const def: JobKindDef<AskData> = {
     ctl.patchData((x) => ({ ...x, result: out }));
   },
   reset: (d) => ({ ...d, result: null, inserted: false }),
-  act(ctx, name, args) {
+  async act(ctx, name, args) {
+    if (name === "reveal") {
+      // Where the question came from: the comment under the cursor then, or the page of the PDF selection.
+      const d = ctx.job.data;
+      await goToPage(d.page);
+      const ed = getEditor();
+      if (ed && d.cursor !== null) ed.focusAt(Math.min(d.cursor, ed.getValue().length));
+      return;
+    }
     if (name !== "insert") return;
     const d = ctx.job.data;
     const text = String((args as { text?: string } | undefined)?.text ?? d.result ?? "");
@@ -111,6 +119,7 @@ const def: JobKindDef<AskData> = {
       return;
     }
     ctx.patchData((x) => ({ ...x, inserted: true }));
+    ctx.markSeen();
     ctx.setNote({ kind: "info", text: t("ai.ask.inserted", "Added to the note on page {page}.", { page: d.page }) });
   },
 };

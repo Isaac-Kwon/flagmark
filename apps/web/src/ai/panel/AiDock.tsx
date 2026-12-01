@@ -9,13 +9,16 @@ import { Icon } from "../../app/Icon";
 import { IconButton } from "../../app/IconButton";
 import { isPhone } from "../../mobile/device";
 import { openAiPanelWindow, panelWindowOpen } from "../bridge";
-import { clearFinished, dispatchLocal, isActive, jobCounts, jobs } from "../jobs";
+import { clearFinished, dispatchLocal, isActive, jobCounts, jobs, type AiJob, type JobAction } from "../jobs";
 import { aiConfigured } from "../store";
 import { AiPanel, ensureViews, summaryText } from "./AiPanel";
+import { ResultStrip } from "./ResultStrip";
 import { DOCK_MIN_HEIGHT, EDITOR_MIN_HEIGHT, dockHeight, dockOpen, setDockHeight, setDockOpen } from "./panelState";
 
 const KEY_STEP = 16;
 const KEY_PAGE = 64;
+
+const localAct = (job: AiJob, a: JobAction) => void dispatchLocal(job.id, a);
 
 export function AiDock() {
   const list = jobs.value;
@@ -35,6 +38,7 @@ export function AiDock() {
   if (panelWindowOpen.value) {
     return (
       <section class="aip-dock aip-dock--away" data-testid="ai-dock" data-state="window" aria-label={t("ai.panel.label", "AI tasks")}>
+        <ResultStrip jobs={list} act={localAct} />
         <div class="aip-bar">
           <span class="aip-bar__away">
             <Icon name="pop-out" size="sm" />
@@ -122,6 +126,8 @@ export function AiDock() {
           onKeyDown={onResizeKey}
         />
       )}
+      {/* Collapsed: results that came back wait right here, one line each (the open panel shows them as cards). */}
+      {!open && <ResultStrip jobs={list} act={localAct} />}
       <div class="aip-bar">
         <button
           type="button"
@@ -157,7 +163,7 @@ export function AiDock() {
       </div>
       {open && (
         <div class="aip-dock__body" id="aip-dock-body" ref={bodyRef} style={{ height: `${dockHeight.value}px` }}>
-          <AiPanel jobs={list} act={(job, a) => void dispatchLocal(job.id, a)} remote={false} followEnqueued dockHints />
+          <AiPanel jobs={list} act={localAct} remote={false} followEnqueued dockHints />
         </div>
       )}
     </section>

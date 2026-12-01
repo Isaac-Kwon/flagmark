@@ -104,6 +104,8 @@ export interface ActCtx<D> {
   job: AiJob<D>;
   patchData(fn: (d: D) => D): void;
   setNote(note: JobNote | null): void;
+  /** The result has been used (applied / inserted): it no longer waits for the user. */
+  markSeen(): void;
 }
 
 export interface JobKindDef<D> {
@@ -378,6 +380,7 @@ export async function dispatchLocal(id: string, action: JobAction): Promise<void
             job,
             patchData: (fn) => patch(id, (j) => ({ ...j, data: fn(j.data) })),
             setNote: (note) => setNote(id, note),
+            markSeen: () => patch(id, (j) => ({ ...j, seen: true })),
           },
           action.name,
           action.args,
