@@ -14,4 +14,6 @@ apps/web/public/pdfjs/
 *.xdv
 .claude/settings.local.json
 apps/web/public/THIRD_PARTY_NOTICES.txt
+# Local sample documents. samples/private/ holds PERSONAL documents: never commit, copy, upload or quote them.
 samples/
+samples/private/
