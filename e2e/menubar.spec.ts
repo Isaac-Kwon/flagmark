@@ -148,7 +148,7 @@ test.describe("desktop menubar", () => {
     await expect(page.getByRole("menu")).toHaveCount(0);
   });
 
-  test("Help ▸ About and Help ▸ Check for updates… (Settings ▸ Updates)", async ({ page }) => {
+  test("Help ▸ About and Help ▸ Check for updates… (update modal)", async ({ page }) => {
     await page.goto("./");
     await runMenu(page, "help", "help.about");
     const about = page.getByRole("dialog", { name: /About PDF Reviewer/ });
@@ -156,11 +156,13 @@ test.describe("desktop menubar", () => {
     await page.keyboard.press("Escape");
     await expect(about).toHaveCount(0);
     await runMenu(page, "help", "help.updates");
-    const settings = page.getByRole("dialog", { name: "Settings" });
-    await expect(settings.getByTestId("set-updates")).toBeInViewport();
-    await expect(settings.getByTestId("update-current-release")).toHaveText(/\d+\.\d+\.\d+ · [0-9a-f]{7} · \d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
-    // "Up to date" is not shown before a check from this section.
-    await expect(settings.getByTestId("update-status")).not.toContainText(/latest/);
+    // The update modal, not Settings: it checks right away and shows the answer.
+    const modal = page.getByTestId("update-modal");
+    await expect(modal).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
+    await expect(modal.getByTestId("update-status")).not.toHaveAttribute("data-state", "checking");
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(0);
   });
 
   test("Edit ▸ Quote selection quotes the PDF text selection", async ({ page }) => {

@@ -1,7 +1,6 @@
 // Settings ▸ Updates (§12.3): the running release (version · build · deploy time), [Check for updates], the result
-// of that check, and — when a newer release is known — a button that opens the update modal. "Up to date" is only
-// ever shown here, as the answer to a check started from this section. Help ▸ Check for updates… opens Settings
-// scrolled to this section (requestSettingsSection("updates")).
+// of that check, and — when a newer release is known — a button that opens the update modal. "Up to date" is shown
+// only as the answer to a check (here, or in the update modal opened by Help ▸ Check for updates…).
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../app/i18n";

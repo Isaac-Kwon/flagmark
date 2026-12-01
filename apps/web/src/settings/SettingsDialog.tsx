@@ -332,7 +332,7 @@ function SettingsBody(props: { close: () => void }) {
   );
 }
 
-/** `section: "updates"` scrolls to Settings ▸ Updates (Help ▸ Check for updates…). */
+/** `section: "updates"` scrolls to Settings ▸ Updates. */
 export function openSettings(opts: { section?: "updates" } = {}): Promise<null | true> {
   if (opts.section) requestSettingsSection(opts.section);
   return openDialog<true>(t("settings.title", "Settings"), (close) => <SettingsBody close={() => close(true)} />, { medium: true });

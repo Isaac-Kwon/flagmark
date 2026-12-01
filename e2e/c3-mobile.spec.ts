@@ -371,9 +371,8 @@ test.describe("iPhone 15 (phone layout)", () => {
     await page.getByRole("button", { name: "Make the notes sheet larger" }).click();
     await expect(sheet(page)).toHaveAttribute("data-snap", "half");
     await page.getByTestId("menu-button").click();
+    // Help ▸ Check for updates… opens the update modal and checks.
     await page.locator('.menu-sheet [data-cmd="help.updates"]').click();
-    await page.getByTestId("update-check").click();
-    await page.getByTestId("update-button").click();
     const modal = page.getByTestId("update-modal");
     await expect(modal).toBeVisible();
     // Not just laid out but on top: a trial click fails when another element (the sheet) would get the tap.

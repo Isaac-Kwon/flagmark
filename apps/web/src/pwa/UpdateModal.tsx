@@ -115,7 +115,8 @@ function LayerRow({ layer, provider }: { layer: UpdateLayer; provider: UpdatePro
   );
 }
 
-export function UpdateModal({ provider, onClose }: { provider: UpdateProvider; onClose: () => void }) {
+/** `checked`: opened by Help ▸ Check for updates…, so "up to date" is shown as the answer to that check. */
+export function UpdateModal({ provider, checked = false, onClose }: { provider: UpdateProvider; checked?: boolean; onClose: () => void }) {
   const layers = provider.layers.value;
   const pending = layers.filter((l) => l.next);
   const key = pending.map((l) => `${l.next}:${l.phase}`).join(",");
@@ -125,6 +126,8 @@ export function UpdateModal({ provider, onClose }: { provider: UpdateProvider; o
 
   const checking = layers.some((l) => l.phase === "checking");
   const failed = layers.find((l) => !l.next && l.phase === "error");
+  const upToDate = checked && layers.length > 0 && layers.every((l) => l.phase === "uptodate");
+  const state = checking ? "checking" : failed ? "error" : upToDate ? "uptodate" : layers.length === 0 ? "dev" : "idle";
   return (
     <Modal title={pending.length ? t("update.title", "Update available") : t("update.titleCheck", "Updates")} onClose={onClose}>
       <div data-testid="update-modal">
@@ -132,13 +135,17 @@ export function UpdateModal({ provider, onClose }: { provider: UpdateProvider; o
           <LayerRow key={l.id} layer={l} provider={provider} />
         ))}
         {pending.length === 0 && (
-          <p class="dlg-body" role="status" data-testid="update-status">
-            {checking
+          <p class="dlg-body" role="status" data-testid="update-status" data-state={state}>
+            {state === "checking"
               ? t("update.checking", "Checking for updates…")
-              : failed
-                ? failed.error
-                : // "Up to date" is only shown as the answer to a check in Settings ▸ Updates.
-                  t("update.noneWaiting", "No update is waiting. Check for updates in Settings ▸ Updates.")}
+              : state === "error"
+                ? failed!.error
+                : state === "uptodate"
+                  ? t("update.upToDate", "You are using the latest version ({v}).", { v: layers[0]?.currentDetail ?? layers[0]?.current ?? "" })
+                  : state === "dev"
+                    ? t("update.devBuild", "Development build: updates are not checked.")
+                    : // "Up to date" is only shown as the answer to a check (Help ▸ Check for updates…, Settings ▸ Updates).
+                      t("update.noneWaiting", "No update is waiting. Check for updates in Settings ▸ Updates.")}
           </p>
         )}
         <div class="dlg-actions">

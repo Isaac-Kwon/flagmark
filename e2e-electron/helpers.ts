@@ -56,11 +56,12 @@ export async function waitBooted(app: ElectronApplication, page: Page): Promise<
   void app;
 }
 
-/** Help ▸ Check for updates… opens Settings ▸ Updates (there is no update button in the bars). */
+/** File ▸ Settings… ▸ Updates (Help ▸ Check for updates… opens the update modal instead). */
 export async function openUpdatesSettings(page: Page): Promise<void> {
-  await page.locator('.menubar-item[data-menu="help"]').click();
-  await page.locator('.menu [data-cmd="help.updates"]').click();
-  await expect(page.getByTestId("set-updates")).toBeVisible();
+  await page.locator('.menubar-item[data-menu="file"]').click();
+  await page.locator('.menu [data-cmd="file.settings"]').click();
+  await expect(page.getByTestId("set-updates")).toBeAttached();
+  await page.getByTestId("set-updates").scrollIntoViewIfNeeded();
 }
 
 /** Settings ▸ Updates → the "Update" button (shown once a check found a release) opens the update modal. */

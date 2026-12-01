@@ -14,6 +14,7 @@ import { openAbout } from "../about/About";
 import { openGuide } from "../onboarding/Guide";
 import { closeDocument, openPdfFromMenu, pickFileInNewWindow } from "../notes/lifecycle";
 import { updateAttention } from "../pwa/UpdateButton";
+import { checkForUpdates } from "../pwa/updates";
 import { listRecent, openRecent, openRecentDialog, type Entry } from "../recent/RecentList";
 import { attachFromDetached, detach, detachedPane, openFullViewWindow, requestAttach, windowRole } from "../session";
 import { fullViewWindowAvailable } from "../notes/FullView";
@@ -174,12 +175,12 @@ export function registerAppCommands(): void {
 
   // ---- Help ----------------------------------------------------------------------------------------
   registerCommand({ id: "help.guide", label: () => t("menu.guide", "Quick guide"), run: () => openGuide() });
-  // Opens Settings ▸ Updates (the check and its result live there, never in a bar or toast).
+  // Opens the update modal and checks now; the modal shows the result (never a bar or toast).
   registerCommand({
     id: "help.updates",
     label: () => t("menu.checkUpdates", "Check for updates…"),
     badge: () => updateAttention.value,
-    run: () => openSettings({ section: "updates" }),
+    run: () => void checkForUpdates(),
   });
   registerCommand({ id: "help.about", label: () => t("menu.about", "About PDF Reviewer"), run: () => openAbout() });
   registerMenuItems(MENU.help, ["help.guide"], { group: "help", order: 11 });

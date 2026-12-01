@@ -162,9 +162,10 @@ function chromiumOnly(browserName: string) {
 
 const appVersion = (page: Page) => page.locator('meta[name="app-version"]').getAttribute("content");
 
-/** Help ▸ Check for updates… opens Settings scrolled to the Updates section. */
+/** File ▸ Settings… scrolled to the Updates section. */
 async function openUpdatesSection(page: Page) {
-  await runMenu(page, "help", "help.updates");
+  await runMenu(page, "file", "file.settings");
+  await page.getByTestId("set-updates").scrollIntoViewIfNeeded();
   await expect(page.getByTestId("set-updates")).toBeInViewport();
 }
 
@@ -237,6 +238,15 @@ test.describe("PWA update (C2)", () => {
     await expect(page.getByTestId("update-status")).toContainText(`latest version (${m.version} · ${m.build.slice(0, 7)}`);
     await page.keyboard.press("Escape");
     await expect(page.getByText(/latest version/)).toHaveCount(0);
+    // Help ▸ Check for updates… opens the update modal (not Settings), checks and answers there.
+    await runMenu(page, "help", "help.updates");
+    const modal = page.getByTestId("update-modal");
+    await expect(modal).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
+    await expect(modal.getByTestId("update-status")).toHaveAttribute("data-state", "uptodate");
+    await expect(modal.getByTestId("update-status")).toContainText(`latest version (${m.version} · ${m.build.slice(0, 7)}`);
+    await modal.getByTestId("update-later").click();
+    await expect(modal).toHaveCount(0);
     // Navigation with a query is answered with the active index.html (§12.3).
     await page.goto("./?pane=notes&session=not-a-real-session-123");
     expect(await appVersion(page)).toBe(m.version);
