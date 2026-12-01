@@ -59,6 +59,10 @@ export const notesReadOnly = signal(false);
 /** Transient status / toast message. */
 export const statusMessage = signal<{ text: string; kind: "info" | "error" } | null>(null);
 
+let statusTimer: ReturnType<typeof setTimeout> | undefined;
+/** Show a toast; info messages auto-hide after 4 s, errors after 8 s. */
 export function showStatus(text: string, kind: "info" | "error" = "info"): void {
   statusMessage.value = { text, kind };
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => (statusMessage.value = null), kind === "error" ? 8000 : 4000);
 }

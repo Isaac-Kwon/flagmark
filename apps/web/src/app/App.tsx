@@ -5,6 +5,7 @@ import { doc, statusMessage } from "./state";
 import { PdfPane } from "../pdf/PdfPane";
 import { NotesPane } from "../notes/NotesPane";
 import { OpenScreen } from "../notes/OpenScreen";
+import { OfflineBadge } from "../pwa/OfflineBadge";
 
 export function App() {
   const [leftPct, setLeftPct] = useState(55);
@@ -38,6 +39,7 @@ export function App() {
       <div class="app app--empty">
         <OpenScreen />
         {status && <div class={`status status--${status.kind}`} role="status">{status.text}</div>}
+        <OfflineBadge />
       </div>
     );
   }
@@ -60,6 +62,7 @@ export function App() {
         <NotesPane />
       </section>
       {status && <div class={`status status--${status.kind}`} role="status">{status.text}</div>}
+        <OfflineBadge />
     </div>
   );
 }

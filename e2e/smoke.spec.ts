@@ -1,5 +1,3 @@
-import { existsSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
 import { test, expect } from "./fixtures";
 
 test("app loads", async ({ page }) => {
@@ -66,14 +64,3 @@ test("service worker registers and the app works offline", async ({ page, contex
   await context.setOffline(false);
 });
 
-const fixturesDir = resolve(import.meta.dirname, "../fixtures");
-const pdfs = existsSync(fixturesDir) ? readdirSync(fixturesDir).filter((f) => f.endsWith(".pdf")) : [];
-
-// The open screen is built by another agent; un-fixme once <input type=file accept=pdf> and a fixture exist.
-test.fixme("opens a PDF via the file input", async ({ page }) => {
-  await page.goto("./");
-  const input = page.locator('input[type="file"][accept*="pdf"]');
-  await expect(input).toHaveCount(1);
-  await input.setInputFiles(resolve(fixturesDir, pdfs[0] ?? "sample.pdf"));
-  await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-});

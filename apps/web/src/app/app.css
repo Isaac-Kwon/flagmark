@@ -38,3 +38,9 @@ body { font-family: var(--font-ui); background: var(--bg); color: var(--fg); }
 }
 .status--error { background: #b91c1c; color: #fff; }
 button { font: inherit; }
+.offline-badge {
+  position: fixed; right: 8px; bottom: 6px; font-size: 11px; color: var(--muted);
+  background: var(--pane-bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; z-index: 900;
+  pointer-events: none;
+}
+.offline-badge[data-state="ready"] { opacity: 0.6; }
