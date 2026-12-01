@@ -19,7 +19,7 @@ import {
   type ReleaseManifest,
 } from "../src/pwa/manifest";
 import { summarize, type UpdateLayer } from "../src/pwa/provider";
-import { readReleaseNotes, releasedStamp, signManifest } from "../build/release-plugin";
+import { gitCommit, readReleaseNotes, releasedStamp, signManifest } from "../build/release-plugin";
 
 const h = (c: string) => c.repeat(64);
 
@@ -158,6 +158,15 @@ describe("release identity (version · build · deploy time)", () => {
   it("stamps the build time with minutes and timezone; RELEASE_DATE overrides it", () => {
     expect(releasedStamp(new Date("2026-12-01T05:03:59.123Z"), undefined)).toBe("2026-12-01T05:03Z");
     expect(releasedStamp(new Date(), "2026-11-30T23:00Z")).toBe("2026-11-30T23:00Z");
+  });
+  it("takes the commit from GITHUB_SHA, else from git; never a non-SHA value", () => {
+    const sha = "0123456789abcdef0123456789abcdef01234567";
+    expect(gitCommit(sha.toUpperCase())).toBe(sha);
+    // Fallback: this checkout's HEAD.
+    expect(gitCommit(undefined)).toMatch(/^[0-9a-f]{40}$/);
+    expect(gitCommit("not-a-sha")).toMatch(/^[0-9a-f]{40}$/);
+    // Outside any repository: unknown.
+    expect(gitCommit(undefined, mkdtempSync(join(tmpdir(), "no-git-")))).toBe("");
   });
   it("formats deploy times in local time, keeps date-only values", () => {
     const iso = "2026-12-01T05:03Z";

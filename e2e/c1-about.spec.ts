@@ -21,6 +21,12 @@ test("About dialog from the menubar (Help ▸ About) and the notes pane", async 
   await expect(dlg.getByTestId("about-info-version")).toContainText(version!);
   const build = (await page.locator('meta[name="app-build"]').getAttribute("content"))!.slice(0, 7);
   await expect(dlg.getByTestId("about-build")).toContainText(new RegExp(`^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} · ${build}$`));
+  // The commit row is the git SHA (separate from the build id, a content hash), linked to GitHub.
+  const commit = (await page.locator('meta[name="app-commit"]').getAttribute("content"))!;
+  expect(commit).toMatch(/^[0-9a-f]{40}$/);
+  const commitLink = dlg.getByTestId("about-commit").getByRole("link");
+  await expect(commitLink).toHaveText(commit.slice(0, 7));
+  await expect(commitLink).toHaveAttribute("href", `https://github.com/Isaac-Kwon/pdf-reviewer/commit/${commit}`);
   const oss = dlg.getByTestId("about-oss");
   await expect(oss.getByRole("row", { name: /^preact 11\./ })).toContainText("MIT");
   await expect(oss.getByRole("row", { name: /^pdf\.js \(pdfjs-dist\)/ })).toContainText("Apache-2.0");

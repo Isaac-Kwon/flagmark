@@ -2,6 +2,7 @@
   "about.affiliation": "소속",
   "about.author": "만든 사람",
   "about.build": "빌드",
+  "about.commit": "커밋",
   "about.button": "정보",
   "about.language": "언어",
   "about.licenseLabel": "라이선스",

@@ -3,6 +3,7 @@
   "about.author": "Author",
   "about.build": "Build",
   "about.button": "About",
+  "about.commit": "Commit",
   "about.language": "Language",
   "about.licenseLabel": "License",
   "about.notices": "Third-party notices (THIRD_PARTY_NOTICES.txt)",

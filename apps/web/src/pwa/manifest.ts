@@ -21,6 +21,8 @@ export interface ReleaseManifest {
   version: string;
   build: string;
   released: string;
+  /** Git commit SHA of the build (informational; updates key on `build`). */
+  commit?: string;
   minShell: number;
   notes: ReleaseNote[];
   files: ReleaseFile[];
@@ -71,7 +73,10 @@ export function formatReleased(iso: string | null | undefined): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
-/** Full identity of a release for people: "0.2.0 · f4d4d03 · 2026-12-01 14:03" (parts that are unknown are left out). */
+/**
+ * Full identity of a release for people: "0.2.0 · 3fa9c1e · 2026-12-01 14:03" (parts that are unknown are left out).
+ * The middle part is the build id (content hash of the files), not a git commit.
+ */
 export function releaseDetail(r: ReleaseRef): string {
   return [r.version, r.build ? r.build.slice(0, 7) : "", formatReleased(r.released)].filter(Boolean).join(" · ");
 }

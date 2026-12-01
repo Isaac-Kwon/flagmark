@@ -14,9 +14,12 @@
    The build keeps the latest 10 entries. The update modal shows the notes of every version between the
    user's version and the new one, in Korean when the UI is Korean and in English otherwise (text only).
 2. **Build.** `npm run build` writes `apps/web/dist/` including `release-manifest.json`
-   (`app, channel, version, build, released, minShell, notes, files[{path, sha256, size, gz}]`).
+   (`app, channel, version, build, released, commit?, minShell, notes, files[{path, sha256, size, gz}]`).
    `build` is a content hash of all files except `index.html`; it is also stamped into
    `<meta name="app-build">`. `released` = `RELEASE_DATE` env, else the note's `date`, else today (UTC).
+   `build` is not a git commit: identical output from two commits has the same `build` (no update shown).
+   `commit` (optional) is the git SHA of the build (`GITHUB_SHA` in Actions, else `git rev-parse HEAD`),
+   stamped into `<meta name="app-commit">` and shown in Help ▸ About; it plays no part in update checks.
    When the secret `WEB_SIGNING_KEY` is set (ed25519 private key, PEM or base64 PKCS#8 DER), the build also
    writes `release-manifest.json.sig` (base64 signature of the exact manifest bytes). Generate a key with:
    ```sh
@@ -122,8 +125,11 @@ rules `web-v*` and `sty-v*` (otherwise tag-triggered deploys are rejected; the `
    빌드는 최근 10개만 남긴다. 업데이트 모달은 사용자 버전과 새 버전 사이의 모든 노트를 보여 준다(UI가
    한국어면 한국어, 아니면 영어, 텍스트만).
 2. **빌드.** `npm run build`가 `apps/web/dist/`와 `release-manifest.json`
-   (`app, channel, version, build, released, minShell, notes, files[{path, sha256, size, gz}]`)을 만든다.
+   (`app, channel, version, build, released, commit?, minShell, notes, files[{path, sha256, size, gz}]`)을 만든다.
    `build`는 `index.html`을 뺀 모든 파일의 내용 해시이고 `<meta name="app-build">`에도 들어간다.
+   `build`는 git 커밋 해시가 아니다(두 커밋의 결과물이 같으면 `build`도 같고 업데이트로 뜨지 않는다).
+   `commit`(선택)은 빌드한 git SHA(Actions는 `GITHUB_SHA`, 그 외 `git rev-parse HEAD`)로
+   `<meta name="app-commit">`에 들어가고 도움말 ▸ 정보에 표시된다. 업데이트 판정에는 쓰지 않는다.
    `released`는 환경 변수 `RELEASE_DATE`, 없으면 노트의 `date`, 없으면 오늘(UTC)이다.
    시크릿 `WEB_SIGNING_KEY`(ed25519 개인키, PEM 또는 base64 PKCS#8 DER)가 있으면
    `release-manifest.json.sig`(매니페스트 바이트의 base64 서명)도 만든다. 키 생성 명령은 위 영어 절 참고.

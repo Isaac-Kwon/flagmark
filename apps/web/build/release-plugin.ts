@@ -1,4 +1,5 @@
 import type { Plugin } from "vite";
+import { execFileSync } from "node:child_process";
 import { createHash, createPrivateKey, sign } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -29,6 +30,8 @@ export interface ReleaseManifest {
   build: string;
   /** Deploy (build) time: ISO timestamp with minutes and timezone. Identifies a redeploy together with `build`. */
   released: string;
+  /** Full git commit SHA the build came from (GITHUB_SHA in CI, else `git rev-parse HEAD`); absent when unknown. */
+  commit?: string;
   /** Lowest Electron shell API that can run this web layer (§12.4). */
   minShell: number;
   notes: ReleaseNote[];
@@ -40,6 +43,26 @@ export const RELEASE_MANIFEST = "release-manifest.json";
 export const BUILD_PLACEHOLDER = "__APP_BUILD__";
 /** Replaced in dist/index.html by the deploy (build) time, `<meta name="app-released">`. */
 export const RELEASED_PLACEHOLDER = "__APP_RELEASED__";
+/** Replaced in dist/index.html by the git commit SHA, `<meta name="app-commit">` ("" when unknown). */
+export const COMMIT_PLACEHOLDER = "__APP_COMMIT__";
+
+const SHA_RE = /^[0-9a-f]{40}$/;
+
+/**
+ * Git commit the build came from: GITHUB_SHA (Actions), else `git rev-parse HEAD`, else "".
+ * Informational only: the update system keys on `build` (content hash), so a commit that changes no
+ * output file does not show up as an update.
+ */
+export function gitCommit(env = process.env.GITHUB_SHA, cwd = process.cwd()): string {
+  const fromEnv = env?.trim().toLowerCase();
+  if (fromEnv && SHA_RE.test(fromEnv)) return fromEnv;
+  try {
+    const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return SHA_RE.test(sha) ? sha : "";
+  } catch {
+    return "";
+  }
+}
 
 /** Build time as an ISO timestamp with minutes and timezone ("2026-12-01T05:03Z"); RELEASE_DATE overrides it. */
 export function releasedStamp(now = new Date(), env = process.env.RELEASE_DATE): string {
@@ -118,9 +141,13 @@ export function releasePlugin(opts: { version: string; notesFile: string }): Plu
         const indexPath = join(outDir, "index.html");
         const html = readFileSync(indexPath, "utf8");
         if (!html.includes(BUILD_PLACEHOLDER)) throw new Error(`dist/index.html lacks the ${BUILD_PLACEHOLDER} placeholder`);
-        // The deploy time goes only into index.html and the manifest, never into bundled JS (hash stability).
+        // Deploy time and commit go only into index.html and the manifest, never into bundled JS (hash stability).
         const released = releasedStamp();
-        writeFileSync(indexPath, html.replaceAll(BUILD_PLACEHOLDER, build).replaceAll(RELEASED_PLACEHOLDER, released));
+        const commit = gitCommit(process.env.GITHUB_SHA, outDir);
+        writeFileSync(
+          indexPath,
+          html.replaceAll(BUILD_PLACEHOLDER, build).replaceAll(RELEASED_PLACEHOLDER, released).replaceAll(COMMIT_PLACEHOLDER, commit),
+        );
         const files = [...others, describeFile("index.html", readFileSync(indexPath))].sort((a, b) =>
           a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
         );
@@ -131,6 +158,7 @@ export function releasePlugin(opts: { version: string; notesFile: string }): Plu
           version: opts.version,
           build,
           released,
+          ...(commit ? { commit } : {}),
           minShell: MIN_SHELL,
           notes,
           files,
