@@ -44,7 +44,36 @@
      The tag job fails if the tag does not match `package.json`. Do **not** create a GitHub Release for web
      tags: Releases are reserved for the Electron shell (`v*`, §12.6).
 - Note: the `github-pages` environment allows deployments from the default branch only by default. To deploy
-  from tags, add a `web-v*` tag rule under Settings → Environments → github-pages, or rely on the `main` push.
+  from tags, add `web-v*` and `sty-v*` tag rules under Settings → Environments → github-pages, or rely on the `main` push.
+
+### LaTeX add-on releases (`sty-v*`, `merge-v*`)
+
+Neither creates a GitHub Release (Releases are only for the Electron shell, tag `v*`).
+
+- **reviewable.sty** (`sty-v<version>`). The version is the `ProvidesPackage{reviewable}[… v<version> …]` line in
+  `latex/reviewable/reviewable.sty`. Bump it (and the date), merge, then tag `sty-v<version>`; the tag
+  deploys Pages (`pages.yml`), failing if it differs from the `.sty` version. Every Pages deploy (any push to
+  `main`, `web-v*`, `sty-v*`) also builds `latex/reviewable/build-zip.mjs` into the artifact:
+  `/pdf-reviewer/latex/reviewable-<version>.zip`, `latest.zip` and `index.json`. Because Pages replaces the whole
+  site, `scripts/pages-retain-latex.mjs` first downloads every archive listed in the live `latex/index.json`
+  (SHA-256 verified) and re-publishes it, so old versions stay downloadable; `latest.zip` is always the highest
+  version. Archives are reproducible, so republishing an unchanged version does not change it.
+- **reviewable-merge** (`merge-v<version>`). Bump `packages/merge/package.json` `version`, merge, tag
+  `merge-v<version>`. `.github/workflows/release-merge.yml` checks the tag, runs `npm ci`, the merge tests and the
+  build, then `npm publish -w packages/merge --access public --provenance`.
+- **CI.** `.github/workflows/tex.yml` installs TeX Live (cached) and runs the merge tests and
+  `node latex/reviewable/test/run-tests.mjs` when `latex/**`, `packages/merge/**` or `packages/core/**` change.
+
+### Secrets and repository settings
+
+| Name | Used by | Purpose |
+| --- | --- | --- |
+| `NPM_TOKEN` (secret) | `release-merge.yml` | npm automation token with publish rights for `reviewable-merge` |
+| `WEB_SIGNING_KEY` (secret, optional) | `pages.yml` | ed25519 key that signs `release-manifest.json` |
+| Electron code-signing secrets (optional) | shell release workflow | documented with the shell release |
+
+Settings → Pages: source "GitHub Actions". Settings → Environments → `github-pages`: besides `main`, allow the tag
+rules `web-v*` and `sty-v*` (otherwise tag-triggered deploys are rejected; the `main` push still deploys).
 
 ### Checks
 
@@ -110,7 +139,36 @@
      태그가 `package.json`과 다르면 job이 실패한다. 웹 태그로 GitHub Release를 만들지 **않는다**
      (Release는 Electron 셸 `v*` 전용, §12.6).
 - 참고: `github-pages` 환경은 기본적으로 기본 브랜치에서만 배포를 허용한다. 태그에서 배포하려면
-  Settings → Environments → github-pages에 `web-v*` 태그 규칙을 추가하거나 `main` push 배포를 쓴다.
+  Settings → Environments → github-pages에 `web-v*`, `sty-v*` 태그 규칙을 추가하거나 `main` push 배포를 쓴다.
+
+### LaTeX 애드온 릴리스 (`sty-v*`, `merge-v*`)
+
+둘 다 GitHub Release를 만들지 않는다(Release는 Electron 셸 `v*` 전용).
+
+- **reviewable.sty** (`sty-v<버전>`). 버전은 `latex/reviewable/reviewable.sty`의
+  `ProvidesPackage{reviewable}[… v<버전> …]` 줄이다. 버전(과 날짜)을 올리고 병합한 뒤 `sty-v<버전>` 태그를
+  붙이면 Pages가 배포되며(`pages.yml`), `.sty` 버전과 다르면 실패한다. 모든 Pages 배포(`main` push,
+  `web-v*`, `sty-v*`)는 `latex/reviewable/build-zip.mjs`로 산출물에 `/pdf-reviewer/latex/reviewable-<버전>.zip`,
+  `latest.zip`, `index.json`을 넣는다. Pages는 사이트 전체를 교체하므로 `scripts/pages-retain-latex.mjs`가 먼저
+  현재 사이트의 `latex/index.json`에 있는 모든 아카이브를 받아(SHA-256 확인) 다시 올려, 이전 버전도 계속
+  내려받을 수 있다. `latest.zip`은 항상 가장 높은 버전이다. 아카이브는 재현 가능해서 같은 버전을 다시
+  배포해도 바뀌지 않는다.
+- **reviewable-merge** (`merge-v<버전>`). `packages/merge/package.json`의 `version`을 올리고 병합한 뒤
+  `merge-v<버전>` 태그를 붙인다. `.github/workflows/release-merge.yml`이 태그를 확인하고 `npm ci`, merge
+  테스트, 빌드 후 `npm publish -w packages/merge --access public --provenance`를 실행한다.
+- **CI.** `.github/workflows/tex.yml`은 `latex/**`, `packages/merge/**`, `packages/core/**`가 바뀔 때 TeX Live(캐시)를
+  설치하고 merge 테스트와 `node latex/reviewable/test/run-tests.mjs`를 실행한다.
+
+### 시크릿과 저장소 설정
+
+| 이름 | 사용처 | 용도 |
+| --- | --- | --- |
+| `NPM_TOKEN` (시크릿) | `release-merge.yml` | `reviewable-merge` 게시 권한이 있는 npm automation 토큰 |
+| `WEB_SIGNING_KEY` (시크릿, 선택) | `pages.yml` | `release-manifest.json`에 서명하는 ed25519 키 |
+| Electron 코드 서명 시크릿 (선택) | 셸 릴리스 워크플로 | 셸 릴리스 문서에 있음 |
+
+Settings → Pages: 소스는 "GitHub Actions". Settings → Environments → `github-pages`: `main` 외에 태그 규칙
+`web-v*`, `sty-v*`를 허용해야 태그 배포가 거부되지 않는다(`main` push 배포는 그대로 동작).
 
 ### 검사
 

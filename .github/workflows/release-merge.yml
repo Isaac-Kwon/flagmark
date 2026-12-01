@@ -1,0 +1,37 @@
+name: Release reviewable-merge
+
+# Tag `merge-v<version>` (== packages/merge/package.json version) publishes the npm package with provenance.
+# No GitHub Release is created (Releases are reserved for the Electron shell, tag v*). See docs/RELEASING.md.
+
+on:
+  push:
+    tags: ["merge-v*"]
+
+permissions:
+  contents: read
+  id-token: write # npm provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Check tag matches packages/merge/package.json
+        run: |
+          v=$(node -p "require('./packages/merge/package.json').version")
+          if [ "merge-v$v" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match packages/merge/package.json version $v"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm test -- packages/merge
+      - run: npm run build -w packages/merge
+      - run: npm publish -w packages/merge --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

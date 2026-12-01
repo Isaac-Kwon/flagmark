@@ -1,0 +1,72 @@
+name: TeX
+
+# reviewable.sty tests (latex/reviewable/test/run-tests.mjs) need a TeX Live install, so they live in their own
+# workflow that only runs when the LaTeX add-on or what it depends on changes (keeps the main CI fast).
+
+on:
+  push:
+    paths:
+      - "latex/**"
+      - "packages/merge/**"
+      - "packages/core/**"
+      - ".github/workflows/tex.yml"
+  pull_request:
+    paths:
+      - "latex/**"
+      - "packages/merge/**"
+      - "packages/core/**"
+      - ".github/workflows/tex.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tex-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # Installs from the TeX Live mirror and caches the installation between runs.
+      - uses: TeX-Live/setup-texlive-action@v4
+        with:
+          packages: >-
+            scheme-basic
+            collection-latex
+            collection-latexrecommended
+            collection-fontsrecommended
+            collection-binextra
+            collection-xetex
+            collection-luatex
+            collection-langkorean
+            latexmk
+            beamer
+            microtype
+            hyperref
+            amsmath
+            tabularx
+            multicol
+            fancyhdr
+            embedfile
+            zref
+            kotex
+            kotex-utf
+            kotex-plain
+            xetexko
+            luatexko
+            unfonts-core
+      - run: npm ci
+      - name: Merge CLI tests
+        run: npm test -- packages/merge
+      - name: reviewable.sty tests
+        run: node latex/reviewable/test/run-tests.mjs
+      - name: Build the distribution archive
+        run: node latex/reviewable/build-zip.mjs

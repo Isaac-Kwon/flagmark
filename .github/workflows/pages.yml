@@ -8,11 +8,16 @@ name: Deploy to GitHub Pages
 # the previous release working (their lazy chunks must stay downloadable, spec §12.3/§12.6), the build job
 # copies the files of the currently live release that the new build lacks into the artifact
 # (scripts/pages-retain.mjs). The site therefore holds the files of the latest two releases.
+#
+# The LaTeX add-on is distributed from the same site: every artifact also contains latex/reviewable-<version>.zip
+# for the sty version in the repo, latex/latest.zip and latex/index.json, plus all previously published archives
+# (scripts/pages-retain-latex.mjs). A `sty-v*` tag (== the \ProvidesPackage version) deploys like a web tag;
+# no GitHub Release is created for it.
 
 on:
   push:
     branches: [main]
-    tags: ["web-v*"]
+    tags: ["web-v*", "sty-v*"]
   workflow_dispatch:
 
 permissions:
@@ -46,6 +51,14 @@ jobs:
             echo "::error::tag ${GITHUB_REF_NAME} does not match apps/web/package.json version $v"
             exit 1
           fi
+      - name: Check tag matches reviewable.sty
+        if: startsWith(github.ref, 'refs/tags/sty-v')
+        run: |
+          v=$(node -e "const m=require('fs').readFileSync('latex/reviewable/reviewable.sty','utf8').match(/\\\\ProvidesPackage\{reviewable\}\[\d{4}\/\d{2}\/\d{2} v(\d+\.\d+\.\d+)/);console.log(m?m[1]:'')")
+          if [ -z "$v" ] || [ "sty-v$v" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match the reviewable.sty version '$v'"
+            exit 1
+          fi
       - run: npm run build
         env:
           BASE_PATH: /pdf-reviewer/
@@ -53,6 +66,9 @@ jobs:
           WEB_SIGNING_KEY: ${{ secrets.WEB_SIGNING_KEY }}
       # Keep the files of the release that is live right now (never fails the deploy; see the script).
       - run: node scripts/pages-retain.mjs --dist apps/web/dist --live "$PAGES_URL"
+      # LaTeX add-on archives: the sty version in the repo plus the ones already published.
+      - run: node latex/reviewable/build-zip.mjs --out apps/web/dist/latex
+      - run: node scripts/pages-retain-latex.mjs --dist apps/web/dist --live "$PAGES_URL"
       # Served at https://<owner>.github.io/pdf-reviewer/ (and the owner's custom domain); the repo
       # itself needs no CNAME. .nojekyll comes from apps/web/public.
       # The artifact root is dist/, which is published under the repo's /pdf-reviewer/ path.

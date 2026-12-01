@@ -150,8 +150,8 @@ PWA는 HTTPS 또는 `localhost`에서만 동작합니다. `file://`은 지원하
 apps/web/            PWA (웹 앱 전체)
 apps/electron/       Electron 셸 (계획 중)
 packages/core/       출력 형식 파서/직렬화, 줄 번호 알고리즘, 재매칭 (DOM 없음)
-packages/merge/      LaTeX 병합 모듈과 CLI (계획 중)
-latex/reviewable/    reviewable.sty, 문서, TeX 테스트 (계획 중)
+packages/merge/      LaTeX 병합 모듈과 CLI (reviewable-merge)
+latex/reviewable/    reviewable.sty, 문서, TeX 테스트
 fixtures/            테스트용 PDF와 스냅샷
 docs/                설계 문서, 수동 테스트 체크리스트
 ```
@@ -168,10 +168,16 @@ npm run e2e      # 엔드투엔드 테스트 (Playwright)
 npm run build    # 프로덕션 빌드
 ```
 
+## LaTeX 애드온
+
+제공 중입니다. `reviewable.sty`는 LaTeX로 빌드한 PDF에 위치 정보를 넣고, `reviewable-merge`는 리뷰 코멘트를 `.tex` 소스에 병합합니다.
+
+- **reviewable.sty:** [latest.zip](https://isaac-kwon.github.io/pdf-reviewer/latex/latest.zip)을 내려받으세요. 버전별 `reviewable-<version>.zip`과 목록 [index.json](https://isaac-kwon.github.io/pdf-reviewer/latex/index.json)도 같은 위치(https://isaack.dev/pdf-reviewer/latex/)에 있습니다. `latex/reviewable/README.md`를 보세요.
+- **reviewable-merge:** `npm install -g reviewable-merge` (또는 `npx reviewable-merge`).
+
 ## 계획
 
 - **Electron 데스크톱 앱:** Windows, macOS, Linux용 설치본과 자동 업데이트. 아직 제공되지 않습니다.
-- **LaTeX 애드온:** `.tex` 병합 CLI(`reviewable-merge`)와, LaTeX로 빌드한 PDF에 위치 정보를 넣는 `reviewable.sty` 패키지. 아직 제공되지 않습니다.
 
 ## 라이선스
 

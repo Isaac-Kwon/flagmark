@@ -150,8 +150,8 @@ English, Korean, Japanese, German, French, Italian, Spanish and Portuguese (`en`
 apps/web/            PWA (the whole web app)
 apps/electron/       Electron shell (planned)
 packages/core/       Output format parser/serializer, line-number algorithm, re-matching (no DOM)
-packages/merge/      LaTeX merge module and CLI (planned)
-latex/reviewable/    reviewable.sty, documentation, TeX tests (planned)
+packages/merge/      LaTeX merge module and CLI (reviewable-merge)
+latex/reviewable/    reviewable.sty, documentation, TeX tests
 fixtures/            Test PDFs and snapshots
 docs/                Design documents, manual test checklists
 ```
@@ -168,10 +168,16 @@ npm run e2e      # end-to-end tests (Playwright)
 npm run build    # production build
 ```
 
+## LaTeX add-on
+
+Available. `reviewable.sty` adds position information to PDFs built with LaTeX, and `reviewable-merge` merges review comments back into the `.tex` sources.
+
+- **reviewable.sty:** download [latest.zip](https://isaac-kwon.github.io/pdf-reviewer/latex/latest.zip) (a versioned `reviewable-<version>.zip` and the list in [index.json](https://isaac-kwon.github.io/pdf-reviewer/latex/index.json) are published next to it, also at https://isaack.dev/pdf-reviewer/latex/). See `latex/reviewable/README.md`.
+- **reviewable-merge:** `npm install -g reviewable-merge` (or `npx reviewable-merge`).
+
 ## Planned
 
 - **Electron desktop app:** installable Windows, macOS and Linux builds with automatic updates. Not yet available.
-- **LaTeX add-on:** a `.tex` merge CLI (`reviewable-merge`) and a `reviewable.sty` package that adds position information to PDFs built with LaTeX. Not yet available.
 
 ## License
 
