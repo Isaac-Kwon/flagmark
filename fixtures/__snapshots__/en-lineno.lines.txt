@@ -1,0 +1,181 @@
+# en-lineno.pdf · lineAlgo:1 · pdfjs-dist 6.5.438
+
+## page 1 (595x842, 20 lines)
+  1	1 Page one
+  2	2 Alpha target sentence: the comparator offset is calibrated once at power-up. Filler sentence
+  3	3 number 1 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+  4	4 number 2 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+  5	5 number 3 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+  6	6 number 4 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+  7	7 number 5 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+  8	8 number 6 keeps the paragraph long enough to wrap across several lines of text.
+  9	9 Beta target sentence spans the break: the reference voltage is fixed at exactly one point two
+ 10	10 volts for every measurement reported in this fixture document, and the remaining text continues.
+ 11	11 Filler sentence number 7 keeps the paragraph long enough to wrap across several lines of text.
+ 12	12 Filler sentence number 8 keeps the paragraph long enough to wrap across several lines of text.
+ 13	13 Filler sentence number 9 keeps the paragraph long enough to wrap across several lines of text.
+ 14	14 Filler sentence number 10 keeps the paragraph long enough to wrap across several lines of text.
+ 15	15 Filler sentence number 11 keeps the paragraph long enough to wrap across several lines of text.
+ 16	16 Filler sentence number 12 keeps the paragraph long enough to wrap across several lines of text.
+ 17	17 Filler sentence number 13 keeps the paragraph long enough to wrap across several lines of text.
+ 18	18 Filler sentence number 14 keeps the paragraph long enough to wrap across several lines of text.
+ 19	19 Filler sentence number 15 keeps the paragraph long enough to wrap across several lines of text.
+ 20	1
+
+## page 2 (595x842, 46 lines)
+  1	20 Page two
+  2	Filler sentence number 16 keeps the paragraph long enough to wrap across several lines of text.
+  3	Filler sentence number 17 keeps the paragraph long enough to wrap across several lines of text.
+  4	Filler sentence number 18 keeps the paragraph long enough to wrap across several lines of text.
+  5	Filler sentence number 19 keeps the paragraph long enough to wrap across several lines of text.
+  6	25 Gamma target sentence: the modulo numbering prints every fifth line only. Filler sentence
+  7	number 20 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+  8	number 21 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+  9	number 22 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 10	number 23 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 11	30 number 24 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 12	number 25 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 13	number 26 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 14	number 27 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 15	number 200 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 16	35 number 201 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 17	number 202 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 18	number 203 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 19	number 204 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 20	number 205 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 21	40 number 206 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 22	number 207 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 23	number 208 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 24	number 209 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 25	number 210 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 26	45 number 211 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 27	number 212 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 28	number 213 keeps the paragraph long enough to wrap across several lines of text. Filler sentence
+ 29	number 214 keeps the paragraph long enough to wrap across several lines of text.
+ 30	Filler sentence number 215 keeps the paragraph long enough to wrap across several lines of
+ 31	50 text. Filler sentence number 216 keeps the paragraph long enough to wrap across several lines
+ 32	of text. Filler sentence number 217 keeps the paragraph long enough to wrap across several lines
+ 33	of text. Filler sentence number 218 keeps the paragraph long enough to wrap across several lines
+ 34	of text. Filler sentence number 219 keeps the paragraph long enough to wrap across several lines
+ 35	of text. Filler sentence number 220 keeps the paragraph long enough to wrap across several lines
+ 36	55 of text. Filler sentence number 221 keeps the paragraph long enough to wrap across several lines
+ 37	of text. Filler sentence number 222 keeps the paragraph long enough to wrap across several lines
+ 38	of text. Filler sentence number 223 keeps the paragraph long enough to wrap across several lines
+ 39	of text. Filler sentence number 224 keeps the paragraph long enough to wrap across several lines
+ 40	of text. Filler sentence number 225 keeps the paragraph long enough to wrap across several lines
+ 41	60 of text. Filler sentence number 226 keeps the paragraph long enough to wrap across several lines
+ 42	of text. Filler sentence number 227 keeps the paragraph long enough to wrap across several lines
+ 43	of text. Filler sentence number 228 keeps the paragraph long enough to wrap across several lines
+ 44	of text. Filler sentence number 229 keeps the paragraph long enough to wrap across several lines
+ 45	of text.
+ 46	2
+
+## page 3 (595x842, 53 lines)
+  1	65 Page three 116 to wrap across several lines of text. Filler sen-
+  2	117 tence number 61 keeps the paragraph long
+  3	66 Filler sentence number 28 keeps the para- 118 enough to wrap across several lines of text.
+  4	67 graph long enough to wrap across several lines 119 Filler sentence number 62 keeps the para-
+  5	68 of text. Filler sentence number 29 keeps the 120 graph long enough to wrap across several lines
+  6	69 paragraph long enough to wrap across several 121 of text. Filler sentence number 63 keeps the
+  7	70 lines of text. Delta target sentence sits in the 122 paragraph long enough to wrap across several
+  8	71 left column. Filler sentence number 30 keeps 123 lines of text. Epsilon target sentence sits
+  9	72 the paragraph long enough to wrap across 124 in the right column. Filler sentence number
+ 10	73 several lines of text. Filler sentence number 125 64 keeps the paragraph long enough to wrap
+ 11	74 31 keeps the paragraph long enough to wrap 126 across several lines of text. Filler sentence
+ 12	75 across several lines of text. Filler sentence 127 number 65 keeps the paragraph long enough
+ 13	76 number 32 keeps the paragraph long enough 128 to wrap across several lines of text. Filler sen-
+ 14	77 to wrap across several lines of text. Filler sen- 129 tence number 66 keeps the paragraph long
+ 15	78 tence number 33 keeps the paragraph long 130 enough to wrap across several lines of text.
+ 16	79 enough to wrap across several lines of text. 131 Filler sentence number 67 keeps the para-
+ 17	80 Filler sentence number 34 keeps the para- 132 graph long enough to wrap across several lines
+ 18	81 graph long enough to wrap across several lines 133 of text. Filler sentence number 68 keeps the
+ 19	82 of text. Filler sentence number 35 keeps the 134 paragraph long enough to wrap across several
+ 20	83 paragraph long enough to wrap across several 135 lines of text. Filler sentence number 69 keeps
+ 21	84 lines of text. Filler sentence number 36 keeps 136 the paragraph long enough to wrap across
+ 22	85 the paragraph long enough to wrap across 137 several lines of text. Filler sentence number
+ 23	86 several lines of text. Filler sentence number 138 70 keeps the paragraph long enough to wrap
+ 24	87 37 keeps the paragraph long enough to wrap 139 across several lines of text. Filler sentence
+ 25	88 across several lines of text. Filler sentence 140 number 71 keeps the paragraph long enough
+ 26	89 number 38 keeps the paragraph long enough 141 to wrap across several lines of text. Filler sen-
+ 27	90 to wrap across several lines of text. Filler sen- 142 tence number 72 keeps the paragraph long
+ 28	91 tence number 39 keeps the paragraph long 143 enough to wrap across several lines of text.
+ 29	92 enough to wrap across several lines of text. 144 Filler sentence number 73 keeps the para-
+ 30	93 Filler sentence number 40 keeps the para- 145 graph long enough to wrap across several lines
+ 31	94 graph long enough to wrap across several lines 146 of text.
+ 32	95 of text. Filler sentence number 41 keeps the
+ 33	96 paragraph long enough to wrap across several
+ 34	97 lines of text. Filler sentence number 42 keeps
+ 35	98 the paragraph long enough to wrap across
+ 36	99 several lines of text. Filler sentence number
+ 37	100 43 keeps the paragraph long enough to wrap
+ 38	101 across several lines of text. Filler sentence
+ 39	102 number 44 keeps the paragraph long enough
+ 40	103 to wrap across several lines of text. Filler sen-
+ 41	104 tence number 45 keeps the paragraph long
+ 42	105 enough to wrap across several lines of text.
+ 43	106 Filler sentence number 46 keeps the para-
+ 44	107 graph long enough to wrap across several lines
+ 45	108 of text. Filler sentence number 47 keeps the
+ 46	109 paragraph long enough to wrap across several
+ 47	110 lines of text. Filler sentence number 48 keeps
+ 48	111 the paragraph long enough to wrap across
+ 49	112 several lines of text. Filler sentence number
+ 50	113 49 keeps the paragraph long enough to wrap
+ 51	114 across several lines of text. Filler sentence
+ 52	115 number 60 keeps the paragraph long enough
+ 53	3
+
+## page 4 (595x842, 53 lines)
+  1	147 Page four 198 graph long enough to wrap across several lines
+  2	199 of text. Filler sentence number 117 keeps
+  3	148 Filler sentence number 84 keeps the para- 200 the paragraph long enough to wrap across
+  4	149 graph long enough to wrap across several lines 201 several lines of text. Filler sentence num-
+  5	150 of text. Filler sentence number 85 keeps the 202 ber 118 keeps the paragraph long enough to
+  6	151 paragraph long enough to wrap across several 203 wrap across several lines of text. Filler sen-
+  7	152 lines of text. Zeta target sentence sits in the 204 tence number 119 keeps the paragraph long
+  8	153 left column. Filler sentence number 86 keeps 205 enough to wrap across several lines of text.
+  9	154 the paragraph long enough to wrap across 206 Eta target sentence sits in the right column.
+ 10	155 several lines of text. Filler sentence number 207 Filler sentence number 120 keeps the para-
+ 11	156 87 keeps the paragraph long enough to wrap 208 graph long enough to wrap across several lines
+ 12	157 across several lines of text. Filler sentence 209 of text. Filler sentence number 121 keeps
+ 13	158 number 88 keeps the paragraph long enough 210 the paragraph long enough to wrap across
+ 14	159 to wrap across several lines of text. Filler sen- 211 several lines of text. Filler sentence number
+ 15	160 tence number 89 keeps the paragraph long 212 122 keeps the paragraph long enough to wrap
+ 16	161 enough to wrap across several lines of text. 213 across several lines of text. Filler sentence
+ 17	162 Filler sentence number 90 keeps the para- 214 number 123 keeps the paragraph long enough
+ 18	163 graph long enough to wrap across several lines 215 to wrap across several lines of text. Filler sen-
+ 19	164 of text. Filler sentence number 91 keeps the 216 tence number 124 keeps the paragraph long
+ 20	165 paragraph long enough to wrap across several 217 enough to wrap across several lines of text.
+ 21	166 lines of text. Filler sentence number 92 keeps 218 Filler sentence number 125 keeps the para-
+ 22	167 the paragraph long enough to wrap across 219 graph long enough to wrap across several lines
+ 23	168 several lines of text. Filler sentence number 220 of text. Filler sentence number 126 keeps
+ 24	169 93 keeps the paragraph long enough to wrap 221 the paragraph long enough to wrap across
+ 25	170 across several lines of text. Filler sentence 222 several lines of text. Filler sentence number
+ 26	171 number 94 keeps the paragraph long enough 223 127 keeps the paragraph long enough to wrap
+ 27	172 to wrap across several lines of text. Filler sen- 224 across several lines of text. Filler sentence
+ 28	173 tence number 95 keeps the paragraph long 225 number 128 keeps the paragraph long enough
+ 29	174 enough to wrap across several lines of text. 226 to wrap across several lines of text. Filler sen-
+ 30	175 Filler sentence number 96 keeps the para- 227 tence number 129 keeps the paragraph long
+ 31	176 graph long enough to wrap across several lines 228 enough to wrap across several lines of text.
+ 32	177 of text. Filler sentence number 97 keeps the
+ 33	178 paragraph long enough to wrap across several
+ 34	179 lines of text. Filler sentence number 98 keeps
+ 35	180 the paragraph long enough to wrap across
+ 36	181 several lines of text. Filler sentence number
+ 37	182 99 keeps the paragraph long enough to wrap
+ 38	183 across several lines of text. Filler sentence
+ 39	184 number 100 keeps the paragraph long enough
+ 40	185 to wrap across several lines of text. Filler sen-
+ 41	186 tence number 101 keeps the paragraph long
+ 42	187 enough to wrap across several lines of text.
+ 43	188 Filler sentence number 102 keeps the para-
+ 44	189 graph long enough to wrap across several lines
+ 45	190 of text. Filler sentence number 103 keeps
+ 46	191 the paragraph long enough to wrap across
+ 47	192 several lines of text. Filler sentence num-
+ 48	193 ber 104 keeps the paragraph long enough to
+ 49	194 wrap across several lines of text. Filler sen-
+ 50	195 tence number 105 keeps the paragraph long
+ 51	196 enough to wrap across several lines of text.
+ 52	197 Filler sentence number 116 keeps the para-
+ 53	4
