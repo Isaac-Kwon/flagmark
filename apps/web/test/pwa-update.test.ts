@@ -167,11 +167,12 @@ describe("release identity (version · build · deploy time)", () => {
   it("takes the commit from GITHUB_SHA, else from git; never a non-SHA value", () => {
     const sha = "0123456789abcdef0123456789abcdef01234567";
     expect(gitCommit(sha.toUpperCase())).toBe(sha);
-    // Fallback: this checkout's HEAD.
-    expect(gitCommit(undefined)).toMatch(/^[0-9a-f]{40}$/);
+    // Fallback: this checkout's HEAD. Pass "" (not undefined): undefined would pick up the default
+    // parameter, process.env.GITHUB_SHA, which CI always sets.
+    expect(gitCommit("")).toMatch(/^[0-9a-f]{40}$/);
     expect(gitCommit("not-a-sha")).toMatch(/^[0-9a-f]{40}$/);
     // Outside any repository: unknown.
-    expect(gitCommit(undefined, mkdtempSync(join(tmpdir(), "no-git-")))).toBe("");
+    expect(gitCommit("", mkdtempSync(join(tmpdir(), "no-git-")))).toBe("");
   });
   it("formats deploy times in local time, keeps date-only values", () => {
     const iso = "2026-12-01T05:03Z";
