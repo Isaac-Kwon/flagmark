@@ -195,3 +195,67 @@ test("with three panes the sidebar is right of the full view", async ({ page }) 
   expect(side.x).toBeGreaterThanOrEqual(full.x + full.width - 1);
   expect(Math.abs(side.x + side.width - 1500)).toBeLessThanOrEqual(1);
 });
+
+test("separate window only: nothing AI in the editor; the panel window opens from the menu and for new tasks; Back to the notes pane returns to the dock", async ({ page, context }) => {
+  await openFixture(page, "en-lineno.pdf");
+  await expect(dock(page)).toHaveAttribute("data-state", "closed");
+
+  // Choosing it opens the panel window right away; the editor window keeps no dock, notice or strip.
+  let popup = context.waitForEvent("page");
+  await runMenu(page, "ai", "ai.panelPlace.window");
+  let win = await popup;
+  await win.waitForLoadState();
+  await expect(win.getByTestId("ai-panel-window")).toBeVisible();
+  await expect(dock(page)).toHaveCount(0);
+  await expect(sidebar(page)).toHaveCount(0);
+  expect(await stored(page)).toMatchObject({ place: "window" });
+
+  // With the window closed, a new task opens it again and its card shows there only.
+  await win.close();
+  await ta(page).fill(NOTE);
+  await ta(page).focus();
+  await page.keyboard.press("Control+End");
+  popup = context.waitForEvent("page");
+  await runMenu(page, "ai", "ai.polish");
+  win = await popup;
+  await win.waitForLoadState();
+  const mirrored = win.locator('[data-testid="ai-job"][data-kind="polish"]');
+  await expect(mirrored).toHaveAttribute("data-status", "done", { timeout: 15_000 });
+  await expect(dock(page)).toHaveCount(0);
+  await expect(page.getByTestId("ai-strip-row")).toHaveCount(0);
+
+  // Survives a reload: still nothing in the editor window.
+  await win.close();
+  await page.reload();
+  await openFixture(page, "en-lineno.pdf", { goto: false });
+  await expect(page.locator(".pane--notes")).toBeVisible();
+  await expect(dock(page)).toHaveCount(0);
+
+  // Alt+I opens the panel window.
+  popup = context.waitForEvent("page");
+  await ta(page).focus();
+  await page.keyboard.press("Alt+I");
+  win = await popup;
+  await win.waitForLoadState();
+  await expect(win.getByTestId("ai-panel-window")).toBeVisible();
+
+  // "Back to the notes pane" leaves this mode: the dock opens under the notes.
+  await win.getByTestId("ai-panel-dockback").click();
+  await expect(dock(page)).toHaveAttribute("data-state", "open", { timeout: 15_000 });
+  expect(await stored(page)).toMatchObject({ place: "bottom", open: true });
+});
+
+test("the AI settings modal offers separate window only", async ({ page, context }) => {
+  await openFixture(page, "en-lineno.pdf");
+  await runMenu(page, "ai", "ai.settings");
+  const only = page.getByTestId("ai-settings-place-window");
+  const popup = context.waitForEvent("page");
+  await only.check();
+  await popup;
+  await expect(only).toBeChecked();
+  await expect(page.getByTestId("ai-settings-place-window-hint")).toBeVisible();
+  await expect(dock(page)).toHaveCount(0);
+  await page.getByTestId("ai-settings-place-bottom").check();
+  await expect(page.getByTestId("ai-settings-place-window-hint")).toHaveCount(0);
+  await expect(dock(page)).toHaveAttribute("data-state", "open");
+});

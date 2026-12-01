@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.9.0",
+    "date": "2026-12-02",
+    "en": "The AI panel can stay out of the editor entirely: choose “AI panel in a separate window only” in the AI menu (or “Separate window only” in AI settings). The editor window then shows no AI panel, notice or result rows; the panel opens in its own window when you start an AI task or press Alt+I. “Back to the notes pane” in that window switches back to the panel under the notes.",
+    "ko": "AI 패널을 편집기에서 아예 보이지 않게 할 수 있습니다. AI 메뉴의 “AI 패널을 별도 창에서만 보기”(또는 AI 설정의 “별도 창에서만”)를 고르면 편집기 창에는 AI 패널, 안내 줄, 결과 줄이 나오지 않고, AI 작업을 시작하거나 Alt+I를 누르면 패널이 별도 창으로 열립니다. 그 창의 “노트 창으로 되돌리기”를 누르면 메모 아래 패널로 돌아갑니다."
+  },
+  {
     "version": "0.8.0",
     "date": "2026-12-02",
     "en": "The AI panel can sit on the right as a sidebar (AI menu, AI settings, or the panel's own button) as well as under the notes. AI results whose quote is not on the page they name are no longer dropped: Suggest moves them to the page where the quote is (and says so) or lists them with the AI's own text to add as a page comment; Check finds quotes that moved to another page in a new edition and checks them there.",

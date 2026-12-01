@@ -3,7 +3,7 @@
 // in a resizable area (drag the top edge, or arrow keys on it). Open state and height: panelState.ts.
 // Hidden when AI is not set up and there are no jobs; while the panel has its own window, only a one-line
 // notice remains. With the panel placed at the right (AiSidebar.tsx) only the result strip is left here, while
-// the sidebar is hidden.
+// the sidebar is hidden. With "separate window only" nothing at all shows here.
 import { useEffect, useRef } from "preact/hooks";
 import { t } from "../../app/i18n";
 import { Icon } from "../../app/Icon";
@@ -45,6 +45,8 @@ export function AiDock() {
   }, [hasJobs]);
 
   if (!aiConfigured.value && !hasJobs) return null;
+  // The panel may only show in its own window: no dock, notice or result strip in this window.
+  if (panelPlace.value === "window") return null;
 
   if (panelWindowOpen.value) {
     return (

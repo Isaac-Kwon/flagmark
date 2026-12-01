@@ -14,6 +14,10 @@ describe("AI panel state (pdf-reviewer:ai-dock)", () => {
     expect(parseDockState(JSON.stringify({ open: false, height: 200, place: "side", width: 420.4 }))).toEqual({ open: false, height: 200, place: "side", width: 420 });
   });
 
+  it("reads the separate-window-only placement", () => {
+    expect(parseDockState(JSON.stringify({ open: true, height: 200, place: "window", width: 400 })).place).toBe("window");
+  });
+
   it("clamps sizes and ignores junk field by field", () => {
     expect(parseDockState(JSON.stringify({ open: "yes", height: 5, place: "left", width: 10 }))).toEqual({
       open: false,

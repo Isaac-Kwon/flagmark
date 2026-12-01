@@ -69,6 +69,12 @@ export function openAiPanelWindow(): void {
   }
 }
 
+let onDockBack: (() => void) | null = null;
+/** Owner window: what else to do when the panel window asks to go back under the notes (panelState.ts). */
+export function setDockBackHandler(fn: () => void): void {
+  onDockBack = fn;
+}
+
 /** Panel window: put the panel back under the notes and close this window. */
 export function dockBack(): void {
   post({ type: "dock" });
@@ -96,8 +102,11 @@ function onOwnerMessage(m: Msg): void {
       return;
     }
     case "panel-bye":
+      panelWindowOpen.value = false;
+      return;
     case "dock":
       panelWindowOpen.value = false;
+      onDockBack?.();
       return;
     case "act":
       if (m.to === windowId) void dispatchLocal(m.jobId, m.action);

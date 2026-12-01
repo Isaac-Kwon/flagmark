@@ -1,7 +1,7 @@
 // Body of the AI settings modal (docs/LLM.md A.1–A.3): providers, default AI, quick access, add/edit form.
 import { useState } from "preact/hooks";
 import { t } from "../app/i18n";
-import { Icon } from "../app/Icon";
+import { Icon, type IconName } from "../app/Icon";
 import { choiceDialog } from "../notes/dialog";
 import { AiError, listModels } from "./client";
 import {
@@ -18,7 +18,7 @@ import {
 } from "./config";
 import { aiConfig, hasKey, removeProvider, saveProvider, setDefaultProvider, setQuickAccess, shellAi, usableProviders } from "./store";
 import { AiTaskSettings } from "./AiTaskSettings";
-import { dockPlace, setPanelPlace, sideAllowed, type AiPanelPlace } from "./panel/panelState";
+import { dockPlace, setPanelPlace, sideAllowed, windowAllowed, type AiPanelPlace } from "./panel/panelState";
 import { AiErrorView } from "./ui";
 import "./ai.css";
 
@@ -32,6 +32,14 @@ interface Draft {
 }
 
 type Probe = { kind: "ok"; n: number } | { kind: "error"; error: AiError } | { kind: "busy" } | null;
+
+const PLACE_ICON: Record<AiPanelPlace, IconName> = { bottom: "panel-bottom", side: "panel-right", window: "pop-out" };
+
+function placeLabel(place: AiPanelPlace): string {
+  if (place === "side") return t("ai.set.placeSide", "On the right");
+  if (place === "window") return t("ai.set.placeWindow", "Separate window only");
+  return t("ai.set.placeBottom", "Under the notes");
+}
 
 function toAiError(e: unknown): AiError {
   return e instanceof AiError ? e : new AiError("badResponse", String((e as Error)?.message ?? e));
@@ -214,14 +222,14 @@ export function AiSettingsBody() {
 
       <AiTaskSettings />
 
-      {/* Where the AI panel sits (docs/LLM.md A.6); phones and the iPad portrait layout always use the dock. */}
-      {sideAllowed.value && (
+      {/* Where the AI panel sits (docs/LLM.md A.6); phones always use the dock, iPad portrait has no sidebar. */}
+      {windowAllowed.value && (
         <div class="ai-set-place">
           <p class="set-label" id="ai-set-place-label">
             {t("ai.set.placeHeading", "AI panel position")}
           </p>
           <div class="seg" role="radiogroup" aria-labelledby="ai-set-place-label" data-testid="ai-set-place">
-            {(["bottom", "side"] as AiPanelPlace[]).map((place) => (
+            {(sideAllowed.value ? (["bottom", "side", "window"] as AiPanelPlace[]) : (["bottom", "window"] as AiPanelPlace[])).map((place) => (
               <label class="seg-opt" key={place}>
                 <input
                   type="radio"
@@ -231,11 +239,19 @@ export function AiSettingsBody() {
                   checked={dockPlace.value === place}
                   onChange={() => setPanelPlace(place)}
                 />
-                <Icon name={place === "side" ? "panel-right" : "panel-bottom"} size="sm" />
-                {place === "side" ? t("ai.set.placeSide", "On the right") : t("ai.set.placeBottom", "Under the notes")}
+                <Icon name={PLACE_ICON[place]} size="sm" />
+                {placeLabel(place)}
               </label>
             ))}
           </div>
+          {dockPlace.value === "window" && (
+            <p class="set-hint" data-testid="ai-settings-place-window-hint">
+              {t(
+                "ai.set.placeWindowHint",
+                "The AI panel never shows in the editor. It opens in its own window when you start an AI task or choose Show AI panel (Alt+I).",
+              )}
+            </p>
+          )}
         </div>
       )}
 
