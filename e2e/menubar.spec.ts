@@ -199,8 +199,9 @@ test.describe("iPhone", () => {
     const sheet = page.getByRole("menu", { name: "Menu" });
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('[data-cmd="file.open"]')).toBeVisible();
-    // Hidden on phones (§2.3): area selection, formatted mode, pane windows.
-    await expect(sheet.locator('[data-cmd="edit.areaQuote"], [data-cmd="view.formatted"], [data-cmd="view.detachPdf"]')).toHaveCount(0);
+    // Hidden on phones (§2.3): formatted mode, pane windows. Area quote is offered.
+    await expect(sheet.locator('[data-cmd="edit.areaQuote"]')).toBeVisible();
+    await expect(sheet.locator('[data-cmd="view.formatted"], [data-cmd="view.detachPdf"]')).toHaveCount(0);
     await sheet.locator('[data-cmd="help.about"]').click();
     await expect(page.getByRole("dialog", { name: /About PDF Reviewer/ })).toBeVisible();
   });

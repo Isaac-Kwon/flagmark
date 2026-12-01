@@ -95,12 +95,20 @@ test("text-less page: area + empty fence, Quote button hidden", async ({ page })
   expect(Math.abs(m[3] - 60)).toBeLessThanOrEqual(2);
 });
 
-// iPhone: no area selection (§2.3).
+// iPhone: an icon-only area button floats over the PDF; a drag on the page quotes the area.
 const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
 test.describe("iPhone", () => {
   test.use({ ...iphone });
-  test("no area button", async ({ page }) => {
+  test("floating area button quotes a dragged area", async ({ page }) => {
     await open(page, KO);
-    await expect(page.getByTestId("area-mode")).toHaveCount(0);
+    const btn = page.locator(".prAreaBar").getByTestId("area-mode");
+    await expect(btn).toBeVisible();
+    await expect(btn).toBeEnabled();
+    await btn.click();
+    await expect(btn).toHaveAttribute("aria-pressed", "true");
+    const box = (await page.locator('.page[data-page-number="1"]').boundingBox())!;
+    await drag(page, box.x + box.width * 0.1, box.y + box.height * 0.15, box.x + box.width * 0.9, box.y + box.height * 0.3);
+    await expect(page.locator("textarea.notes-editor")).toHaveValue(/area \d+,\d+,\d+,\d+\n```\n\S/);
+    await expect(btn).toHaveAttribute("aria-pressed", "false");
   });
 });

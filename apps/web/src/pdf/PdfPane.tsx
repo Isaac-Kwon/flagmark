@@ -161,8 +161,6 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
   const [quotePos, setQuotePos] = useState<QuoteButtonPos | null>(null);
   const [pageHasText, setPageHasText] = useState(true);
   const coarse = isCoarsePointer() || isPhone.peek();
-  // Area selection (§4.6) is not offered on phones (§2.3).
-  const areaAvailable = !isPhone.value;
   const [areaMode, setAreaMode] = useState(false);
 
   // ---- load the document -----------------------------------------------------------------------
@@ -236,7 +234,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
       outlineOpen,
       setOutlineOpen,
       areaMode,
-      setAreaMode: (on: boolean) => setAreaMode(on && !isPhone.peek()),
+      setAreaMode,
       canQuote: () => !!containerRef.current && !!textLayerSelectionRange(containerRef.current),
       quote: () => {
         if (!containerRef.current) return;
@@ -304,7 +302,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
         return;
       }
       const areaKey = e.altKey ? e.code === "KeyA" : isLetterKey(e, "a");
-      if (areaKey && !e.defaultPrevented && !isPhone.peek()) {
+      if (areaKey && !e.defaultPrevented) {
         if (!e.altKey && isEditable(document.activeElement)) return;
         e.preventDefault();
         setAreaMode((on) => !on);
@@ -365,7 +363,8 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
       disabled={!ready}
       label={t("pdf.area", "Area selection")}
       title={t("pdf.area.title", "Area selection (A)")}
-      text={coarse ? t("pdf.area", "Area selection") : undefined}
+      // Phone: icon only, so the floating button stays clear of the centred Quote button.
+      text={coarse && !isPhone.value ? t("pdf.area", "Area selection") : undefined}
       onClick={() => setAreaMode((on) => !on)}
     />
   );
@@ -502,7 +501,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
             label={t("pdf.lineNumbers", "Line numbers")}
             onClick={() => (lineOverlayEnabled.value = !overlayOn)}
           />
-          {areaAvailable && !coarse && areaButton}
+          {!coarse && areaButton}
         </span>
 
         <span class="detach-slot tb-group">
@@ -536,7 +535,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
               text={t("pdf.lineNumbers", "Line numbers")}
               onClick={() => (lineOverlayEnabled.value = !overlayOn)}
             />
-            {areaAvailable && !coarse && (
+            {!coarse && (
               <MenuItem
                 class="prMenuB"
                 icon="scan"
@@ -605,8 +604,9 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
               {t("pdf.noText", "This page has no text: page notes only, or use area selection")}
             </span>
           )}
-          {areaAvailable && coarse && <div class="prAreaBar">{areaButton}</div>}
-          {areaAvailable && areaMode && containerRef.current && (
+          {/* Touch (iPad, phone): the area button floats over the PDF instead of sitting in the toolbar. */}
+          {coarse && <div class="prAreaBar">{areaButton}</div>}
+          {areaMode && containerRef.current && (
             <AreaLayer
               container={containerRef.current}
               onCancel={() => setAreaMode(false)}

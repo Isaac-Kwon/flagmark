@@ -143,9 +143,9 @@ test.describe("iPhone 15 (phone layout)", () => {
     await page.getByRole("button", { name: "Make the notes sheet larger" }).click();
     await expect(s).toHaveAttribute("data-snap", "half");
 
-    // No pane detach, no area selection on the phone (§2.2, §2.3).
+    // No pane detach on the phone (§2.2); area selection is a floating button over the PDF.
     await expect(page.locator(".detach-btn:visible")).toHaveCount(0);
-    await expect(page.getByTestId("area-mode")).toHaveCount(0);
+    await expect(page.locator(".prAreaBar").getByTestId("area-mode")).toBeVisible();
     // Line numbers default to off on phone.
     await expect(page.locator(".prLineNums")).toHaveCount(0);
   });

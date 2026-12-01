@@ -57,8 +57,6 @@ export function registerPdfMenu(): void {
     id: "edit.areaQuote",
     label: () => t("menu.areaQuote", "Area quote"),
     shortcut: SHORTCUTS.area,
-    // Area selection is not offered on phones (§2.3).
-    visible: () => !isPhone.value,
     enabled: ready,
     checked: () => !!api()?.areaMode,
     run: () => {

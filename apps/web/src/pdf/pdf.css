@@ -270,7 +270,7 @@
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   pointer-events: none;
 }
-/* Touch tablets (iPad): mode button in a floating bar over the PDF. */
+/* Touch devices (iPad, phone): mode button in a floating bar over the PDF. */
 .prAreaBar {
   position: absolute;
   left: var(--space-3);
@@ -298,3 +298,6 @@
 /* The Quote button sits at the bottom of the PDF area (which ends at the top of the notes sheet), clear of
    the iOS selection menu. */
 .app--phone .prQuoteBtn--fixed { bottom: 12px; }
+/* Phone: icon-only square button at the same height, left of the centred Quote button. */
+.app--phone .prAreaBar { bottom: 12px; padding: 4px; }
+.app--phone .prAreaBar .btn { min-width: var(--target-touch); padding: 0; justify-content: center; }
