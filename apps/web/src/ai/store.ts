@@ -165,6 +165,13 @@ export function setTranslateTargets(codes: readonly string[]): void {
   persist({ ...aiConfig.peek(), translateTargets: cleanTranslateTargets(codes) });
 }
 
+/** Ask / Explain may search and read the document through tools (docs/LLM.md A.7). */
+export const exploreEnabled = computed(() => aiConfig.value.explore);
+
+export function setExplore(on: boolean): void {
+  persist({ ...aiConfig.peek(), explore: on });
+}
+
 export function setQuickAccess(changes: Partial<AiQuickAccess>): void {
   const cfg = aiConfig.peek();
   persist({ ...cfg, quickAccess: { ...cfg.quickAccess, ...changes } });

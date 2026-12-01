@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.10.0",
+    "date": "2026-12-02",
+    "en": "Ask and Explain can look through the whole document (AI settings ▸ AI per task ▸ “Let Ask and Explain look through the document”, off by default). The AI then searches the PDF text and reads other pages — definitions, equations, figures, earlier sections — before it answers. The task card lists what it searched and read, its citations like [p.5 L12] go to that page, and citations of lines it never read are marked so you can check them. AIs that cannot use tools answer from the page around the quote as before.",
+    "ko": "질문과 설명이 문서 전체를 살펴볼 수 있습니다(AI 설정 ▸ AI per task ▸ “질문과 설명이 문서를 살펴보도록 허용”, 기본은 꺼짐). 켜면 AI가 답하기 전에 PDF 텍스트를 검색하고 정의, 수식, 그림, 앞 절 같은 다른 페이지를 읽습니다. 작업 카드에 무엇을 검색하고 읽었는지 나오고, [p.5 L12] 같은 근거는 누르면 그 페이지로 가며, AI가 읽지 않은 줄을 가리키는 근거는 따로 표시되어 직접 확인할 수 있습니다. 도구를 쓸 수 없는 AI는 예전처럼 인용 주변 페이지로 답합니다."
+  },
+  {
     "version": "0.9.0",
     "date": "2026-12-02",
     "en": "The AI panel can stay out of the editor entirely: choose “AI panel in a separate window only” in the AI menu (or “Separate window only” in AI settings). The editor window then shows no AI panel, notice or result rows; the panel opens in its own window when you start an AI task or press Alt+I. “Back to the notes pane” in that window switches back to the panel under the notes.",

@@ -59,7 +59,8 @@ export class AiError extends Error {
   }
 }
 
-const clean = (m: string) => redactSecrets(m, knownSecrets());
+/** Mask every known API key in a message (errors, transcripts). */
+export const clean = (m: string) => redactSecrets(m, knownSecrets());
 
 export function isAbort(e: unknown): boolean {
   return (e instanceof AiError && e.kind === "aborted") || (e instanceof DOMException && e.name === "AbortError") || (e as Error)?.name === "AbortError";
@@ -103,7 +104,7 @@ type AnthropicModule = typeof import("@anthropic-ai/sdk");
 let sdk: Promise<AnthropicModule> | null = null;
 const loadSdk = () => (sdk ??= import("@anthropic-ai/sdk"));
 
-async function anthropicClient(p: AiProvider) {
+export async function anthropicClient(p: AiProvider) {
   const { default: Anthropic } = await loadSdk();
   return new Anthropic({
     apiKey: keyForRequest(p),
@@ -114,7 +115,7 @@ async function anthropicClient(p: AiProvider) {
   });
 }
 
-async function mapAnthropicError(e: unknown): Promise<AiError> {
+export async function mapAnthropicError(e: unknown): Promise<AiError> {
   if (e instanceof AiError) return e;
   const { default: Anthropic } = await loadSdk();
   if (e instanceof Anthropic.APIUserAbortError || isAbort(e)) return new AiError("aborted", "Cancelled");
@@ -183,13 +184,13 @@ async function chatAnthropic(req: ChatRequest): Promise<ChatResult> {
 // ---------------------------------------------------------------------------
 // OpenAI-compatible
 
-function openaiHeaders(p: AiProvider): Record<string, string> {
+export function openaiHeaders(p: AiProvider): Record<string, string> {
   const h: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream, application/json" };
   if (hasKey(p)) h.Authorization = `Bearer ${keyForRequest(p)}`;
   return h;
 }
 
-async function errorFromResponse(res: Response): Promise<AiError> {
+export async function errorFromResponse(res: Response): Promise<AiError> {
   let detail = `${res.status} ${res.statusText}`.trim();
   try {
     const body = await res.text();
@@ -208,17 +209,46 @@ async function errorFromResponse(res: Response): Promise<AiError> {
 }
 
 /** fetch() itself failed: offline, wrong address, or (in a browser) CORS / mixed content / local-network block. */
-function networkError(e: unknown): AiError {
+export function networkError(e: unknown): AiError {
   if (isAbort(e)) return new AiError("aborted", "Cancelled");
   return new AiError("network", clean(String((e as Error)?.message ?? e)));
 }
 
-/** Parse an SSE stream of chat.completion.chunk objects. Exported for tests. */
+/** A tool call as an OpenAI-compatible server sent it. `id` is "" when the server sent none. */
+export interface OpenAiToolCall {
+  id: string;
+  name: string;
+  /** JSON text of the arguments, unparsed (objects some servers send are stringified). */
+  arguments: string;
+}
+
+/** One `delta.tool_calls[]` entry (or a whole call from servers that send it in one chunk). */
+type ToolCallDelta = {
+  index?: number;
+  id?: string | null;
+  type?: string;
+  function?: { name?: string | null; arguments?: string | Record<string, unknown> | null };
+};
+
+const isCompleteJson = (s: string) => {
+  if (!s.trim()) return false;
+  try {
+    JSON.parse(s);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Parse an SSE stream of chat.completion.chunk objects. Exported for tests. `toolCalls` is set only when the stream
+ * carried tool calls (`delta.tool_calls`, assembled by index; arguments arrive as string fragments).
+ */
 export async function readOpenAiStream(
   body: ReadableStream<Uint8Array>,
   onText?: (t: string) => void,
   onThinking?: (t: string) => void,
-): Promise<{ text: string; finish: string | null; model: string; usage: ChatResult["usage"]; reasoning: string }> {
+): Promise<{ text: string; finish: string | null; model: string; usage: ChatResult["usage"]; reasoning: string; toolCalls?: OpenAiToolCall[] }> {
   const reader = body.getReader();
   const dec = new TextDecoder();
   let buf = "";
@@ -230,6 +260,30 @@ export async function readOpenAiStream(
   let reasoning = "";
   /** Raw content (may start with a <think> block, split off before it is shown or returned). */
   let raw = "";
+  const calls: OpenAiToolCall[] = [];
+  /** Stream index → position in `calls`. */
+  const slotOf = new Map<number, number>();
+  const addToolDelta = (d: ToolCallDelta, pos: number) => {
+    if (!d || typeof d !== "object") return;
+    const fn = d.function ?? {};
+    const idx = typeof d.index === "number" ? d.index : pos;
+    const at = slotOf.get(idx);
+    const cur = at === undefined ? undefined : calls[at];
+    // A new call at an index already in use: some servers (Ollama) send each whole call in its own chunk and number
+    // every chunk's calls from 0. Recognised by a different id, or (no id) a name after complete arguments.
+    const fresh = !cur || (!!d.id && !!cur.id && d.id !== cur.id) || (!d.id && !!fn.name && !!cur.name && isCompleteJson(cur.arguments));
+    let call = cur;
+    if (fresh || !call) {
+      call = { id: "", name: "", arguments: "" };
+      slotOf.set(idx, calls.push(call) - 1);
+    }
+    if (d.id) call.id = d.id;
+    // Names come whole (some servers repeat them on every chunk): set, never append.
+    if (fn.name && !call.name) call.name = fn.name;
+    if (typeof fn.arguments === "string") call.arguments += fn.arguments;
+    else if (fn.arguments && typeof fn.arguments === "object") call.arguments = JSON.stringify(fn.arguments);
+  };
+  const result = () => ({ text, finish, model, usage, reasoning: reasoning || splitThink(raw).thinking, ...(calls.length ? { toolCalls: calls } : {}) });
   const emit = () => {
     const s = splitThink(raw);
     text = s.answer;
@@ -244,7 +298,10 @@ export async function readOpenAiStream(
     if (data === "[DONE]") return true;
     let j: {
       model?: string;
-      choices?: Array<{ delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null }; finish_reason?: string | null }>;
+      choices?: Array<{
+        delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null; tool_calls?: ToolCallDelta[] | null };
+        finish_reason?: string | null;
+      }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
       error?: { message?: string } | string;
     };
@@ -265,6 +322,8 @@ export async function readOpenAiStream(
       raw += c.delta.content;
       emit();
     }
+    const tcs = c?.delta?.tool_calls;
+    if (Array.isArray(tcs)) tcs.forEach(addToolDelta);
     if (c?.finish_reason) finish = c.finish_reason;
     if (j.usage) usage = { input: j.usage.prompt_tokens ?? 0, output: j.usage.completion_tokens ?? 0 };
     return false;
@@ -279,13 +338,13 @@ export async function readOpenAiStream(
       buf = buf.slice(nl + 1);
       if (handle(line)) {
         void reader.cancel().catch(() => {});
-        return { text, finish, model, usage, reasoning: reasoning || splitThink(raw).thinking };
+        return result();
       }
     }
   }
   buf += dec.decode();
   if (buf) handle(buf);
-  return { text, finish, model, usage, reasoning: reasoning || splitThink(raw).thinking };
+  return result();
 }
 
 async function chatOpenAi(req: ChatRequest, withFormat = true): Promise<ChatResult> {
@@ -343,7 +402,8 @@ async function chatOpenAi(req: ChatRequest, withFormat = true): Promise<ChatResu
 
 // ---------------------------------------------------------------------------
 
-function checkConfig(p: AiProvider): void {
+/** Throws AiError("config") when the provider cannot serve requests. */
+export function checkConfig(p: AiProvider): void {
   if (!p.baseUrl) throw new AiError("config", "No server address");
   if (!p.model) throw new AiError("config", "No model selected");
   if (p.adapter === "anthropic" && !hasKey(p)) throw new AiError("config", "No API key");

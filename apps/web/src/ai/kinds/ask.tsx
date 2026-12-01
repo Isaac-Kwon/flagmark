@@ -7,10 +7,18 @@ import { lang, t } from "../../app/i18n";
 import { openDialog } from "../../notes/dialog";
 import { getEditor, goToPage } from "../../notes/controller";
 import { chat } from "../client";
-import { appendToNote, contextAround, insertInNote } from "../docText";
+import type { AiProvider } from "../config";
+import { appendToNote, contextAround, insertInNote, numPages, pageLines, pdfTextAvailable } from "../docText";
 import { suggestionBlock } from "../draft";
 import type { QuoteTarget } from "../entry";
-import { enqueue, registerJobKind, type JobKindDef } from "../jobs";
+import { enqueue, registerJobKind, type JobKindDef, type RunCtl } from "../jobs";
+import { DEFAULT_BUDGET, LOCAL_BUDGET, openConversation, runAgent } from "../agent";
+import { browserDocSource } from "../agent/browserSource";
+import { docTools } from "../agent/docTools";
+import { toolsUnsupported } from "../agent/openai";
+import { contextEvidence, exploreInstructions } from "../agent/prompt";
+import type { AgentStep, Shown } from "../agent/types";
+import { exploreEnabled } from "../store";
 import { LANGUAGE_NAMES_EN, askPrompt, cleanPlainAnswer, commentAt, quoteBlockAt, type AskPreset } from "../tasks";
 import { ProviderSelect, SentPreview, chooseProvider, useProviderChoice } from "../ui";
 import { excerpt } from "./polish";
@@ -27,6 +35,17 @@ export interface AskData {
   inserted: boolean;
   /** Rejected in the editor or put away from the result strip (the job stays in the panel). */
   rejected?: boolean;
+  /** The AI may search and read the document through tools (setting at the time it was asked; docs/LLM.md A.7). */
+  explore?: boolean;
+  /** Tool calls so far (exploring). */
+  steps?: AgentStep[];
+  /** Document lines the AI saw: the given context and every tool result (checks the answer's citations). */
+  evidence?: Shown[];
+  numPages?: number;
+  /** The reading limit ran out and the AI had to answer. */
+  budgetHit?: boolean;
+  /** The provider can't use tools: answered from the page around the quote instead. */
+  exploreFallback?: boolean;
 }
 
 type Target = Pick<AskData, "page" | "cursor" | "quote" | "lines">;
@@ -54,10 +73,72 @@ export function presetQuestion(p: AskPreset): string {
   }
 }
 
+/** Lines of context around the quote. */
+const CONTEXT_PAD = 20;
+
 async function promptFor(d: Pick<AskData, "page" | "quote" | "lines" | "question">) {
   // The quoted lines with some room around them, or the whole page for a page question.
-  const context = await contextAround(d.page, d.lines, 20);
+  const context = await contextAround(d.page, d.lines, CONTEXT_PAD);
   return askPrompt({ quote: d.quote, context, question: d.question.trim() || "…", uiLanguage: LANGUAGE_NAMES_EN[lang.value] ?? "English" });
+}
+
+const budgetFor = (p: AiProvider) => (p.adapter === "anthropic" ? DEFAULT_BUDGET : LOCAL_BUDGET);
+
+/** One request with the page around the quote (no tools). */
+async function answerOnce(ctl: RunCtl<AskData>, prompt: { system: string; user: string }): Promise<string> {
+  ctl.setSent(`${prompt.system}\n\n---\n\n${prompt.user}`);
+  const r = await chat({
+    provider: ctl.provider,
+    system: prompt.system,
+    messages: [{ role: "user", content: prompt.user }],
+    effort: "medium",
+    signal: ctl.signal,
+    onText: (text) => ctl.setText(cleanPlainAnswer(text)),
+    onThinking: ctl.setThinking,
+  });
+  ctl.addUsage(r.usage ? { model: r.model, ...r.usage } : null);
+  return cleanPlainAnswer(r.text);
+}
+
+/** The AI looks through the document with tools before answering (docs/LLM.md A.7). */
+async function answerExploring(ctl: RunCtl<AskData>, d: AskData, prompt: { system: string; user: string }): Promise<string> {
+  const n = numPages();
+  const budget = budgetFor(ctl.provider);
+  const tools = docTools(browserDocSource);
+  const given = contextEvidence(d.page, (await pageLines(d.page))?.length ?? 0, d.lines, CONTEXT_PAD);
+  ctl.patchData((x) => ({ ...x, steps: [], evidence: given, numPages: n, budgetHit: false, exploreFallback: false }));
+  const conv = openConversation({
+    provider: ctl.provider,
+    system: prompt.system + "\n" + exploreInstructions(n, budget.maxLines),
+    user: prompt.user,
+    tools: tools.map((x) => x.spec),
+  });
+  let turned = false;
+  try {
+    const r = await runAgent({
+      conv,
+      tools,
+      budget,
+      signal: ctl.signal,
+      onText: (text) => ctl.setText(cleanPlainAnswer(text)),
+      onThinking: ctl.setThinking,
+      onSteps: (steps) => ctl.patchData((x) => ({ ...x, steps })),
+      onUsage: (u, model) => {
+        turned = true;
+        ctl.addUsage({ model, input: u.input, output: u.output });
+      },
+      onSent: ctl.setSent,
+    });
+    ctl.patchData((x) => ({ ...x, evidence: [...given, ...r.shown], budgetHit: r.budgetHit }));
+    return cleanPlainAnswer(r.text);
+  } catch (e) {
+    // A server without tool support rejects the first request: answer the usual way instead.
+    if (!turned && ctl.provider.adapter === "openai" && toolsUnsupported(e)) {
+      ctl.patchData((x) => ({ ...x, exploreFallback: true }));
+      return answerOnce(ctl, prompt);
+    }
+    throw e;
+  }
 }
 
 /** Where the answer goes: after the comment under the original cursor, or appended (with a quote block) for a PDF selection. */
@@ -82,22 +163,12 @@ const def: JobKindDef<AskData> = {
   async run(ctl) {
     const d = ctl.data();
     const prompt = await promptFor(d);
-    ctl.setSent(`${prompt.system}\n\n---\n\n${prompt.user}`);
-    const r = await chat({
-      provider: ctl.provider,
-      system: prompt.system,
-      messages: [{ role: "user", content: prompt.user }],
-      effort: "medium",
-      signal: ctl.signal,
-      onText: (text) => ctl.setText(cleanPlainAnswer(text)),
-      onThinking: ctl.setThinking,
-    });
-    ctl.addUsage(r.usage ? { model: r.model, ...r.usage } : null);
-    const out = cleanPlainAnswer(r.text);
+    // Exploring needs the PDF text in this window (a detached Notes window has none).
+    const out = d.explore && pdfTextAvailable() ? await answerExploring(ctl, d, prompt) : await answerOnce(ctl, prompt);
     ctl.setText(out);
     ctl.patchData((x) => ({ ...x, result: out }));
   },
-  reset: (d) => ({ ...d, result: null, inserted: false, rejected: false }),
+  reset: (d) => ({ ...d, result: null, inserted: false, rejected: false, steps: undefined, evidence: undefined, budgetHit: false, exploreFallback: false }),
   async act(ctx, name, args) {
     if (name === "reveal") {
       // Where the question came from: the comment under the cursor then, or the page of the PDF selection.
@@ -142,7 +213,7 @@ function captureTarget(quote?: QuoteTarget): Target {
 }
 
 async function enqueueAsk(target: Target, question: string, provider: Parameters<typeof enqueue>[0]["provider"]): Promise<void> {
-  const data: AskData = { ...target, question, result: null, inserted: false };
+  const data: AskData = { ...target, question, result: null, inserted: false, explore: exploreEnabled.peek() };
   const prompt = await promptFor(data);
   enqueue<AskData>({
     kind: "ask",
@@ -234,6 +305,11 @@ function AskCompose(props: { target: Target; close: () => void }) {
           }}
         />
         <SentPreview provider={provider} text={`${prompt.system}\n\n---\n\n${prompt.user}`} />
+        {exploreEnabled.value && (
+          <p class="ai-note" data-testid="ai-ask-explore-note">
+            {t("ai.ask.exploreNote", "The AI may also search and read other parts of the document. What it reads is listed on the task card.")}
+          </p>
+        )}
       </div>
       <div class="dlg-actions">
         <button type="button" class="btn" onClick={props.close}>

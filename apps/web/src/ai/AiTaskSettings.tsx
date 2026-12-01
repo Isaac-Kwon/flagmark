@@ -5,7 +5,7 @@ import { AI_TASK_KINDS, MAX_TRANSLATE_TARGETS, type AiTaskKind } from "./config"
 import { TRANSLATE_LANGUAGES } from "./languages";
 import { listModels } from "./client";
 import { providerLabel } from "./jobs";
-import { aiConfig, defaultProvider, providerById, providerUsable, setTaskSetting, setTranslateTargets, taskSetting, translateTargets } from "./store";
+import { aiConfig, defaultProvider, exploreEnabled, providerById, providerUsable, setExplore, setTaskSetting, setTranslateTargets, taskSetting, translateTargets } from "./store";
 import { taskName } from "./ui";
 import "./aiTasks.css";
 
@@ -134,6 +134,36 @@ function TranslateTargets() {
   );
 }
 
+/**
+ * Document exploration (docs/LLM.md A.7), off by default: Ask / Explain may search the PDF's text and read other
+ * pages through tools. What the AI reads is then chosen by the model, so it is listed on the task card instead of
+ * being shown before sending.
+ */
+function Explore() {
+  return (
+    <div class="ai-explore" data-testid="ai-explore-setting">
+      <div class="ai-row">
+        <input
+          id="ai-explore"
+          class="switch"
+          type="checkbox"
+          role="switch"
+          data-testid="ai-explore"
+          checked={exploreEnabled.value}
+          onChange={(e) => setExplore((e.currentTarget as HTMLInputElement).checked)}
+        />
+        <label for="ai-explore">{t("ai.set.explore", "Let Ask and Explain look through the document")}</label>
+      </div>
+      <p class="set-hint">
+        {t(
+          "ai.set.exploreHint",
+          "The AI may search the PDF text and read other pages (definitions, equations, figures, earlier sections) before it answers. The parts it reads are sent to the AI and listed on the task card. Works best with Claude; some local models do not support it, and then the AI answers from the page around the quote.",
+        )}
+      </p>
+    </div>
+  );
+}
+
 export function AiTaskSettings() {
   if (!aiConfig.value.providers.length) return null;
   return (
@@ -146,6 +176,7 @@ export function AiTaskSettings() {
         ))}
       </ul>
       <TranslateTargets />
+      <Explore />
     </div>
   );
 }

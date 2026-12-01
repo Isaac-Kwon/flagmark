@@ -65,6 +65,11 @@ export interface AiConfig {
   tasks: Partial<Record<AiTaskKind, AiTaskSetting>>;
   /** Preset Translate target languages (codes, at most MAX_TRANSLATE_TARGETS): one-click "Translate → …" items. */
   translateTargets: string[];
+  /**
+   * Ask / Explain may explore the document: search its text and read other pages through tools (docs/LLM.md A.7).
+   * Off by default: what the AI reads is then decided by the model, not shown before sending.
+   */
+  explore: boolean;
 }
 
 export const MAX_TRANSLATE_TARGETS = 2;
@@ -82,7 +87,7 @@ export function cleanTranslateTargets(v: unknown): string[] {
 export const NO_QUICK_ACCESS: AiQuickAccess = { contextMenu: false, selection: false };
 
 export function emptyAiConfig(): AiConfig {
-  return { providers: [], defaultId: null, quickAccess: { ...NO_QUICK_ACCESS }, tasks: {}, translateTargets: [] };
+  return { providers: [], defaultId: null, quickAccess: { ...NO_QUICK_ACCESS }, tasks: {}, translateTargets: [], explore: false };
 }
 
 export interface AiPreset {
@@ -214,7 +219,7 @@ export function parseAiConfig(json: string | null): AiConfig {
     const model = typeof v.model === "string" && use !== "default" && use !== "ask" ? v.model.trim() : "";
     if (use !== "default") tasks[k] = { use, model };
   }
-  return { providers, defaultId, quickAccess, tasks, translateTargets: cleanTranslateTargets(raw.translateTargets) };
+  return { providers, defaultId, quickAccess, tasks, translateTargets: cleanTranslateTargets(raw.translateTargets), explore: raw.explore === true };
 }
 
 /**
@@ -228,6 +233,7 @@ export function serializeAiConfig(cfg: AiConfig, keysElsewhere = false): string 
     quickAccess: cfg.quickAccess,
     tasks: cfg.tasks,
     translateTargets: cfg.translateTargets,
+    explore: cfg.explore,
   });
 }
 

@@ -28,7 +28,7 @@ const prov = (over: Partial<AiProvider> = {}): AiProvider => ({
 
 describe("parseAiConfig", () => {
   it("returns an empty config for null, invalid JSON and non-objects", () => {
-    const empty = { providers: [], defaultId: null, quickAccess: { contextMenu: false, selection: false }, tasks: {}, translateTargets: [] };
+    const empty = { providers: [], defaultId: null, quickAccess: { contextMenu: false, selection: false }, tasks: {}, translateTargets: [], explore: false };
     expect(parseAiConfig(null)).toEqual(empty);
     expect(parseAiConfig("{nope")).toEqual(empty);
     expect(parseAiConfig("[1,2]")).toEqual(empty);
@@ -101,6 +101,7 @@ describe("serializeAiConfig", () => {
     quickAccess: { contextMenu: true, selection: false },
     tasks: {},
     translateTargets: ["ko"],
+    explore: false,
   };
   it("keeps keys only of providers that are remembered", () => {
     const out = JSON.parse(serializeAiConfig(cfg));
@@ -124,8 +125,14 @@ describe("serializeAiConfig", () => {
       quickAccess: { contextMenu: true, selection: true },
       tasks: { polish: { use: "p1", model: "small-model" }, check: { use: "ask", model: "" } },
       translateTargets: ["ko", "en"],
+      explore: true,
     };
     expect(parseAiConfig(serializeAiConfig(c))).toEqual(c);
+  });
+  it("document exploration is off unless stored as true", () => {
+    expect(parseAiConfig(JSON.stringify({ providers: [prov()] })).explore).toBe(false);
+    expect(parseAiConfig(JSON.stringify({ providers: [prov()], explore: "yes" })).explore).toBe(false);
+    expect(parseAiConfig(JSON.stringify({ providers: [prov()], explore: true })).explore).toBe(true);
   });
   it("per-task settings: unknown providers fall back to the default, models only with a provider", () => {
     const raw = {

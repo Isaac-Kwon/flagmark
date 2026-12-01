@@ -53,6 +53,46 @@ export async function allPageLines(onProgress?: (done: number, total: number) =>
   return out;
 }
 
+/** Outline entries handed to the AI at most (huge bookmark trees are cut). */
+const MAX_OUTLINE = 300;
+
+/**
+ * The PDF's outline (bookmarks) flattened in reading order, with the page each entry points to (null when its
+ * destination can't be resolved, e.g. a URL). Null when the PDF is not available here; [] when it has none.
+ */
+export async function documentOutline(): Promise<{ title: string; page: number | null; depth: number }[] | null> {
+  if (!pdfTextAvailable()) return null;
+  const pdf = getActivePdf()!.pdf;
+  type Node = { title: string; dest: string | unknown[] | null; items?: Node[] };
+  let raw: Node[] | null;
+  try {
+    raw = (await pdf.getOutline()) as unknown as Node[] | null;
+  } catch {
+    return [];
+  }
+  const flat: { title: string; dest: Node["dest"]; depth: number }[] = [];
+  const walk = (nodes: Node[], depth: number) => {
+    for (const n of nodes) {
+      if (flat.length >= MAX_OUTLINE) return;
+      flat.push({ title: n.title.replace(/\s+/g, " ").trim(), dest: n.dest, depth });
+      walk(n.items ?? [], depth + 1);
+    }
+  };
+  walk(raw ?? [], 0);
+  const pageOf = async (dest: Node["dest"]): Promise<number | null> => {
+    try {
+      const explicit = typeof dest === "string" ? await pdf.getDestination(dest) : dest;
+      const ref = Array.isArray(explicit) ? explicit[0] : null;
+      if (typeof ref === "number") return ref + 1;
+      if (ref && typeof ref === "object") return (await pdf.getPageIndex(ref as Parameters<typeof pdf.getPageIndex>[0])) + 1;
+    } catch {
+      /* unresolvable destination */
+    }
+    return null;
+  };
+  return Promise.all(flat.map(async (e) => ({ title: e.title, page: await pageOf(e.dest), depth: e.depth })));
+}
+
 export function notesWritable(): boolean {
   return !!doc.peek() && !notesReadOnly.peek();
 }
