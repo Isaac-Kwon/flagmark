@@ -5,7 +5,7 @@
   --border: #d1d5db;
   --accent: #2563eb;
   --pane-bg: #ffffff;
-  --font-ui: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, "D2Coding", monospace;
   color-scheme: light dark;
 }

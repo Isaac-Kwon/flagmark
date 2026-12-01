@@ -29,6 +29,13 @@ for (const name of npmPkgs) {
   add(`${name} ${pkg.version}`, `License: ${pkg.license} (bundled into the app JavaScript)`, rd(join(dir, licFile)));
 }
 
+// 1b. Pretendard UI font (woff2 files bundled as assets).
+{
+  const dir = pkgDir("pretendard");
+  const pkg = JSON.parse(rd(join(dir, "package.json")));
+  add(`Pretendard ${pkg.version}`, `License: ${pkg.license} (font files bundled as web assets)`, rd(join(dir, "dist", "LICENSE.txt")));
+}
+
 // 2. pdfjs-dist: package plus the components inside it (served from /pdfjs/<version>/).
 const pdfjs = pkgDir("pdfjs-dist");
 const pj = JSON.parse(rd(join(pdfjs, "package.json")));
