@@ -29,6 +29,8 @@ import "./menu";
 import { updateAttention } from "../pwa/UpdateButton";
 import { OfflineBadge } from "../pwa/OfflineBadge";
 import { FullView, fullViewSplitShown, fullViewSplitToggleAvailable, notesOnlyWindow, setFullViewSplit } from "./FullView";
+import { AiDock } from "../ai/panel/AiDock";
+import { NotesQuickAccess } from "../ai/quick/notesQuick";
 import "./notes.css";
 
 // Monospace toggle lives in the settings store (migrated from the legacy notes-monospace key).
@@ -229,6 +231,10 @@ export function NotesPane() {
         placeholder={t("notes.placeholder", "Notes for this page (Markdown)")}
       />
       <div ref={cmRef} class={monospace.value ? "notes-cm notes-cm--mono" : "notes-cm"} hidden={!pretty} />
+      <NotesQuickAccess />
+
+      {/* AI jobs of this window (docs/LLM.md A.6): a status bar that expands into the AI panel. */}
+      <AiDock />
 
       <div class="notes-foot">
         <span class={dirtySinceExport.value ? "notes-dirty notes-dirty--on" : "notes-dirty"} role="status">

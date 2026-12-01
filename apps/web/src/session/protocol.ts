@@ -88,6 +88,8 @@ export type WindowRole =
   | { kind: "main" }
   | { kind: "detached"; pane: PaneName; sessionId: string }
   | { kind: "viewer"; sessionId: string }
+  /** The AI panel window (ai/bridge.ts): not part of a review session, mirrors the AI jobs of every window. */
+  | { kind: "ai" }
   | { kind: "incoming"; nonce: string };
 
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
@@ -100,6 +102,7 @@ export function parseRole(search: string): WindowRole {
     return { kind: "detached", pane, sessionId: session };
   }
   if (q.get("view") === "full" && session && ID_RE.test(session)) return { kind: "viewer", sessionId: session };
+  if (q.get("view") === "ai") return { kind: "ai" };
   const nonce = q.get("open");
   if (nonce && ID_RE.test(nonce)) return { kind: "incoming", nonce };
   return { kind: "main" };
@@ -112,6 +115,11 @@ export function detachedUrl(base: string, pane: PaneName, sessionId: string): st
 /** URL of the full-view window of a session. */
 export function viewerUrl(base: string, sessionId: string): string {
   return `${base}?view=full&session=${encodeURIComponent(sessionId)}`;
+}
+
+/** URL of the AI panel window (ai/bridge.ts). */
+export function aiPanelUrl(base: string): string {
+  return `${base}?view=ai`;
 }
 
 /** Everything a detached window needs to mirror the main window (and vice versa after a main reload). */

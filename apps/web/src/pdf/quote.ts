@@ -33,29 +33,41 @@ function deliver(quotes: QuoteRequest[]): void {
 }
 
 /**
- * Quote the current text layer selection. Runs synchronously (inside the user gesture) when the
- * line models are cached; otherwise awaits them. Returns the inserted quotes (empty on failure).
+ * Quotes (page, §4.4 lines, text) for the current text-layer selection, one per page. No side effects: the
+ * selection stays, nothing is inserted. `null` = the line models could not be built (an error was shown).
+ * Runs without awaiting when the line models are cached.
  */
-export async function quoteSelection(root: HTMLElement): Promise<QuoteRequest[]> {
+async function buildSelectionQuotes(root: HTMLElement): Promise<QuoteRequest[] | null> {
   const range = textLayerSelectionRange(root);
   if (!range) return [];
   const parts = rangeToPageSelections(range, root);
-  if (parts.length === 0) {
-    showStatus(t("pdf.quote.nothing", "No quotable text in the selection."), "error");
-    return [];
-  }
-  let quotes: QuoteRequest[];
+  if (parts.length === 0) return [];
   try {
     const cached = parts.map((p) => peekPageLines(p.page));
     const entries = cached.every(Boolean)
       ? (cached as PageLinesEntry[])
       : await Promise.all(parts.map((p) => getPageLines(p.page)));
-    quotes = buildQuotes(parts, entries);
+    return buildQuotes(parts, entries);
   } catch (e) {
     console.error("[pdf] quote failed", e);
     showStatus(t("pdf.quote.failed", "Could not build the quote: {msg}", { msg: String((e as Error)?.message ?? e) }), "error");
-    return [];
+    return null;
   }
+}
+
+/** Quotes of the current selection without inserting them (AI quick access). Empty when nothing is quotable. */
+export async function selectionQuoteTargets(root: HTMLElement): Promise<QuoteRequest[]> {
+  return (await buildSelectionQuotes(root)) ?? [];
+}
+
+/**
+ * Quote the current text layer selection. Runs synchronously (inside the user gesture) when the
+ * line models are cached; otherwise awaits them. Returns the inserted quotes (empty on failure).
+ */
+export async function quoteSelection(root: HTMLElement): Promise<QuoteRequest[]> {
+  if (!textLayerSelectionRange(root)) return [];
+  const quotes = await buildSelectionQuotes(root);
+  if (quotes === null) return [];
   if (quotes.length === 0) {
     showStatus(t("pdf.quote.nothing", "No quotable text in the selection."), "error");
     return [];

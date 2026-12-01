@@ -834,6 +834,8 @@ function onMessage(data: unknown, source: Window | null): void {
 let started = false;
 export function initSession(): void {
   if (started || typeof window === "undefined" || typeof BroadcastChannel === "undefined") return;
+  // The AI panel window takes no part in review sessions (ai/bridge.ts has its own channel).
+  if (windowRole.kind === "ai") return;
   started = true;
   installQuoteRouting();
   installRecallRouting();

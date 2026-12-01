@@ -28,7 +28,7 @@ const prov = (over: Partial<AiProvider> = {}): AiProvider => ({
 
 describe("parseAiConfig", () => {
   it("returns an empty config for null, invalid JSON and non-objects", () => {
-    const empty = { providers: [], defaultId: null };
+    const empty = { providers: [], defaultId: null, quickAccess: { contextMenu: false, selection: false } };
     expect(parseAiConfig(null)).toEqual(empty);
     expect(parseAiConfig("{nope")).toEqual(empty);
     expect(parseAiConfig("[1,2]")).toEqual(empty);
@@ -49,6 +49,16 @@ describe("parseAiConfig", () => {
     expect(parseAiConfig(JSON.stringify({ providers })).defaultId).toBe("a");
     expect(parseAiConfig(JSON.stringify({ providers, defaultId: "b" })).defaultId).toBe("b");
     expect(parseAiConfig(JSON.stringify({ providers: [], defaultId: "a" })).defaultId).toBeNull();
+  });
+  it("keeps an explicit null default (none: ask each time)", () => {
+    const providers = [{ id: "a" }, { id: "b" }];
+    expect(parseAiConfig(JSON.stringify({ providers, defaultId: null })).defaultId).toBeNull();
+  });
+  it("parses quickAccess; anything but true is off", () => {
+    const providers = [{ id: "a" }];
+    expect(parseAiConfig(JSON.stringify({ providers })).quickAccess).toEqual({ contextMenu: false, selection: false });
+    expect(parseAiConfig(JSON.stringify({ providers, quickAccess: { contextMenu: true, selection: "yes" } })).quickAccess).toEqual({ contextMenu: true, selection: false });
+    expect(parseAiConfig(JSON.stringify({ providers, quickAccess: 5 })).quickAccess).toEqual({ contextMenu: false, selection: false });
   });
   it("clamps maxInputChars and normalizes fields", () => {
     const cfg = parseAiConfig(
@@ -77,19 +87,26 @@ describe("serializeAiConfig", () => {
   const cfg: AiConfig = {
     providers: [prov({ id: "a" }), prov({ id: "b", rememberKey: false })],
     defaultId: "a",
+    quickAccess: { contextMenu: true, selection: false },
   };
   it("keeps keys only of providers that are remembered", () => {
     const out = JSON.parse(serializeAiConfig(cfg));
     expect(out.providers[0].apiKey).toBe("sk-secret-123456");
     expect(out.providers[1].apiKey).toBe("");
     expect(out.defaultId).toBe("a");
+    expect(out.quickAccess).toEqual({ contextMenu: true, selection: false });
+  });
+  it("stores a null default as null", () => {
+    expect(JSON.parse(serializeAiConfig({ ...cfg, defaultId: null })).defaultId).toBeNull();
+    expect(parseAiConfig(serializeAiConfig({ ...cfg, defaultId: null })).defaultId).toBeNull();
   });
   it("drops every key when they live elsewhere", () => {
     const out = JSON.parse(serializeAiConfig(cfg, true));
     expect(out.providers.every((p: AiProvider) => p.apiKey === "")).toBe(true);
   });
   it("round-trips through parseAiConfig", () => {
-    expect(parseAiConfig(serializeAiConfig({ providers: [prov()], defaultId: "p1" }))).toEqual({ providers: [prov()], defaultId: "p1" });
+    const c: AiConfig = { providers: [prov()], defaultId: "p1", quickAccess: { contextMenu: true, selection: true } };
+    expect(parseAiConfig(serializeAiConfig(c))).toEqual(c);
   });
 });
 

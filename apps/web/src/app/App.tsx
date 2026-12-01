@@ -1,7 +1,8 @@
 // Top-level layout (§2.1): the menubar across the top, below it PDF pane (left) | resizer | Notes pane (right),
 // or optionally three panes: PDF | page notes | full view.
 // Feature agents fill in PdfPane (src/pdf) and NotesPane (src/notes) and OpenScreen (src/notes/lifecycle).
-import { useRef, useState } from "preact/hooks";
+import type { ComponentType } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { doc, statusMessage } from "./state";
 import { PdfPane } from "../pdf/PdfPane";
 import { NotesPane } from "../notes/NotesPane";
@@ -17,9 +18,18 @@ import { DetachedWaiting } from "../session/DetachButton";
 import { isPhone, isPortrait, isTablet } from "../mobile/device";
 import { MobileSheet } from "../mobile/MobileSheet";
 import { MenuBar } from "../menu/MenuBar";
+import { AiDock } from "../ai/panel/AiDock";
 import "../mobile/lineOverlayDefault";
 
 export function App() {
+  // The AI panel window (?view=ai, ai/bridge.ts): only the AI job list of every window, no menubar.
+  if (windowRole.kind === "ai") {
+    return (
+      <div class="app-shell">
+        <AiPanelWindowRoot />
+      </div>
+    );
+  }
   // The full-view window (?view=full): only the read-only full view, no menubar (its commands are in its bar).
   if (windowRole.kind === "viewer") {
     return (
@@ -115,6 +125,8 @@ function AppBody() {
         {single === "pdf" ? (
           <section class="pane pane--pdf" aria-label="PDF">
             <PdfPane />
+            {/* No notes pane in this window: the AI dock sits under the PDF (AI tasks started here show up). */}
+            <AiDock />
           </section>
         ) : (
           <section class="pane pane--notes" aria-label="Notes">
@@ -185,6 +197,15 @@ function AppBody() {
       <OfflineBadge />
     </div>
   );
+}
+
+/** AI panel window: loaded as its own chunk (it pulls in every AI job kind's view). */
+function AiPanelWindowRoot() {
+  const [Body, setBody] = useState<ComponentType | null>(null);
+  useEffect(() => {
+    void import("../ai/panel/AiPanelWindow").then((m) => setBody(() => m.AiPanelWindow));
+  }, []);
+  return Body ? <Body /> : null;
 }
 
 /** Full-view window: waits for the main window's snapshot, then shows the full view ("Go to page" -> main). */

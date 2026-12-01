@@ -96,6 +96,8 @@ The **AI** menu offers:
 
 Nothing is added to notes until you click. Suggested quotes are checked against the PDF text.
 
+Tasks run in the background and their results collect in the AI panel (below the notes, or in its own window). The right-click menu and the AI button next to a selection are off until you switch them on in AI settings.
+
 Only the app's extracted, line-numbered text is sent, never the PDF file.
 
 Keys: in the browser they are stored in `localStorage`, which other apps on the same domain can read, so use a key with a spending limit. In the desktop app they are encrypted with the OS keychain.

@@ -28,6 +28,12 @@ export interface ChatRequest {
   signal?: AbortSignal;
   /** Called with the whole text received so far. */
   onText?: (text: string) => void;
+  /**
+   * Called with the model's reasoning received so far, where the provider exposes it: Claude's reasoning summary
+   * (the raw chain of thought is never returned), `reasoning_content` / `reasoning` deltas or a leading
+   * <think>…</think> block from OpenAI-compatible servers (DeepSeek-R1, Qwen3 and similar local models).
+   */
+  onThinking?: (text: string) => void;
 }
 
 export type StopKind = "end" | "max_tokens" | "refusal" | "other";
@@ -72,6 +78,27 @@ export function claudeSupportsFallback(model: string): boolean {
   return /^claude-(opus-5-5|opus-5|fable-5-1|fable-5-2|sonnet-5-5)$/.test(model);
 }
 
+/**
+ * Claude models that think by default (adaptive): asking for a readable summary of that reasoning costs nothing
+ * extra. Older models are left alone (turning thinking on there would change cost and behaviour).
+ */
+export function claudeThinksByDefault(model: string): boolean {
+  return /^claude-(opus-5|sonnet-5|haiku-5|fable|mythos)/.test(model);
+}
+
+/**
+ * Split a leading <think>…</think> block (reasoning models served over OpenAI-compatible APIs) from the answer.
+ * An unclosed block (still streaming) is all reasoning so far.
+ */
+export function splitThink(text: string): { thinking: string; answer: string } {
+  const m = /^\s*<think>/.exec(text);
+  if (!m) return { thinking: "", answer: text };
+  const rest = text.slice(m[0].length);
+  const end = rest.indexOf("</think>");
+  if (end < 0) return { thinking: rest.trim(), answer: "" };
+  return { thinking: rest.slice(0, end).trim(), answer: rest.slice(end + "</think>".length).replace(/^\s+/, "") };
+}
+
 type AnthropicModule = typeof import("@anthropic-ai/sdk");
 let sdk: Promise<AnthropicModule> | null = null;
 const loadSdk = () => (sdk ??= import("@anthropic-ai/sdk"));
@@ -109,6 +136,7 @@ async function chatAnthropic(req: ChatRequest): Promise<ChatResult> {
     max_tokens: 32000,
     system: req.system,
     messages: req.messages,
+    ...(req.onThinking && claudeThinksByDefault(p.model) ? { thinking: { type: "adaptive", display: "summarized" } } : {}),
     ...(Object.keys(outputConfig).length ? { output_config: outputConfig } : {}),
   };
   try {
@@ -119,6 +147,23 @@ async function chatAnthropic(req: ChatRequest): Promise<ChatResult> {
     if (req.onText) {
       const cb = req.onText;
       (stream as { on(ev: "text", fn: (delta: string, snapshot: string) => void): unknown }).on("text", (_d, snapshot) => cb(snapshot));
+    }
+    if (req.onThinking) {
+      // The snapshot is per thinking block: keep earlier blocks (interleaved thinking) in front of the current one.
+      const cb = req.onThinking;
+      let done = "";
+      let cur = "";
+      const s = stream as { on(ev: string, fn: (...a: never[]) => void): unknown };
+      s.on("thinking", ((_d: string, snapshot: string) => {
+        cur = snapshot;
+        cb(done + cur);
+      }) as never);
+      s.on("contentBlock", ((b: { type: string }) => {
+        if (b.type === "thinking" && cur) {
+          done += cur + "\n\n";
+          cur = "";
+        }
+      }) as never);
     }
     const msg = (await stream.finalMessage()) as {
       content: Array<{ type: string; text?: string }>;
@@ -172,7 +217,8 @@ function networkError(e: unknown): AiError {
 export async function readOpenAiStream(
   body: ReadableStream<Uint8Array>,
   onText?: (t: string) => void,
-): Promise<{ text: string; finish: string | null; model: string; usage: ChatResult["usage"] }> {
+  onThinking?: (t: string) => void,
+): Promise<{ text: string; finish: string | null; model: string; usage: ChatResult["usage"]; reasoning: string }> {
   const reader = body.getReader();
   const dec = new TextDecoder();
   let buf = "";
@@ -180,6 +226,17 @@ export async function readOpenAiStream(
   let finish: string | null = null;
   let model = "";
   let usage: ChatResult["usage"] = null;
+  /** Reasoning from reasoning_content / reasoning deltas. */
+  let reasoning = "";
+  /** Raw content (may start with a <think> block, split off before it is shown or returned). */
+  let raw = "";
+  const emit = () => {
+    const s = splitThink(raw);
+    text = s.answer;
+    const th = reasoning || s.thinking;
+    if (th) onThinking?.(th);
+    onText?.(text);
+  };
   const handle = (line: string): boolean => {
     const l = line.trim();
     if (!l.startsWith("data:")) return false;
@@ -187,7 +244,7 @@ export async function readOpenAiStream(
     if (data === "[DONE]") return true;
     let j: {
       model?: string;
-      choices?: Array<{ delta?: { content?: string | null }; finish_reason?: string | null }>;
+      choices?: Array<{ delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null }; finish_reason?: string | null }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
       error?: { message?: string } | string;
     };
@@ -199,9 +256,14 @@ export async function readOpenAiStream(
     if (j.error) throw new AiError("http", clean(typeof j.error === "string" ? j.error : (j.error.message ?? "Error")));
     if (j.model) model = j.model;
     const c = j.choices?.[0];
+    const r = c?.delta?.reasoning_content ?? c?.delta?.reasoning;
+    if (typeof r === "string" && r) {
+      reasoning += r;
+      emit();
+    }
     if (c?.delta?.content) {
-      text += c.delta.content;
-      onText?.(text);
+      raw += c.delta.content;
+      emit();
     }
     if (c?.finish_reason) finish = c.finish_reason;
     if (j.usage) usage = { input: j.usage.prompt_tokens ?? 0, output: j.usage.completion_tokens ?? 0 };
@@ -217,13 +279,13 @@ export async function readOpenAiStream(
       buf = buf.slice(nl + 1);
       if (handle(line)) {
         void reader.cancel().catch(() => {});
-        return { text, finish, model, usage };
+        return { text, finish, model, usage, reasoning: reasoning || splitThink(raw).thinking };
       }
     }
   }
   buf += dec.decode();
   if (buf) handle(buf);
-  return { text, finish, model, usage };
+  return { text, finish, model, usage, reasoning: reasoning || splitThink(raw).thinking };
 }
 
 async function chatOpenAi(req: ChatRequest, withFormat = true): Promise<ChatResult> {
@@ -254,14 +316,22 @@ async function chatOpenAi(req: ChatRequest, withFormat = true): Promise<ChatResu
     const type = res.headers.get("content-type") ?? "";
     if (type.includes("application/json")) {
       // Some servers ignore `stream: true`.
-      const j = (await res.json()) as { model?: string; choices?: Array<{ message?: { content?: string }; finish_reason?: string }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
-      const text = j.choices?.[0]?.message?.content ?? "";
+      const j = (await res.json()) as {
+        model?: string;
+        choices?: Array<{ message?: { content?: string; reasoning_content?: string; reasoning?: string }; finish_reason?: string }>;
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
+      };
+      const msg = j.choices?.[0]?.message;
+      const split = splitThink(msg?.content ?? "");
+      const text = split.answer;
+      const thinking = msg?.reasoning_content || msg?.reasoning || split.thinking;
+      if (thinking) req.onThinking?.(thinking);
       req.onText?.(text);
       const finish = j.choices?.[0]?.finish_reason ?? null;
       return { text, stop: finish === "length" ? "max_tokens" : "end", model: j.model ?? p.model, usage: j.usage ? { input: j.usage.prompt_tokens ?? 0, output: j.usage.completion_tokens ?? 0 } : null };
     }
     if (!res.body) throw new AiError("badResponse", "Empty response");
-    const r = await readOpenAiStream(res.body, req.onText);
+    const r = await readOpenAiStream(res.body, req.onText, req.onThinking);
     const stop: StopKind = r.finish === "length" ? "max_tokens" : r.finish === "content_filter" ? "refusal" : "end";
     if (stop === "refusal") throw new AiError("refusal", "The model declined this request.");
     return { text: r.text, stop, model: r.model || p.model, usage: r.usage };

@@ -8,6 +8,10 @@ import { isMac, isQuestionMark, keyName } from "./keys";
 import { formatShortcut } from "../menu/registry";
 import { SHORTCUTS } from "../menu/shortcuts";
 import { windowRole } from "../session/role";
+import { aiConfigured } from "../ai/store";
+import { can, startAsk, startPolish } from "../ai/entry";
+import { canToggleAiPanel } from "../ai/menu";
+import { toggleAiPanel } from "../ai/panel/panelState";
 
 function isEditableTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
@@ -43,6 +47,18 @@ export function openShortcutsDialog(): void {
         [k(SHORTCUTS.gotoPage), t("keys.goto", "Go to page number")],
       ],
     },
+    ...(aiConfigured.peek()
+      ? [
+          {
+            title: t("keys.groupAi", "AI"),
+            rows: [
+              [k(SHORTCUTS.aiPolish), t("keys.aiPolish", "Polish the comment at the cursor (result in the AI panel)")],
+              [k(SHORTCUTS.aiAsk), t("keys.aiAsk", "Ask about the quote at the cursor")],
+              [k(SHORTCUTS.aiPanel), t("keys.aiPanel", "Show / hide the AI panel")],
+            ] as Array<[string, string]>,
+          },
+        ]
+      : []),
     {
       title: t("keys.groupGeneral", "General"),
       rows: [
@@ -119,6 +135,17 @@ function onKeyDown(e: KeyboardEvent): void {
     if (!doc.peek()) return;
     e.preventDefault();
     actions.promptGotoPage();
+    return;
+  }
+  // AI (Alt+P polish, Alt+K ask, Alt+I AI panel): only while AI is set up; never in the AI panel window.
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing && (name === "p" || name === "k" || name === "i")) {
+    if (windowRole.kind === "ai" || !aiConfigured.peek() || isDialogOpen()) return;
+    e.preventDefault();
+    if (name === "p") {
+      if (can.polish()) startPolish();
+    } else if (name === "k") {
+      if (can.ask()) startAsk();
+    } else if (canToggleAiPanel()) toggleAiPanel();
     return;
   }
   if (!e.ctrlKey && !e.metaKey && !e.isComposing && isQuestionMark(e) && !isEditableTarget(e.target)) {

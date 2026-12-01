@@ -3,15 +3,17 @@
 // same SSE shapes the real servers send; CORS preflights are answered like a server that allows this origin.
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openFixture, runMenu } from "./c1-helpers";
+import { openFixture, openSettingsDialog, runMenu } from "./c1-helpers";
 
 const ta = (page: Page) => page.locator("textarea.notes-editor");
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 
-function openAiSse(text: string): string {
-  const parts = [text.slice(0, 5), text.slice(5)];
+type Delta = { content?: string; reasoning_content?: string };
+
+function openAiSse(text: string, deltas?: Delta[]): string {
+  const parts: Delta[] = deltas ?? [{ content: text.slice(0, 5) }, { content: text.slice(5) }];
   return (
-    parts.map((p) => `data: ${JSON.stringify({ model: "llama-test", choices: [{ delta: { content: p } }] })}\n\n`).join("") +
+    parts.map((p) => `data: ${JSON.stringify({ model: "llama-test", choices: [{ delta: p }] })}\n\n`).join("") +
     `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 12, completion_tokens: 3 } })}\n\n` +
     "data: [DONE]\n\n"
   );
@@ -31,26 +33,71 @@ function claudeSse(text: string, model = "claude-opus-5-5"): string {
 }
 
 /** Mock Ollama (OpenAI-compatible). Returns the chat request bodies received. */
-async function mockOllama(page: Page, answer: string) {
+async function mockOllama(page: Page, answer: string, deltas?: Delta[]) {
   const bodies: any[] = [];
   await page.route("http://localhost:11434/v1/**", async (route: Route) => {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     if (req.url().endsWith("/models")) return route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ data: [{ id: "llama-test" }, { id: "qwen-test" }] }) });
     bodies.push(req.postDataJSON());
-    return route.fulfill({ status: 200, headers: { ...CORS, "Content-Type": "text/event-stream" }, body: openAiSse(answer) });
+    return route.fulfill({ status: 200, headers: { ...CORS, "Content-Type": "text/event-stream" }, body: openAiSse(answer, deltas) });
   });
   return bodies;
 }
 
 /** Seed one provider before the app loads (skips the settings UI). */
-async function seedProvider(page: Page, provider: Record<string, unknown>) {
-  await page.addInitScript((p) => {
-    if (!localStorage.getItem("pdf-reviewer:ai")) localStorage.setItem("pdf-reviewer:ai", JSON.stringify({ providers: [p], defaultId: p.id }));
-  }, provider);
+async function seedProvider(page: Page, provider: Record<string, unknown>, extra: Record<string, unknown> = {}) {
+  // On the context so a popped-out AI panel window sees the same settings.
+  await page.context().addInitScript(
+    ([p, x]) => {
+      if (!localStorage.getItem("pdf-reviewer:ai")) localStorage.setItem("pdf-reviewer:ai", JSON.stringify({ providers: [p], defaultId: (p as any).id, ...(x as object) }));
+    },
+    [provider, extra] as const,
+  );
 }
 
 const menuItems = (page: Page) => page.locator(".menu [data-cmd]");
+const job = (page: Page, kind?: string) => page.locator(kind ? `[data-testid="ai-job"][data-kind="${kind}"]` : '[data-testid="ai-job"]');
+
+const OLLAMA = { id: "ollama1", name: "Ollama", preset: "ollama", adapter: "openai", baseUrl: "http://localhost:11434/v1", model: "llama-test", apiKey: "", rememberKey: true, maxInputChars: 8000 };
+const QUOTE = "the comparator offset is calibrated once";
+const NOTE = "line 1\n```\nSome quoted text\n```\n\nwhich test??\n";
+
+/** Fill the notes with a quote + comment and put the caret in the comment. */
+async function writeComment(page: Page, note = NOTE) {
+  await ta(page).fill(note);
+  await ta(page).focus();
+  await page.keyboard.press("Control+End");
+}
+
+/** Select text-layer characters on page 1 covering `sentence` (whitespace-insensitive). */
+async function selectInPdf(page: Page, sentence: string) {
+  const ok = await page.evaluate((target) => {
+    const want = target.replace(/\s+/g, "");
+    const layer = document.querySelector('.page[data-page-number="1"] .textLayer');
+    if (!layer) return false;
+    const map: { node: Text; offset: number }[] = [];
+    for (const sp of layer.querySelectorAll<HTMLElement>("[data-pr-item]")) {
+      const walker = document.createTreeWalker(sp, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+        for (let i = 0; i < n.data.length; i++) if (!/\s/.test(n.data[i])) map.push({ node: n, offset: i });
+      }
+    }
+    const flat = map.map((m) => m.node.data[m.offset]).join("");
+    const at = flat.indexOf(want);
+    if (at < 0) return false;
+    const a = map[at];
+    const b = map[at + want.length - 1];
+    const r = document.createRange();
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, b.offset + 1);
+    const sel = getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(r);
+    return true;
+  }, sentence);
+  expect(ok).toBe(true);
+}
 
 test("without a provider the AI menu only offers setup and nothing is sent anywhere", async ({ page }) => {
   const external: string[] = [];
@@ -64,39 +111,76 @@ test("without a provider the AI menu only offers setup and nothing is sent anywh
   await expect(menuItems(page)).toHaveCount(1);
   await expect(page.locator('.menu [data-cmd="ai.setup"]')).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ai-dock")).toHaveCount(0);
   expect(external).toEqual([]);
 });
 
-test("Ollama set up in Settings; Polish comment replaces only the comment, one undo restores it", async ({ page }) => {
-  const bodies = await mockOllama(page, "Please state which statistical test was used.");
+test("Ollama set up in the AI settings modal (AI menu); the menu then lists the AI commands", async ({ page }) => {
+  await mockOllama(page, "unused");
   await openFixture(page, "en-lineno.pdf");
   await runMenu(page, "ai", "ai.setup");
-  const section = page.getByTestId("set-ai");
-  await expect(section).toBeVisible();
-  await section.getByTestId("ai-add-ollama").click();
+  const dlg = page.getByTestId("ai-settings-dialog");
+  await expect(dlg).toBeVisible();
+  await dlg.getByTestId("ai-add-ollama").click();
   await page.getByTestId("ai-f-load").click();
   await expect(page.locator("#" + (await page.getByTestId("ai-f-model").getAttribute("list")) + " option")).toHaveCount(2);
   await page.getByTestId("ai-f-model").fill("llama-test");
   await page.getByTestId("ai-f-save").click();
-  await expect(section.getByText("llama-test").first()).toBeVisible();
+  await expect(dlg.getByText("llama-test").first()).toBeVisible();
+  // Quick access is off by default and can be switched on once a usable AI exists.
+  await expect(dlg.getByTestId("ai-quick-context")).not.toBeChecked();
+  await expect(dlg.getByTestId("ai-quick-context")).toBeEnabled();
+  await dlg.getByTestId("ai-quick-context").check();
+  await expect(dlg.getByTestId("ai-quick-context")).toBeChecked();
+  await page.getByTestId("ai-settings-close").click();
+  await expect(dlg).toBeHidden();
+
+  await page.locator('.menubar-item[data-menu="ai"]').click();
+  for (const id of ["ai.polish", "ai.ask", "ai.check", "ai.draft", "ai.panel", "ai.panelWindow", "ai.settings"]) await expect(page.locator(`.menu [data-cmd="${id}"]`)).toBeVisible();
+  await expect(page.locator('.menu [data-cmd="ai.setup"]')).toHaveCount(0);
+  await expect(page.locator('.menu [data-cmd="ai.panel"]')).toContainText("Show AI panel");
+  await expect(page.locator('.menu [data-cmd="ai.panelWindow"]')).toContainText("Open AI panel in a separate window");
+  await page.keyboard.press("Escape");
+});
+
+test("AI settings open from Settings > AI as a modal above Settings", async ({ page }) => {
+  await mockOllama(page, "unused");
+  await openFixture(page, "en-lineno.pdf");
+  await openSettingsDialog(page);
   const settingsDlg = page.getByRole("dialog", { name: "Settings" });
-  await settingsDlg.getByRole("button", { name: "Close", exact: true }).last().click();
-  await expect(settingsDlg).toBeHidden();
+  await expect(page.getByTestId("set-ai-state")).toHaveText("Not set up");
+  await page.getByTestId("set-ai-open").click();
+  const dlg = page.getByTestId("ai-settings-dialog");
+  await expect(dlg).toBeVisible();
+  await dlg.getByTestId("ai-add-ollama").click();
+  await page.getByTestId("ai-f-model").fill("llama-test");
+  await page.getByTestId("ai-f-save").click();
+  await expect(page.getByTestId("ai-item-" + (await dlg.locator('[data-testid^="ai-item-"]').first().getAttribute("data-testid"))!.slice(8))).toBeVisible();
+  await page.getByTestId("ai-settings-close").click();
+  await expect(dlg).toBeHidden();
+  // Settings is still open underneath and now reports the AI.
+  await expect(settingsDlg).toBeVisible();
+  await expect(page.getByTestId("set-ai-state")).toContainText("1 providers");
+});
 
-  const original = "line 1\n```\nSome quoted text\n```\n\nwhich test??\n";
-  await ta(page).fill(original);
-  await ta(page).focus();
-  await page.keyboard.press("Control+End");
+test("Polish queues a job; the card streams, the suggestion is applied to the comment in one undo step", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  const bodies = await mockOllama(page, "Please state which statistical test was used.");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
   await runMenu(page, "ai", "ai.polish");
-  const dlg = page.getByTestId("ai-polish");
-  await expect(dlg.getByTestId("ai-polish-before")).toHaveText("which test??");
-  // Streams into a read-only box, then becomes an editable textarea with the answer.
-  await expect(dlg.locator('textarea[data-testid="ai-polish-after"]')).toHaveValue("Please state which statistical test was used.");
-  await expect(dlg.getByTestId("ai-usage")).toContainText("12");
-  await page.getByTestId("ai-polish-apply").click();
+  // The dock opens by itself with the new job.
+  await expect(page.getByTestId("ai-dock")).toHaveAttribute("data-state", "open");
+  const card = job(page, "polish");
+  await expect(card).toHaveCount(1);
+  await expect(card.getByTestId("ai-polish-before")).toHaveText("which test??");
+  await expect(card).toHaveAttribute("data-status", "done");
+  await expect(card.locator('textarea[data-testid="ai-polish-after"]')).toHaveValue("Please state which statistical test was used.");
+  await expect(card.getByTestId("ai-job-sent")).toBeAttached();
+  await card.getByTestId("ai-polish-apply").click();
   await expect(ta(page)).toHaveValue("line 1\n```\nSome quoted text\n```\n\nPlease state which statistical test was used.\n");
+  await expect(card.getByTestId("ai-polish-apply")).toBeDisabled();
 
-  // The request carried the quote and the comment, with the page text as context.
   expect(bodies).toHaveLength(1);
   const user = bodies[0].messages.find((m: any) => m.role === "user").content as string;
   expect(user).toContain("<quote>\nSome quoted text\n</quote>");
@@ -106,10 +190,20 @@ test("Ollama set up in Settings; Polish comment replaces only the comment, one u
 
   await ta(page).focus();
   await page.keyboard.press("Control+Z");
-  await expect(ta(page)).toHaveValue(original);
+  await expect(ta(page)).toHaveValue(NOTE);
 });
 
-test("Claude: Ask about the quote streams the answer and adds it after the comment", async ({ page }) => {
+test("Polish with the keyboard shortcut (Alt+P) queues a job without any dialog", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "Which statistical test was used?");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await page.keyboard.press("Alt+P");
+  await expect(job(page, "polish").getByTestId("ai-polish-after")).toHaveValue("Which statistical test was used?");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("Claude: Ask is composed in a dialog; the streamed answer lands in the panel and is added after the comment", async ({ page }) => {
   await seedProvider(page, { id: "claude1", name: "Claude", preset: "claude", adapter: "anthropic", baseUrl: "https://api.anthropic.com", model: "claude-opus-5-5", apiKey: "sk-ant-test-1234567890", rememberKey: true, maxInputChars: 400000 });
   const seen: { url: string; headers: Record<string, string>; body: any }[] = [];
   await page.route("https://api.anthropic.com/**", async (route) => {
@@ -119,17 +213,20 @@ test("Claude: Ask about the quote streams the answer and adds it after the comme
     return route.fulfill({ status: 200, headers: { ...CORS, "Content-Type": "text/event-stream" }, body: claudeSse("It means the offset is set once.") });
   });
   await openFixture(page, "en-lineno.pdf");
-  await ta(page).fill("line 2\n```\nThe offset is calibrated once.\n```\n\nReally?\n");
-  await ta(page).focus();
-  await page.keyboard.press("Control+End");
+  await writeComment(page, "line 2\n```\nThe offset is calibrated once.\n```\n\nReally?\n");
   await runMenu(page, "ai", "ai.ask");
   const dlg = page.getByTestId("ai-ask");
   await expect(dlg.locator(".ai-quote")).toHaveText("The offset is calibrated once.");
   await dlg.getByTestId("ai-ask-explain").click();
+  await expect(dlg.getByTestId("ai-ask-question")).not.toHaveValue("");
   await page.getByTestId("ai-ask-send").click();
-  await expect(dlg.getByTestId("ai-ask-answer")).toHaveText("It means the offset is set once.");
-  await page.getByTestId("ai-ask-insert").click();
+  // The compose dialog closes; the answer is in the panel.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const card = job(page, "ask");
+  await expect(card.getByTestId("ai-ask-answer")).toHaveText("It means the offset is set once.");
+  await card.getByTestId("ai-ask-insert").click();
   await expect(ta(page)).toHaveValue("line 2\n```\nThe offset is calibrated once.\n```\n\nReally?\n\nIt means the offset is set once.\n");
+  await expect(card.getByTestId("ai-ask-insert")).toBeDisabled();
 
   expect(seen).toHaveLength(1);
   // SDK 1.x sends the key as a bearer token (API version 2026-10-21).
@@ -152,10 +249,7 @@ test("unreachable local server: the connection test shows the CORS / local-netwo
   await expect(hint).toContainText("OLLAMA_ORIGINS=http://localhost:4173");
 });
 
-const OLLAMA = { id: "ollama1", name: "Ollama", preset: "ollama", adapter: "openai", baseUrl: "http://localhost:11434/v1", model: "llama-test", apiKey: "", rememberKey: true, maxInputChars: 8000 };
-const QUOTE = "the comparator offset is calibrated once";
-
-test("Suggest review comments: quotes are checked against the page, added as quote blocks", async ({ page }) => {
+test("Suggest review comments: options dialog, then quotes checked against the page show in the panel and are added as quote blocks", async ({ page }) => {
   await seedProvider(page, OLLAMA);
   await mockOllama(
     page,
@@ -168,30 +262,217 @@ test("Suggest review comments: quotes are checked against the page, added as quo
   );
   await openFixture(page, "en-lineno.pdf");
   await runMenu(page, "ai", "ai.draft");
-  const dlg = page.getByTestId("ai-draft");
   await page.getByTestId("ai-draft-run").click();
-  await expect(dlg.getByTestId("ai-draft-item")).toHaveCount(1);
-  await expect(dlg.getByTestId("ai-draft-dropped")).toBeVisible();
-  await dlg.getByTestId("ai-draft-add").click();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const card = job(page, "draft");
+  await expect(card.getByTestId("ai-draft-item")).toHaveCount(1);
+  await expect(card.getByTestId("ai-draft-dropped")).toBeVisible();
+  await card.getByTestId("ai-draft-add").click();
   const note = await ta(page).inputValue();
   expect(note).toMatch(/^line \d+(-\d+)?\n```\n[^`]*comparator offset is calibrated once[^`]*\n```\n\nSay how often it is recalibrated\.\n$/);
 });
 
-test("Check comments against this PDF: verdict added after the comment", async ({ page }) => {
+test("Suggest: a suggestion can be dismissed without touching the notes", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, JSON.stringify({ comments: [{ page: 1, quote: QUOTE, comment: "Say how often it is recalibrated.", aspect: "consistency" }] }));
+  await openFixture(page, "en-lineno.pdf");
+  await runMenu(page, "ai", "ai.draft");
+  await page.getByTestId("ai-draft-run").click();
+  const card = job(page, "draft");
+  await expect(card.getByTestId("ai-draft-item")).toHaveCount(1);
+  await card.getByTestId("ai-draft-dismiss").click();
+  await expect(card.getByTestId("ai-draft-item")).toHaveCount(0);
+  expect(await ta(page).inputValue()).not.toContain("recalibrated");
+});
+
+test("Check comments against this PDF: options dialog, verdict in the panel, added after the comment", async ({ page }) => {
   await seedProvider(page, OLLAMA);
   const bodies = await mockOllama(page, JSON.stringify({ results: [{ id: "p1-c0", verdict: "not_addressed", reason: "The sentence is unchanged.", evidence: QUOTE }] }));
   await openFixture(page, "en-lineno.pdf");
   await ta(page).fill(`line 3\n\`\`\`\n${QUOTE}\n\`\`\`\n\nHow often?\n`);
   await ta(page).blur();
   await runMenu(page, "ai", "ai.check");
-  const dlg = page.getByTestId("ai-check");
   await page.getByTestId("ai-check-run").click();
-  await expect(dlg.getByTestId("ai-check-item")).toHaveCount(1);
-  await expect(dlg.getByTestId("ai-check-item")).toContainText("Not addressed");
-  await dlg.getByTestId("ai-check-add").click();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const card = job(page, "check");
+  await expect(card.getByTestId("ai-check-item")).toHaveCount(1);
+  await expect(card.getByTestId("ai-check-item")).toContainText("Not addressed");
+  await card.getByTestId("ai-check-add").click();
   await expect(ta(page)).toHaveValue(`line 3\n\`\`\`\n${QUOTE}\n\`\`\`\n\nHow often?\n\n**Not addressed** — The sentence is unchanged.\n`);
   const user = bodies[0].messages.find((m: any) => m.role === "user").content as string;
   expect(user).toContain("How often?");
+});
+
+test("no default AI: Polish asks which AI to use; dialogs start on 'Choose an AI…'", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  const bodies = await mockOllama(page, "Which test was used?");
+  await openFixture(page, "en-lineno.pdf");
+  await runMenu(page, "ai", "ai.settings");
+  const set = page.getByTestId("ai-settings-dialog");
+  await expect(page.getByTestId("ai-default-ollama1")).toBeChecked();
+  await page.getByTestId("ai-default-none").check();
+  await expect(page.getByTestId("ai-default-none")).toBeChecked();
+  await page.getByTestId("ai-settings-close").click();
+  await expect(set).toBeHidden();
+
+  await writeComment(page);
+  await runMenu(page, "ai", "ai.polish");
+  const choose = page.getByTestId("ai-choose");
+  await expect(choose).toBeVisible();
+  expect(bodies).toHaveLength(0);
+  await page.getByTestId("ai-choose-run").click();
+  await expect(job(page, "polish").getByTestId("ai-polish-after")).toHaveValue("Which test was used?");
+
+  // A dialog with a provider selector starts unselected, and its action stays disabled until one is chosen.
+  await runMenu(page, "ai", "ai.ask");
+  await expect(page.getByTestId("ai-provider")).toHaveValue("");
+  await page.getByTestId("ai-ask-question").fill("What does this mean?");
+  await expect(page.getByTestId("ai-ask-send")).toBeDisabled();
+  await page.getByTestId("ai-provider").selectOption("ollama1");
+  await expect(page.getByTestId("ai-ask-send")).toBeEnabled();
+});
+
+test("reasoning (reasoning_content and a <think> block) is shown collapsed and never reaches the answer or the notes", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "unused", [
+    { reasoning_content: "Let me think about the test. " },
+    { reasoning_content: "It is probably a t-test." },
+    { content: "<think>second thoughts" },
+    { content: " here</think>" },
+    { content: "Please name the statistical test." },
+  ]);
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await runMenu(page, "ai", "ai.polish");
+  const card = job(page, "polish");
+  await expect(card).toHaveAttribute("data-status", "done");
+  const thinking = card.getByTestId("ai-job-thinking");
+  await expect(thinking).toBeAttached();
+  await expect(thinking).not.toHaveAttribute("open", "");
+  await thinking.locator("summary").click();
+  await expect(thinking).toContainText("Model reasoning");
+  await expect(thinking).toContainText("probably a t-test");
+  const after = card.locator('textarea[data-testid="ai-polish-after"]');
+  await expect(after).toHaveValue("Please name the statistical test.");
+  await card.getByTestId("ai-polish-apply").click();
+  const note = await ta(page).inputValue();
+  expect(note).toContain("Please name the statistical test.");
+  expect(note).not.toMatch(/think|t-test|second thoughts/);
+});
+
+test("a leading <think> block alone (no reasoning_content) is split off the answer", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "<think>weighing options</think>Name the test used.");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await runMenu(page, "ai", "ai.polish");
+  const card = job(page, "polish");
+  await expect(card.locator('textarea[data-testid="ai-polish-after"]')).toHaveValue("Name the test used.");
+  await expect(card.getByTestId("ai-job-thinking")).toContainText("weighing options");
+});
+
+test("the dock collapses and expands, and remembers it across a reload", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "Which test?");
+  await openFixture(page, "en-lineno.pdf");
+  const dock = page.getByTestId("ai-dock");
+  await expect(dock).toHaveAttribute("data-state", "closed");
+  await page.getByTestId("ai-dock-toggle").click();
+  await expect(dock).toHaveAttribute("data-state", "open");
+  await expect(page.getByTestId("ai-panel-empty")).toBeVisible();
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem("pdf-reviewer:ai-dock"))) ?? "{}").open).toBe(true);
+
+  await page.reload();
+  await openFixture(page, "en-lineno.pdf", { goto: false });
+  await expect(page.getByTestId("ai-dock")).toHaveAttribute("data-state", "open");
+  await page.getByTestId("ai-dock-toggle").click();
+  await expect(page.getByTestId("ai-dock")).toHaveAttribute("data-state", "closed");
+
+  await page.reload();
+  await openFixture(page, "en-lineno.pdf", { goto: false });
+  await expect(page.getByTestId("ai-dock")).toHaveAttribute("data-state", "closed");
+  // "Show AI panel" in the menu toggles it too.
+  await runMenu(page, "ai", "ai.panel");
+  await expect(page.getByTestId("ai-dock")).toHaveAttribute("data-state", "open");
+});
+
+test("quick access off: right-click in the notes shows no app menu; on: the menu offers Polish, which queues a job", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "Which statistical test was used?");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await ta(page).click({ button: "right" });
+  await expect(page.getByTestId("ai-quick-menu")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await runMenu(page, "ai", "ai.settings");
+  await page.getByTestId("ai-quick-context").check();
+  await page.getByTestId("ai-settings-close").click();
+  await expect(page.getByTestId("ai-settings-dialog")).toBeHidden();
+
+  await ta(page).focus();
+  await page.keyboard.press("Control+End");
+  await ta(page).click({ button: "right", position: { x: 40, y: 20 } });
+  const menu = page.getByTestId("ai-quick-menu");
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('[data-testid="ai-quick-item"][data-action="ask"]')).toBeVisible();
+  await menu.locator('[data-testid="ai-quick-item"][data-action="polish"]').click();
+  await expect(menu).toBeHidden();
+  await expect(job(page, "polish")).toHaveCount(1);
+  await expect(job(page, "polish").getByTestId("ai-polish-after")).toHaveValue("Which statistical test was used?");
+});
+
+test("quick access: the AI button next to a PDF selection appears only when its switch is on", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "unused");
+  await openFixture(page, "en-lineno.pdf");
+  await selectInPdf(page, QUOTE);
+  await expect(page.locator(".prQuoteBtn").first()).toBeVisible();
+  await expect(page.getByTestId("ai-quick-pdf-btn")).toHaveCount(0);
+
+  await runMenu(page, "ai", "ai.settings");
+  await page.getByTestId("ai-quick-selection").check();
+  await page.getByTestId("ai-settings-close").click();
+  await expect(page.getByTestId("ai-settings-dialog")).toBeHidden();
+  await selectInPdf(page, QUOTE);
+  const btn = page.getByTestId("ai-quick-pdf-btn");
+  await expect(btn).toBeVisible();
+  await btn.click();
+  await expect(page.getByTestId("ai-quick-menu")).toBeVisible();
+  await expect(page.locator('[data-testid="ai-quick-item"][data-action="explain"]')).toBeVisible();
+});
+
+test("AI panel window: mirrors the jobs, acts on them from there, and the dock shows a notice meanwhile", async ({ page, context }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "Please state which statistical test was used.");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  await runMenu(page, "ai", "ai.polish");
+  await expect(job(page, "polish")).toHaveAttribute("data-status", "done");
+
+  const popupPromise = context.waitForEvent("page");
+  await page.getByTestId("ai-panel-popout").click();
+  const win = await popupPromise;
+  await win.waitForLoadState();
+  await expect(win).toHaveURL(/view=ai/);
+  await expect(win.getByTestId("ai-panel-window")).toBeVisible();
+  const mirrored = win.locator('[data-testid="ai-job"][data-kind="polish"]');
+  await expect(mirrored).toHaveCount(1, { timeout: 15_000 });
+  await expect(mirrored.locator('textarea[data-testid="ai-polish-after"]')).toHaveValue("Please state which statistical test was used.");
+
+  // The main window's dock only says the panel is elsewhere.
+  const dock = page.getByTestId("ai-dock");
+  await expect(dock).toHaveAttribute("data-state", "window");
+  await expect(dock).toContainText("The AI panel is open in a separate window.");
+  await expect(page.getByTestId("ai-job")).toHaveCount(0);
+
+  // Apply from the panel window: the note in the main window changes.
+  await mirrored.getByTestId("ai-polish-apply").click();
+  await expect(ta(page)).toHaveValue("line 1\n```\nSome quoted text\n```\n\nPlease state which statistical test was used.\n");
+  await expect(mirrored.getByTestId("ai-polish-apply")).toBeDisabled();
+
+  // "Back to the notes pane" closes the window and restores the dock with the job.
+  await win.getByTestId("ai-panel-dockback").click();
+  await expect(dock).not.toHaveAttribute("data-state", "window", { timeout: 15_000 });
+  await expect(job(page, "polish")).toHaveCount(1);
 });

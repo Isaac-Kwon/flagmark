@@ -1,5 +1,5 @@
-// Settings ▸ AI (docs/LLM.md A.1–A.3): provider list and an inline add/edit form.
-import { useEffect, useRef, useState } from "preact/hooks";
+// Body of the AI settings modal (docs/LLM.md A.1–A.3): providers, default AI, quick access, add/edit form.
+import { useState } from "preact/hooks";
 import { t } from "../app/i18n";
 import { choiceDialog } from "../notes/dialog";
 import { AiError, listModels } from "./client";
@@ -15,8 +15,8 @@ import {
   type AiPreset,
   type AiProvider,
 } from "./config";
-import { aiConfig, hasKey, removeProvider, saveProvider, setDefaultProvider, shellAi } from "./store";
-import { AiErrorView, aiSettingsRequest } from "./ui";
+import { aiConfig, hasKey, removeProvider, saveProvider, setDefaultProvider, setQuickAccess, shellAi, usableProviders } from "./store";
+import { AiErrorView } from "./ui";
 import "./ai.css";
 
 interface Draft {
@@ -43,22 +43,15 @@ function keyStatus(p: AiProvider): string {
   return shellAi ? t("ai.set.keyStored", "key stored") : maskKey(p.apiKey);
 }
 
-export function AiSettingsSection() {
+export function AiSettingsBody() {
   const cfg = aiConfig.value;
-  const root = useRef<HTMLElement>(null);
+  const quickUsable = usableProviders.value.length > 0;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [probe, setProbe] = useState<Probe>(null);
   const [models, setModels] = useState<string[]>([]);
   const [urlError, setUrlError] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (aiSettingsRequest.value) {
-      root.current?.scrollIntoView?.({ block: "start" });
-      aiSettingsRequest.value = false;
-    }
-  }, []);
 
   function open(d: Draft): void {
     setDraft(d);
@@ -163,10 +156,7 @@ export function AiSettingsSection() {
   };
 
   return (
-    <section class="set-section" aria-labelledby="set-h-ai" data-testid="set-ai" ref={root}>
-      <h3 class="set-heading" id="set-h-ai">
-        {t("settings.ai", "AI")}
-      </h3>
+    <div class="ai-set" data-testid="set-ai-body">
       <p class="set-hint set-hint--block">
         {t("ai.set.intro", "Optional. Use your own API key or a local model (Ollama, LocalAI). Text you choose to send goes directly from this device to that provider; there is no app server.")}
       </p>
@@ -176,21 +166,20 @@ export function AiSettingsSection() {
           : t("ai.set.keyWarning", "API keys are stored in this browser and can be read by other apps on the same domain. Use a key with a spending limit.")}
       </p>
 
+      {cfg.providers.length > 0 && <p class="set-label">{t("ai.set.defaultHeading", "Default AI")}</p>}
       {cfg.providers.length > 0 && (
         <ul class="ai-set-list" role="radiogroup" aria-label={t("ai.set.providers", "AI providers")}>
           {cfg.providers.map((p) => (
             <li class="ai-set-item" key={p.id} data-testid={`ai-item-${p.id}`}>
-              <label class="ai-set-item__default">
-                <input
-                  type="radio"
-                  name="ai-default"
-                  data-testid={`ai-default-${p.id}`}
-                  checked={cfg.defaultId === p.id}
-                  onChange={() => setDefaultProvider(p.id)}
-                />{" "}
-                {t("ai.set.default", "Default")}
-                <span class="sr-only"> {p.name}</span>
-              </label>
+              <input
+                type="radio"
+                name="ai-default"
+                class="ai-set-item__radio"
+                data-testid={`ai-default-${p.id}`}
+                checked={cfg.defaultId === p.id}
+                aria-label={t("ai.set.defaultFor", "Use {name} as the default", { name: p.name })}
+                onChange={() => setDefaultProvider(p.id)}
+              />
               <div class="ai-set-item__name">
                 <strong>{p.name}</strong>
                 {p.model ? ` · ${p.model}` : ""}
@@ -208,6 +197,16 @@ export function AiSettingsSection() {
             </li>
           ))}
         </ul>
+      )}
+
+      {cfg.providers.length > 0 && (
+        <div class="ai-set-none">
+          <label>
+            <input type="radio" name="ai-default" data-testid="ai-default-none" checked={cfg.defaultId === null} onChange={() => setDefaultProvider(null)} />{" "}
+            {t("ai.set.defaultNone", "None — ask each time")}
+          </label>
+          <p class="set-hint">{t("ai.set.defaultNoneHint", "With no default, every AI task asks which AI to use, even when keys are set.")}</p>
+        </div>
       )}
 
       {!draft && (
@@ -369,6 +368,44 @@ export function AiSettingsSection() {
           </div>
         </form>
       )}
-    </section>
+
+      <div class="ai-set-quick" role="group" aria-labelledby="ai-quick-h">
+        <p class="set-label" id="ai-quick-h">
+          {t("ai.set.quickHeading", "Quick access")}
+        </p>
+        <div class="ai-row">
+          <input
+            id="ai-quick-context"
+            class="switch"
+            type="checkbox"
+            role="switch"
+            data-testid="ai-quick-context"
+            checked={cfg.quickAccess.contextMenu}
+            disabled={!quickUsable}
+            onChange={(e) => setQuickAccess({ contextMenu: (e.currentTarget as HTMLInputElement).checked })}
+          />
+          <label for="ai-quick-context">{t("ai.set.quickContext", "Right-click menu in notes and on PDF text")}</label>
+        </div>
+        <div class="ai-row">
+          <input
+            id="ai-quick-selection"
+            class="switch"
+            type="checkbox"
+            role="switch"
+            data-testid="ai-quick-selection"
+            checked={cfg.quickAccess.selection}
+            disabled={!quickUsable}
+            onChange={(e) => setQuickAccess({ selection: (e.currentTarget as HTMLInputElement).checked })}
+          />
+          <label for="ai-quick-selection">{t("ai.set.quickSelection", "AI button next to selected text")}</label>
+        </div>
+        <p class="set-hint">{t("ai.set.quickHint", "Without these, AI is in the AI menu and its shortcuts (Alt+P polish, Alt+K ask, Alt+I AI panel).")}</p>
+        {!quickUsable && (
+          <p class="ai-note" data-testid="ai-quick-disabled">
+            {t("ai.set.quickNeedsProvider", "Add an AI with a model (and a key, for Claude) to switch these on.")}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }

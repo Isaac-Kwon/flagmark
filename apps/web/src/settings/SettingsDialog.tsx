@@ -16,7 +16,8 @@ import { UpdatesSection, requestSettingsSection } from "./UpdatesSection";
 import { prettySupported } from "../editor-cm/prefs";
 import { coarsePointer } from "../mobile/device";
 import { isPhone } from "../mobile/device";
-import { AiSettingsSection } from "../ai/AiSettingsSection";
+import { aiConfig, defaultProvider } from "../ai/store";
+import { openAiSettings } from "../ai/ui";
 
 // Language names are shown in their own language and are never translated.
 export const LANG_NAMES: Record<Lang, string> = {
@@ -147,6 +148,34 @@ function Row(props: { label: ComponentChildren; labelFor?: string; labelId?: str
       </div>
       <div class="set-control">{props.children}</div>
     </div>
+  );
+}
+
+/** Short AI section: state in one line and a button to the AI settings modal. */
+function AiSection() {
+  const cfg = aiConfig.value;
+  const n = cfg.providers.length;
+  const def = defaultProvider();
+  const state =
+    n === 0
+      ? t("settings.ai.none", "Not set up")
+      : def
+        ? t("settings.ai.state", "{n} providers · default: {name}", { n, name: def.name })
+        : t("settings.ai.stateNoDefault", "{n} providers · no default (ask each time)", { n });
+  return (
+    <section class="set-section" aria-labelledby="set-h-ai" data-testid="set-ai">
+      <h3 class="set-heading" id="set-h-ai">
+        {t("settings.ai", "AI")}
+      </h3>
+      <p class="set-hint set-hint--block" data-testid="set-ai-state">
+        {state}
+      </p>
+      <p>
+        <button type="button" class="btn" data-testid="set-ai-open" onClick={() => openAiSettings()}>
+          {t("settings.ai.open", "AI settings…")}
+        </button>
+      </p>
+    </section>
   );
 }
 
@@ -314,7 +343,7 @@ function SettingsBody(props: { close: () => void }) {
           )}
         </Section>
 
-        <AiSettingsSection />
+        <AiSection />
 
         <UpdatesSection close={props.close} />
 

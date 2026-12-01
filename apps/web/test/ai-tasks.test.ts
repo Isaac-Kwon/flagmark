@@ -126,8 +126,31 @@ describe("OpenAI SSE stream", () => {
       ]),
       (t) => seen.push(t),
     );
-    expect(r).toEqual({ text: "Hello", finish: "stop", model: "m1", usage: { input: 5, output: 2 } });
+    expect(r).toEqual({ text: "Hello", finish: "stop", model: "m1", usage: { input: 5, output: 2 }, reasoning: "" });
     expect(seen).toEqual(["Hel", "Hello"]);
+  });
+  it("separates reasoning deltas and a leading <think> block from the answer", async () => {
+    const thoughts: string[] = [];
+    const a = await readOpenAiStream(
+      sse([
+        'data: {"choices":[{"delta":{"reasoning_content":"Let me "}}]}\n\n',
+        'data: {"choices":[{"delta":{"reasoning_content":"think."}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"Answer"}}]}\n\n',
+      ]),
+      undefined,
+      (t) => thoughts.push(t),
+    );
+    expect(a.text).toBe("Answer");
+    expect(a.reasoning).toBe("Let me think.");
+    expect(thoughts.at(-1)).toBe("Let me think.");
+    const b = await readOpenAiStream(
+      sse([
+        'data: {"choices":[{"delta":{"content":"<think>hmm"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":" ok</think>\\n\\n{\\"a\\":1}"}}]}\n\n',
+      ]),
+    );
+    expect(b.text).toBe('{"a":1}');
+    expect(b.reasoning).toBe("hmm ok");
   });
   it("throws on an error event", async () => {
     await expect(readOpenAiStream(sse(['data: {"error":{"message":"model not found"}}\n\n']))).rejects.toThrow("model not found");

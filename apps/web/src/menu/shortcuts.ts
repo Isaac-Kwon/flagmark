@@ -17,6 +17,10 @@ export const SHORTCUTS = {
   undo: "Mod+Z",
   redo: "Mod+Shift+Z",
   menubar: "F10",
+  // AI (ai/menu.ts; handled in notes/keyboardShortcuts.tsx, only while AI is set up).
+  aiPolish: "Alt+P",
+  aiAsk: "Alt+K",
+  aiPanel: "Alt+I",
   // Notes editor formatting (notes/mdFormat.ts formatForKey decides the keys).
   bold: "Mod+B",
   italic: "Mod+I",

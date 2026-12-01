@@ -5,11 +5,13 @@ import { computed, signal } from "@preact/signals";
 import { electronShell } from "../platform/electron";
 import {
   AI_STORAGE_KEY,
+  emptyAiConfig,
   normalizeBaseUrl,
   parseAiConfig,
   serializeAiConfig,
   type AiConfig,
   type AiProvider,
+  type AiQuickAccess,
 } from "./config";
 
 /** The shell's AI bridge, or null in a browser / older shell. */
@@ -23,7 +25,7 @@ function readStored(): string | null {
   }
 }
 
-export const aiConfig = signal<AiConfig>(typeof localStorage === "undefined" ? { providers: [], defaultId: null } : parseAiConfig(readStored()));
+export const aiConfig = signal<AiConfig>(typeof localStorage === "undefined" ? emptyAiConfig() : parseAiConfig(readStored()));
 
 /** Electron: ids of providers whose key the main process holds. */
 const shellKeyed = signal<ReadonlySet<string>>(new Set());
@@ -31,10 +33,26 @@ const shellKeyed = signal<ReadonlySet<string>>(new Set());
 /** At least one provider is configured: the AI menu shows its commands (A.4). */
 export const aiConfigured = computed(() => aiConfig.value.providers.length > 0);
 
+/** The default provider, or null when none is chosen ("ask each time") or none exists. */
 export function defaultProvider(): AiProvider | null {
   const cfg = aiConfig.value;
-  return cfg.providers.find((p) => p.id === cfg.defaultId) ?? cfg.providers[0] ?? null;
+  return cfg.providers.find((p) => p.id === cfg.defaultId) ?? null;
 }
+
+/** The provider can serve requests: address, model and (Claude) a key. */
+export function providerUsable(p: AiProvider | null | undefined): p is AiProvider {
+  return !!p && !!p.model && !!p.baseUrl && (p.adapter !== "anthropic" || hasKey(p));
+}
+
+/** Providers that can serve requests now. */
+export const usableProviders = computed(() => aiConfig.value.providers.filter((p) => providerUsable(p)));
+
+/**
+ * Quick access (right-click menu / button at the selection) is offered: switched on in AI settings and at least
+ * one provider can serve requests. Otherwise AI is reached through the AI menu and its shortcuts only.
+ */
+export const quickContextMenu = computed(() => aiConfig.value.quickAccess.contextMenu && usableProviders.value.length > 0);
+export const quickSelection = computed(() => aiConfig.value.quickAccess.selection && usableProviders.value.length > 0);
 
 export function providerById(id: string | null | undefined): AiProvider | null {
   return aiConfig.value.providers.find((p) => p.id === id) ?? null;
@@ -80,7 +98,9 @@ export async function saveProvider(p: AiProvider, key?: string | null): Promise<
   const cfg = aiConfig.peek();
   const exists = cfg.providers.some((x) => x.id === clean.id);
   const providers = exists ? cfg.providers.map((x) => (x.id === clean.id ? clean : x)) : [...cfg.providers, clean];
-  persist({ providers, defaultId: cfg.defaultId && providers.some((x) => x.id === cfg.defaultId) ? cfg.defaultId : clean.id });
+  // The first provider becomes the default; later ones keep the user's choice (which may be "none").
+  const defaultId = cfg.providers.length === 0 && !exists ? clean.id : cfg.defaultId && providers.some((x) => x.id === cfg.defaultId) ? cfg.defaultId : null;
+  persist({ ...cfg, providers, defaultId });
   return { ok: true, keyPersisted };
 }
 
@@ -93,12 +113,18 @@ export async function removeProvider(id: string): Promise<void> {
   }
   const cfg = aiConfig.peek();
   const providers = cfg.providers.filter((p) => p.id !== id);
-  persist({ providers, defaultId: cfg.defaultId === id ? (providers[0]?.id ?? null) : cfg.defaultId });
+  persist({ ...cfg, providers, defaultId: cfg.defaultId === id ? null : cfg.defaultId });
 }
 
-export function setDefaultProvider(id: string): void {
+/** Set the default provider; null = none ("ask each time"). */
+export function setDefaultProvider(id: string | null): void {
   const cfg = aiConfig.peek();
-  if (cfg.providers.some((p) => p.id === id)) persist({ ...cfg, defaultId: id });
+  if (id === null || cfg.providers.some((p) => p.id === id)) persist({ ...cfg, defaultId: id });
+}
+
+export function setQuickAccess(changes: Partial<AiQuickAccess>): void {
+  const cfg = aiConfig.peek();
+  persist({ ...cfg, quickAccess: { ...cfg.quickAccess, ...changes } });
 }
 
 /** Every key this page knows (to redact them from error messages). */

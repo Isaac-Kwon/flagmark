@@ -44,7 +44,7 @@ function syncThemeColor(): void {
   if (!probe) {
     probe = document.createElement("span");
     probe.setAttribute("aria-hidden", "true");
-    probe.style.cssText = "position:fixed;width:0;height:0;visibility:hidden;pointer-events:none;background:" + (windowRole.kind === "viewer" ? "var(--toolbar-bg)" : "var(--menubar-bg-solid,var(--menubar-bg))");
+    probe.style.cssText = "position:fixed;width:0;height:0;visibility:hidden;pointer-events:none;background:" + (windowRole.kind === "viewer" || windowRole.kind === "ai" ? "var(--toolbar-bg)" : "var(--menubar-bg-solid,var(--menubar-bg))");
   }
   if (!probe.isConnected) document.body.append(probe);
   const v = toHex(getComputedStyle(probe).backgroundColor);

@@ -1,0 +1,116 @@
+/* AI panel (docs/LLM.md A.6): the dock under the notes editor (.aip-dock), the job list (.aip) and the panel
+   window (.aipw). Compact, light chrome; tokens from app/tokens.css. */
+
+/* ---- dock ------------------------------------------------------------------------------------------ */
+.aip-dock {
+  position: relative; flex: none; display: flex; flex-direction: column; min-height: 0;
+  /* The editor keeps room above an expanded dock (AiDock also clamps the drag). */
+  max-height: calc(100% - 160px);
+  border-top: 1px solid var(--border); background: var(--surface-2);
+}
+.aip-dock.is-open { box-shadow: 0 -1px 0 var(--border); }
+
+.aip-resize {
+  position: absolute; top: -4px; left: 0; right: 0; height: 8px; z-index: 1; cursor: row-resize; touch-action: none;
+}
+.aip-resize::after {
+  content: ""; position: absolute; top: 3px; left: 50%; width: 28px; height: 3px; transform: translateX(-50%);
+  border-radius: var(--radius-full); background: var(--border-strong); opacity: 0; transition: opacity var(--dur-fast) var(--ease);
+}
+.aip-dock:hover > .aip-resize::after, .aip-resize:active::after, .aip-resize:focus-visible::after { opacity: 1; }
+.aip-resize:hover::after, .aip-resize:active::after { background: var(--accent); }
+.aip-resize:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+
+.aip-bar { flex: none; display: flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-1); }
+.aip-bar__toggle {
+  flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 var(--space-1);
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-sm);
+  text-align: left; cursor: pointer;
+}
+.aip-bar__toggle:hover { background: var(--hover); color: var(--text); }
+.aip-bar__toggle:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+.aip-bar__name { font-weight: var(--fw-semibold); color: var(--text); }
+.aip-bar__summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.aip-bar__spin { width: 10px; height: 10px; border-width: 1.5px; }
+.aip-bar__acts { flex: none; display: inline-flex; align-items: center; gap: var(--space-0); }
+.aip-bar__away { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--space-1); font-size: var(--fs-sm); color: var(--text-muted); }
+.aip-bar__away .icon { flex: none; }
+
+.aip-dock__body { flex: 0 1 auto; min-height: 64px; overflow: auto; border-top: 1px solid var(--border); background: var(--surface); overscroll-behavior: contain; }
+
+.aip-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.aip-dot--bad { background: var(--danger); }
+
+/* ---- job list ------------------------------------------------------------------------------------- */
+.aip { position: relative; padding: var(--space-2); display: grid; gap: var(--space-2); align-content: start; }
+.aip-group { display: grid; gap: var(--space-1); }
+.aip-group__head {
+  display: flex; align-items: center; gap: 6px; margin: var(--space-1) 0 0; font-size: var(--fs-xs); font-weight: var(--fw-semibold);
+  color: var(--text-muted); text-transform: none; min-width: 0;
+}
+.aip-group__head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+
+.aip-card { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); min-width: 0; }
+.aip-card.is-new { border-color: var(--accent-soft-strong); }
+.aip-card--error { border-color: color-mix(in srgb, var(--danger) 35%, var(--border)); }
+.aip-card__head { display: flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-1) 2px 2px; min-width: 0; }
+.aip-card__toggle {
+  flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 4px; padding: 4px var(--space-1); border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.aip-card__toggle > .icon { flex: none; margin-top: 2px; color: var(--text-muted); }
+.aip-card__toggle:hover { background: var(--hover); }
+.aip-card__toggle:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+.aip-card__titles { min-width: 0; display: grid; gap: 1px; }
+.aip-card__title { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); font-weight: var(--fw-semibold); min-width: 0; }
+.aip-card__sub { font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aip-card__acts { flex: none; display: inline-flex; align-items: center; gap: var(--space-0); }
+.aip-card__acts .btn--icon { color: var(--text-muted); }
+.aip-card__acts .btn--icon:hover:not(:disabled) { color: var(--text); }
+.aip-card__body { padding: 0 var(--space-3) var(--space-2); font-size: var(--fs-md); min-width: 0; }
+.aip-card__body > :first-child { margin-top: 0; }
+.aip-card__meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px var(--space-2); margin-top: var(--space-2); font-size: var(--fs-xs); color: var(--text-muted); }
+.aip-card__meta .ai-usage { margin: 0; }
+.aip-card__provider { overflow-wrap: anywhere; }
+.aip-progress { margin: var(--space-1) 0 var(--space-2); }
+
+.aip-status {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-full);
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold); white-space: nowrap; background: var(--surface-3); color: var(--text-muted);
+}
+.aip-status--run { background: var(--accent-soft); color: var(--accent-text); }
+.aip-status--good { background: var(--accent-soft); color: var(--accent-text); }
+.aip-status--bad { background: var(--danger-soft); color: var(--danger-text); }
+.aip-status__spin { width: 9px; height: 9px; border-width: 1.5px; }
+
+.aip-note { margin: var(--space-1) 0; font-size: var(--fs-sm); color: var(--text-muted); }
+.aip-note--error { color: var(--danger-text); }
+
+.aip-think { margin: var(--space-2) 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+.aip-think summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.aip-think summary:focus-visible, .aip-sent summary:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.aip-think__spin { width: 9px; height: 9px; border-width: 1.5px; }
+.aip-think__note { margin: var(--space-1) 0; font-size: var(--fs-xs); }
+.aip-think__text { max-height: 12rem; }
+.aip-sent { margin-top: var(--space-1); }
+
+.aip-empty { padding: var(--space-3); font-size: var(--fs-sm); color: var(--text-muted); max-width: 44rem; }
+.aip-empty p { margin: 0 0 var(--space-2); }
+.aip-empty__keys { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: grid; gap: 4px; }
+.aip-empty__keys kbd { margin-right: var(--space-1); }
+.aip-empty__more { margin: 0; }
+
+/* ---- panel window (?view=ai) ------------------------------------------------------------------------ */
+.aipw { height: 100%; display: flex; flex-direction: column; min-height: 0; background: var(--surface-2); }
+.aipw-head { flex: none; flex-wrap: nowrap; }
+.aipw-title { margin: 0 var(--space-1); font-size: var(--fs-md); font-weight: var(--fw-semibold); white-space: nowrap; }
+.aipw-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.aipw-head .btn--ghost { color: var(--toolbar-fg); }
+.aipw-head .btn--ghost:hover:not(:disabled) { background: var(--toolbar-hover); }
+.aipw-body { flex: 1; min-height: 0; overflow: auto; }
+.aipw-wait { margin: var(--space-6) auto; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aip-resize::after { transition: none; }
+}

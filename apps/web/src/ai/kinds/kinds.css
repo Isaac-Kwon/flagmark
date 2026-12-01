@@ -1,0 +1,6 @@
+/* Panel views of the polish and ask jobs: compact, they live in a narrow dock or window. */
+.ai-job .ai-compare { display: grid; gap: var(--space-2); }
+.ai-job .ai-output, .ai-job .ai-text { max-height: 9rem; overflow: auto; }
+.ai-job .ai-text { width: 100%; box-sizing: border-box; }
+.ai-job__actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); flex-wrap: wrap; }
+.ai-job__applied { color: var(--text-muted); font-size: var(--fs-sm); }

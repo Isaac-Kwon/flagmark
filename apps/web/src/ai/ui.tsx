@@ -1,50 +1,58 @@
 // Shared pieces of the AI dialogs (docs/LLM.md A.4): provider picker, a run hook with streaming + cancel,
 // error messages with setup hints, and the "what will be sent" preview.
 import type { ComponentChildren } from "preact";
-import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../app/i18n";
-import { openSettings } from "../settings/SettingsDialog";
-import { AiError, isAbort, mayBeCors } from "./client";
+import { openDialog } from "../notes/dialog";
+import { AiError, isAbort, mayBeCors, type AiErrorKind } from "./client";
 import { isLoopbackUrl, type AiProvider } from "./config";
-import { aiConfig, defaultProvider, hasKey, providerById } from "./store";
+import { aiConfig, defaultProvider, providerById, providerUsable, usableProviders } from "./store";
+import { providerLabel } from "./jobs";
 import { viaShell } from "./transport";
 import "./ai.css";
 
-/** Provider chosen in an AI dialog for this session (null = the default one). */
-const sessionProviderId = signal<string | null>(null);
+export { providerLabel, providerUsable };
 
-export function currentProvider(): AiProvider | null {
-  return providerById(sessionProviderId.value) ?? defaultProvider();
-}
-
-/** Settings ▸ AI is asked to scroll into view the next time Settings opens. */
-export const aiSettingsRequest = signal(false);
-
+/** Opens AI settings (its own modal, AiSettingsDialog.tsx). */
 export function openAiSettings(): void {
-  aiSettingsRequest.value = true;
-  void openSettings();
+  void import("./AiSettingsDialog").then((m) => m.openAiSettingsDialog());
 }
 
-export function ProviderSelect(props: { disabled?: boolean }) {
+/**
+ * Provider choice of one AI task window: starts at the default provider, or at none when no default is set
+ * (the user then has to pick one before the task can run).
+ */
+export function useProviderChoice(): [AiProvider | null, (id: string | null) => void] {
+  const [id, setId] = useState<string | null>(() => {
+    const d = defaultProvider();
+    return providerUsable(d) ? d.id : null;
+  });
+  const p = providerById(id);
+  return [providerUsable(p) ? p : null, setId];
+}
+
+/**
+ * Provider picker for an AI task window. With no default it starts on "Choose…" and the task waits for a choice.
+ * Providers that are not set up completely are listed but disabled.
+ */
+export function ProviderSelect(props: { value: AiProvider | null; onChange: (id: string | null) => void; disabled?: boolean }) {
   const cfg = aiConfig.value;
-  const cur = currentProvider();
-  if (cfg.providers.length <= 1) {
-    return cur ? <span class="ai-provider" data-testid="ai-provider">{providerLabel(cur)}</span> : null;
-  }
+  if (!cfg.providers.length) return null;
   return (
     <label class="ai-provider">
-      <span class="sr-only">{t("ai.provider", "Provider")}</span>
+      <span class="ai-provider__label">{t("ai.provider", "AI")}</span>
       <select
         class="field field--sm"
         data-testid="ai-provider"
         disabled={props.disabled}
-        value={cur?.id ?? ""}
-        onChange={(e) => (sessionProviderId.value = (e.currentTarget as HTMLSelectElement).value)}
+        value={props.value?.id ?? ""}
+        aria-invalid={!props.value}
+        onChange={(e) => props.onChange((e.currentTarget as HTMLSelectElement).value || null)}
       >
+        {!props.value && <option value="">{t("ai.provider.choose", "Choose an AI…")}</option>}
         {cfg.providers.map((p) => (
-          <option value={p.id} key={p.id}>
-            {providerLabel(p)}
+          <option value={p.id} key={p.id} disabled={!providerUsable(p)}>
+            {providerUsable(p) ? providerLabel(p) : t("ai.provider.notReady", "{name} (not set up)", { name: providerLabel(p) })}
           </option>
         ))}
       </select>
@@ -52,8 +60,64 @@ export function ProviderSelect(props: { disabled?: boolean }) {
   );
 }
 
-export function providerLabel(p: AiProvider): string {
-  return p.model ? `${p.name} · ${p.model}` : p.name;
+/**
+ * Provider for a task started without a window of its own (Polish, the quick Ask presets): the default one when
+ * set and usable, else a small dialog asks which to use. Null = cancelled or nothing usable (settings opened).
+ */
+export async function chooseProvider(taskTitle: string): Promise<AiProvider | null> {
+  const d = defaultProvider();
+  if (providerUsable(d)) return d;
+  if (!usableProviders.peek().length) {
+    openAiSettings();
+    return null;
+  }
+  const id = await openDialog<string>(t("ai.choose.title", "Which AI should do this?"), (close) => <ChooseProviderBody task={taskTitle} close={close} />, {
+    medium: true,
+  });
+  const p = providerById(id);
+  return providerUsable(p) ? p : null;
+}
+
+function ChooseProviderBody(props: { task: string; close: (id: string | null) => void }) {
+  const list = usableProviders.value;
+  const [id, setId] = useState<string>(list[0]?.id ?? "");
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        props.close(id || null);
+      }}
+    >
+      <div class="dlg-body" data-testid="ai-choose">
+        <p>{t("ai.choose.msg", "No default AI is set. Choose one for “{task}”.", { task: props.task })}</p>
+        <div class="ai-choose" role="radiogroup">
+          {list.map((p, i) => (
+            <label class="ai-choose__item" key={p.id}>
+              <input type="radio" name="ai-choose" value={p.id} checked={id === p.id} data-autofocus={i === 0 ? "" : undefined} onChange={() => setId(p.id)} />
+              <span>
+                <strong>{p.name}</strong>
+                {p.model ? ` · ${p.model}` : ""}
+              </span>
+            </label>
+          ))}
+        </div>
+        <p class="ai-note">
+          {t("ai.choose.hint", "To skip this question next time, set a default AI.")}{" "}
+          <button type="button" class="btn btn--link" onClick={openAiSettings}>
+            {t("ai.menu.settings", "AI settings…")}
+          </button>
+        </p>
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="btn" onClick={() => props.close(null)}>
+          {t("common.cancel", "Cancel")}
+        </button>
+        <button type="submit" class="btn btn--primary" data-testid="ai-choose-run" disabled={!id}>
+          {t("ai.choose.run", "Run")}
+        </button>
+      </div>
+    </form>
+  );
 }
 
 export interface RunState {
@@ -121,8 +185,11 @@ export function useAiRun() {
   };
 }
 
-/** Human message for an AI error, with setup hints where they help. */
-export function AiErrorView(props: { error: AiError; provider: AiProvider | null }) {
+/**
+ * Human message for an AI error, with setup hints where they help. Takes an AiError or its plain-JSON form (a job's
+ * error, jobs.ts JobError); `provider` may be null (the AI panel window may not know it): no network hints then.
+ */
+export function AiErrorView(props: { error: { kind: AiErrorKind; message: string }; provider: AiProvider | null }) {
   const { error: e, provider: p } = props;
   if (e.kind === "aborted") return <p class="ai-note" data-testid="ai-cancelled">{t("ai.cancelled", "Cancelled.")}</p>;
   let msg: ComponentChildren;
@@ -155,7 +222,7 @@ export function AiErrorView(props: { error: AiError; provider: AiProvider | null
   return (
     <div class="ai-error" role="alert" data-testid="ai-error">
       <p>{msg}</p>
-      {p && mayBeCors(e, p) && <NetworkHints provider={p} />}
+      {p && mayBeCors(e instanceof AiError ? e : new AiError(e.kind, e.message), p) && <NetworkHints provider={p} />}
     </div>
   );
 }
@@ -226,20 +293,15 @@ export function RunningLine(props: { state: RunState; cancel: () => void }) {
   );
 }
 
-/** Shown instead of a task when no usable provider is configured. */
-/** Narrowing in one direction only: false does not mean null (a provider without model or key is not usable). */
-export function providerUsable(p: AiProvider | null): boolean {
-  return !!p && !!p.model && !!p.baseUrl && (p.adapter !== "anthropic" || hasKey(p));
-}
-
-export function NeedsProvider(props: { provider: AiProvider | null }) {
-  const p = props.provider;
-  if (providerUsable(p)) return null;
+/** Shown in a task window when no provider can run it (none set up, or the chosen one is incomplete). */
+export function NeedsProvider() {
+  if (usableProviders.value.length) return null;
+  const cfg = aiConfig.value;
   return (
     <div class="ai-error" data-testid="ai-needs-provider">
       <p>
-        {p
-          ? t("ai.needsKey", "{name} needs a model and, for Claude, an API key.", { name: p.name })
+        {cfg.providers.length
+          ? t("ai.needsKey2", "None of your AI providers is set up completely (address, model and, for Claude, an API key).")
           : t("ai.needsProvider", "No AI provider is set up yet.")}
       </p>
       <button type="button" class="btn" onClick={openAiSettings}>

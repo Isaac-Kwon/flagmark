@@ -20,6 +20,9 @@ import { Icon, type IconName } from "../app/Icon";
 import { IconButton } from "../app/IconButton";
 import { ThemeToggle, themeModeLabel } from "../app/ThemeToggle";
 import { cycleTheme, themeMode } from "../app/theme";
+import { quickContextMenu, quickSelection } from "../ai/store";
+import { openPdfQuickMenu } from "../ai/quick/pdfQuick";
+import "../ai/quick/quick.css";
 import "./pdf.css";
 
 if (import.meta.env.DEV) void import("./testHooks").then((m) => m.installTestHooks());
@@ -275,7 +278,8 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
       const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
       const w = wrap.getBoundingClientRect();
       const last = rects[rects.length - 1] ?? range.getBoundingClientRect();
-      const x = Math.min(Math.max(last.right - w.left, 8), w.width - 90);
+      // Room for the Quote button, plus the AI button next to it when that is on.
+      const x = Math.min(Math.max(last.right - w.left, 8), w.width - (quickSelection.peek() ? 140 : 90));
       let y = last.bottom - w.top + 6;
       if (y > w.height - 40) y = Math.max(last.top - w.top - 40, 8);
       setQuotePos({ x, y });
@@ -311,6 +315,13 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
       // Alt+G is bound globally by the app keyboard handler (notes/keyboardShortcuts.tsx), which
       // calls actions.promptGotoPage registered below.
     };
+    // AI quick access: right-click on the PDF opens the AI menu (Shift+right-click keeps the browser menu).
+    const onContext = (e: MouseEvent) => {
+      if (!quickContextMenu.peek() || e.shiftKey || isCoarsePointer() || isPhone.peek()) return;
+      e.preventDefault();
+      openPdfQuickMenu(e.clientX, e.clientY, container);
+    };
+    container.addEventListener("contextmenu", onContext);
     document.addEventListener("selectionchange", schedule);
     container.addEventListener("pointerdown", onDown);
     window.addEventListener("pointerup", onUp);
@@ -319,6 +330,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
     document.addEventListener("keydown", onKey);
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      container.removeEventListener("contextmenu", onContext);
       document.removeEventListener("selectionchange", schedule);
       container.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointerup", onUp);
@@ -618,23 +630,40 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
           )}
 
           {quotePos && (
-            <button
-              type="button"
-              class={coarse ? "prQuoteBtn prQuoteBtn--fixed" : "prQuoteBtn"}
-              style={coarse ? undefined : { left: `${quotePos.x}px`, top: `${quotePos.y}px` }}
-              title={t("pdf.quote.title", "Quote selection (Q)")}
-              // Keep the text selection when pressing the button.
-              onPointerDown={(e) => e.preventDefault()}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                setQuotePos(null);
-                void quoteSelection(containerRef.current!);
-              }}
-            >
-              <Icon name="quote" size="sm" />
-              {t("pdf.quote", "Quote")}
-              {!coarse && <kbd class="prQuoteBtn__key">Q</kbd>}
-            </button>
+            <div class={coarse ? undefined : "prQuoteGroup"} style={coarse ? undefined : { left: `${quotePos.x}px`, top: `${quotePos.y}px` }}>
+              <button
+                type="button"
+                class={coarse ? "prQuoteBtn prQuoteBtn--fixed" : "prQuoteBtn"}
+                title={t("pdf.quote.title", "Quote selection (Q)")}
+                // Keep the text selection when pressing the button.
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setQuotePos(null);
+                  void quoteSelection(containerRef.current!);
+                }}
+              >
+                <Icon name="quote" size="sm" />
+                {t("pdf.quote", "Quote")}
+                {!coarse && <kbd class="prQuoteBtn__key">Q</kbd>}
+              </button>
+              {quickSelection.value && (
+                <button
+                  type="button"
+                  class={coarse ? "prQuoteBtn prQuoteBtn--fixed prQuoteBtn--aiFixed" : "prQuoteBtn prQuoteBtn--ai"}
+                  data-testid="ai-quick-pdf-btn"
+                  title={t("ai.quick.buttonTitle", "AI actions for the selection")}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                    openPdfQuickMenu(r.left, r.bottom + 4, containerRef.current!);
+                  }}
+                >
+                  {t("ai.quick.button", "AI")}
+                </button>
+              )}
+            </div>
           )}
 
           {loading && !error && !pw && (

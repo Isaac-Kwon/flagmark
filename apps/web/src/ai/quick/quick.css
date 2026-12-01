@@ -1,0 +1,69 @@
+/* AI quick access: popup menu, floating AI buttons, and the AI settings modal's default/quick groups. */
+.ai-qm {
+  position: fixed;
+  z-index: var(--z-menu, 1500);
+  min-width: 13rem;
+  max-width: 20rem;
+  padding: 4px 0;
+  background: var(--menu-bg, var(--surface-raised));
+  color: var(--menu-fg, var(--text));
+  border: 1px solid var(--menu-border, var(--border-strong));
+  border-radius: var(--menu-radius, var(--radius-md));
+  box-shadow: var(--menu-shadow, var(--shadow-md));
+  font-size: var(--fs-md);
+}
+.ai-qm__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ai-qm__item:hover:not(:disabled),
+.ai-qm__item:focus-visible:not(:disabled) { background: var(--menu-hover-bg, var(--accent)); color: var(--menu-hover-fg, var(--accent-fg)); outline: none; }
+.ai-qm__item:disabled { color: var(--menu-fg-muted, var(--text-muted)); cursor: default; }
+.ai-qm__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-qm__key { color: var(--menu-fg-muted, var(--text-muted)); font-size: var(--fs-xs); }
+.ai-qm__item:hover:not(:disabled) .ai-qm__key,
+.ai-qm__item:focus-visible:not(:disabled) .ai-qm__key { color: inherit; }
+.ai-qm__sep { height: 1px; margin: 4px 0; background: var(--menu-sep, var(--border)); }
+.ai-qm__hint { padding: 4px var(--space-3); color: var(--menu-fg-muted, var(--text-muted)); font-size: var(--fs-xs); }
+
+/* Floating "AI" button next to a selection (notes; the PDF one reuses .prQuoteBtn). */
+.ai-qbtn {
+  position: fixed;
+  z-index: var(--z-quote, 15);
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+.ai-qbtn:hover { background: var(--accent-hover); }
+.ai-qbtn:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.prQuoteBtn--ai { margin-left: 4px; }
+
+/* AI settings modal */
+.ai-set-item__radio { flex: none; }
+.ai-set-none { margin: 0 0 var(--space-3); }
+.ai-set-quick { display: grid; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.ai-set-quick .ai-row { display: flex; gap: var(--space-2); align-items: center; }
+
+/* PDF: Quote + AI buttons side by side at the selection (desktop); touch keeps the fixed bottom buttons. */
+.prQuoteGroup { position: absolute; z-index: var(--z-quote, 15); display: flex; gap: 4px; }
+.prQuoteGroup .prQuoteBtn { position: static; }
+.prQuoteBtn--aiFixed { bottom: calc(16px + var(--target-touch, 44px) + 8px + env(safe-area-inset-bottom, 0px)); }
+.app--phone .prQuoteBtn--aiFixed { bottom: calc(12px + var(--target-touch, 44px) + 8px); }
+.ai-qroot { display: contents; }

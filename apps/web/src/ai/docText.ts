@@ -5,7 +5,7 @@ import { currentPage, dirtySinceExport, doc, notes, notesReadOnly } from "../app
 import { getActivePdf, getPageLines } from "../pdf/lineCache";
 import { getEditor } from "../notes/controller";
 import { scheduleSave } from "../notes/persistence";
-import { formatPageText } from "./tasks";
+import { formatPageText, relocateRange } from "./tasks";
 
 /** The PDF of the open document is loaded in this window (a detached Notes window has none). */
 export function pdfTextAvailable(): boolean {
@@ -58,21 +58,23 @@ export function notesWritable(): boolean {
 }
 
 /**
- * Replace [from, to) of `page`'s note, but only when that range still holds `expected` (the text the AI worked on).
- * In the editor this is one undoable edit. Returns false when the note changed meanwhile.
+ * Replace the text the AI worked on (`expected`, found at [from, to) when the job started) in `page`'s note. If the
+ * user edited the note meanwhile, the text is looked up again (nearest occurrence). In the editor this is one
+ * undoable edit. Returns false when that text is no longer in the note.
  */
 export function replaceInNote(page: number, from: number, to: number, expected: string, insert: string): boolean {
-  if (!notesWritable()) return false;
+  if (!notesWritable() || to - from !== expected.length) return false;
   const ed = getEditor();
   if (ed && currentPage.peek().page === page) {
-    const cur = ed.getValue();
-    if (cur.slice(from, to) !== expected) return false;
-    ed.replaceRange(from, to, insert, from + insert.length, from + insert.length);
+    const at = relocateRange(ed.getValue(), from, expected);
+    if (at === null) return false;
+    ed.replaceRange(at, at + expected.length, insert, at + insert.length, at + insert.length);
     return true;
   }
   const note = notes.peek().get(page) ?? "";
-  if (note.slice(from, to) !== expected) return false;
-  writeNote(page, note.slice(0, from) + insert + note.slice(to));
+  const at = relocateRange(note, from, expected);
+  if (at === null) return false;
+  writeNote(page, note.slice(0, at) + insert + note.slice(at + expected.length));
   return true;
 }
 

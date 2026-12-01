@@ -29,10 +29,28 @@ export interface AiProvider {
   maxInputChars: number;
 }
 
+/** Where AI actions are offered besides the AI menu and its shortcuts (both off by default). */
+export interface AiQuickAccess {
+  /** Right-click in the notes editor or on PDF text opens a menu with AI actions. */
+  contextMenu: boolean;
+  /** A small AI button appears next to selected text (PDF and notes). */
+  selection: boolean;
+}
+
 export interface AiConfig {
   providers: AiProvider[];
-  /** Id of the default provider, or null when there is none. */
+  /**
+   * Id of the default provider, or null = none: every AI action then asks which provider to use, even when keys
+   * are set (docs/LLM.md A.4).
+   */
   defaultId: string | null;
+  quickAccess: AiQuickAccess;
+}
+
+export const NO_QUICK_ACCESS: AiQuickAccess = { contextMenu: false, selection: false };
+
+export function emptyAiConfig(): AiConfig {
+  return { providers: [], defaultId: null, quickAccess: { ...NO_QUICK_ACCESS } };
 }
 
 export interface AiPreset {
@@ -133,14 +151,14 @@ function parseProvider(v: unknown): AiProvider | null {
 
 /** Parse the stored JSON; invalid entries are dropped. */
 export function parseAiConfig(json: string | null): AiConfig {
-  if (!json) return { providers: [], defaultId: null };
+  if (!json) return emptyAiConfig();
   let raw: unknown;
   try {
     raw = JSON.parse(json);
   } catch {
-    return { providers: [], defaultId: null };
+    return emptyAiConfig();
   }
-  if (!isObject(raw)) return { providers: [], defaultId: null };
+  if (!isObject(raw)) return emptyAiConfig();
   const seen = new Set<string>();
   const providers: AiProvider[] = [];
   for (const p of Array.isArray(raw.providers) ? raw.providers : []) {
@@ -150,8 +168,12 @@ export function parseAiConfig(json: string | null): AiConfig {
       providers.push(parsed);
     }
   }
-  const defaultId = typeof raw.defaultId === "string" && seen.has(raw.defaultId) ? raw.defaultId : (providers[0]?.id ?? null);
-  return { providers, defaultId };
+  // An explicit null means "no default, ask each time". A missing or stale id (older data) falls back to the first.
+  const defaultId =
+    typeof raw.defaultId === "string" && seen.has(raw.defaultId) ? raw.defaultId : raw.defaultId === null && "defaultId" in raw ? null : (providers[0]?.id ?? null);
+  const qa = isObject(raw.quickAccess) ? raw.quickAccess : {};
+  const quickAccess: AiQuickAccess = { contextMenu: qa.contextMenu === true, selection: qa.selection === true };
+  return { providers, defaultId, quickAccess };
 }
 
 /**
@@ -162,6 +184,7 @@ export function serializeAiConfig(cfg: AiConfig, keysElsewhere = false): string 
   return JSON.stringify({
     providers: cfg.providers.map((p) => ({ ...p, apiKey: keysElsewhere || !p.rememberKey ? "" : p.apiKey })),
     defaultId: cfg.defaultId,
+    quickAccess: cfg.quickAccess,
   });
 }
 

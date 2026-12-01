@@ -251,3 +251,17 @@ export function locateQuote(lines: readonly string[], quote: string): { lines: L
   const text = lines.slice(first, last + 1).map((l) => l.trim()).join("\n").normalize("NFC");
   return { lines: { start: first + 1, end: last + 1 }, text };
 }
+
+/**
+ * Where `expected` is now in `note`: at [from, from+len) when unchanged, else the occurrence nearest to `from`
+ * (the user kept typing while a background job ran and the text moved). Null when it is gone.
+ */
+export function relocateRange(note: string, from: number, expected: string): number | null {
+  if (note.slice(from, from + expected.length) === expected) return from;
+  if (!expected.trim()) return null;
+  let best: number | null = null;
+  for (let i = note.indexOf(expected); i >= 0; i = note.indexOf(expected, i + 1)) {
+    if (best === null || Math.abs(i - from) < Math.abs(best - from)) best = i;
+  }
+  return best;
+}
