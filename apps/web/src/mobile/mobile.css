@@ -10,7 +10,7 @@
   background: var(--pane-bg);
   border-top: 1px solid var(--border);
   border-radius: 14px 14px 0 0;
-  box-shadow: 0 -4px 16px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-md);
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
   transition: height 0.16s ease-out;
@@ -21,16 +21,16 @@
 .msheet-head { flex: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .msheet--drag .msheet-head { cursor: grabbing; }
 .msheet-grip { display: flex; justify-content: center; align-items: center; height: 22px; }
-.msheet-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
-.msheet-grip-bar { width: 40px; height: 5px; border-radius: 3px; background: var(--border); }
+.msheet-grip:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; border-radius: 8px; }
+.msheet-grip-bar { width: 40px; height: 5px; border-radius: 3px; background: var(--border-strong); }
 .msheet-bar { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; height: 44px; }
 .msheet-btn {
   flex: none; min-width: 36px; height: 36px; padding: 0 6px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--pane-bg); color: var(--fg); font-size: 15px; line-height: 1; cursor: pointer;
 }
 .msheet-btn:disabled { opacity: 0.35; }
-.msheet-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.msheet-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 18%, var(--pane-bg)); border-color: var(--accent); }
+.msheet-btn:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
+.msheet-btn[aria-expanded="true"] { background: var(--accent-soft-strong); border-color: var(--accent); }
 .msheet-page { flex: none; min-width: 3em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .msheet-summary {
   flex: 1; min-width: 0; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -38,7 +38,7 @@
 }
 .msheet-summary--empty { color: var(--muted); font-style: italic; }
 .msheet:not([data-snap="collapsed"]) .msheet-summary { visibility: hidden; }
-.msheet-dirty { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #d97706; }
+.msheet-dirty { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
 .msheet-update { display: inline-flex; flex: none; }
 .msheet-update:empty { display: none; }
 .msheet-update .btn { height: 36px; }
@@ -57,7 +57,7 @@
   right: 8px; left: 8px; z-index: 5; padding: 10px; background: var(--pane-bg); border: 1px solid var(--border);
   border-radius: 12px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.28);
 }
-.msheet--menu .notes-foot .notes-spacer { display: none; }
+.msheet--menu .notes-foot .notes-spacer, .msheet--menu .notes-foot .notes-foot-sep { display: none; }
 .msheet--menu .notes-foot .notes-dirty { grid-column: 1 / -1; }
 .msheet--menu .notes-foot .btn { min-height: 40px; }
 .msheet .notes-editor { font-size: 16px; /* >= 16px stops iOS from zooming the page on focus */ }

@@ -6,6 +6,8 @@ import { useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n";
 import { summarize, type UpdateProvider } from "./provider";
 import { checkForUpdates, openUpdateModal, updateModalOpen, updateProvider } from "./updates";
+import { Icon } from "../app/Icon";
+import { IconButton } from "../app/IconButton";
 import "./pwa.css";
 
 type ModalProps = { provider: UpdateProvider; onClose: () => void };
@@ -54,18 +56,14 @@ export function UpdateButton(props: { compact?: boolean }) {
           title={t("update.badgeTitle", "A new version is available (Alt+U)")}
           onClick={openUpdateModal}
         >
+          <Icon name={s.phase === "error" ? "alert" : "download"} size="sm" />
           {text}
         </button>
+      ) : props.compact ? (
+        <IconButton icon="refresh" class="update-check" data-testid="update-check" label={t("update.check", "Check for updates")} onClick={() => void checkForUpdates()} />
       ) : (
-        <button
-          type="button"
-          class={props.compact ? "btn btn--icon update-check" : "open-link update-check"}
-          data-testid="update-check"
-          title={t("update.check", "Check for updates")}
-          aria-label={t("update.check", "Check for updates")}
-          onClick={() => void checkForUpdates()}
-        >
-          {props.compact ? "⟳" : t("update.check", "Check for updates")}
+        <button type="button" class="open-link update-check" data-testid="update-check" onClick={() => void checkForUpdates()}>
+          {t("update.check", "Check for updates")}
         </button>
       )}
       {modal}

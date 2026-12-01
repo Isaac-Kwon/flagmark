@@ -4,7 +4,9 @@ import { useRef, useState } from "preact/hooks";
 import { doc, statusMessage } from "./state";
 import { PdfPane } from "../pdf/PdfPane";
 import { NotesPane } from "../notes/NotesPane";
-import { OpenScreen } from "../notes/OpenScreen";
+import { OpenScreen, OpenScreenBar } from "../notes/OpenScreen";
+import { Icon } from "./Icon";
+import { t } from "./i18n";
 import { OfflineBadge } from "../pwa/OfflineBadge";
 import { DialogHost } from "../notes/dialog";
 import { detachedPane, windowRole } from "../session";
@@ -122,11 +124,13 @@ export function App() {
   );
 }
 
-/** PDF side before a document is open: empty toolbar strip + the open/drop prompt. */
+/** PDF side before a document is open: app bar (brand + app actions) + the open/drop prompt on the canvas. */
 function EmptyPdfPane() {
   return (
     <>
-      <div class="pane-bar" aria-hidden="true" />
+      <div class="pane-bar tb">
+        <OpenScreenBar />
+      </div>
       <div class="pane-body pane-body--center">
         <OpenScreen />
       </div>
@@ -134,12 +138,22 @@ function EmptyPdfPane() {
   );
 }
 
-/** Notes side before a document is open: empty header strip and an empty page area. */
+/** Notes side before a document is open: header strip and a quiet hint where the page notes will be. */
 function EmptyNotesPane() {
   return (
     <>
-      <div class="pane-bar" aria-hidden="true" />
-      <div class="pane-body pane-body--notes-empty" aria-hidden="true" />
+      <div class="pane-bar tb" aria-hidden="true">
+        <span class="pane-bar-label">
+          <Icon name="note" />
+          {t("detach.paneNotes", "Notes")}
+        </span>
+      </div>
+      <div class="pane-body pane-body--notes-empty" aria-hidden="true">
+        <p class="notes-empty-hint">
+          <Icon name="note" />
+          {t("notes.emptyHint", "Open a PDF to write notes for each page here.")}
+        </p>
+      </div>
     </>
   );
 }

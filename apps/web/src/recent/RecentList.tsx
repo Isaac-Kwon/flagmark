@@ -5,6 +5,8 @@ import { showStatus } from "../app/state";
 import { choiceDialog } from "../notes/dialog";
 import { installDocument, openHandle, pickAndOpen } from "../notes/lifecycle";
 import { formatBytes } from "../pwa/manifest";
+import { Icon } from "../app/Icon";
+import { IconButton } from "../app/IconButton";
 import { notesStore, pdfCopies, pdfSource } from "../storage";
 import type { DocMeta } from "../storage";
 import { appSizeBytes } from "./appSize";
@@ -107,37 +109,53 @@ export function RecentList() {
   };
 
   return (
-    <section class="recent" aria-labelledby="recent-title" data-testid="recent">
-      <h2 id="recent-title">{t("recent.title", "Recent documents")}</h2>
+    <section class="card recent" aria-labelledby="recent-title" data-testid="recent">
+      <div class="card-head">
+        <h2 id="recent-title" class="card-title">
+          {t("recent.title", "Recent documents")}
+        </h2>
+      </div>
       <ul class="recent-list">
         {sum.entries.map((e) => (
           <li class="recent-item" key={e.meta.sha256} data-testid="recent-item">
-            <button type="button" class="btn recent-open" onClick={() => void openEntry(e)}>
-              <span class="recent-name">{e.meta.fileName}</span>
-              <span class="recent-meta">
-                {t("recent.pages", "{n} pages", { n: e.meta.numPages })} · {new Date(e.meta.lastOpened).toLocaleString()} ·{" "}
-                {t("recent.notesCount", "{n} pages with notes", { n: e.notePages })}
-                {e.notePages > 0 && e.meta.unexported && (
-                  <span class="recent-unsaved"> · {t("recent.unsaved", "unsaved changes")}</span>
-                )}{" "}
-                ·{" "}
-                {e.copySize !== null
-                  ? t("recent.copy", "copy {size}", { size: formatBytes(e.copySize) })
-                  : t("recent.noCopy", "pick the file again")}
+            <button type="button" class="recent-open" onClick={() => void openEntry(e)}>
+              <Icon name="file-text" size="lg" class="recent-icon" />
+              <span class="recent-text">
+                <span class="recent-name">{e.meta.fileName}</span>
+                <span class="recent-meta">
+                  {t("recent.pages", "{n} pages", { n: e.meta.numPages })} · {new Date(e.meta.lastOpened).toLocaleString()} ·{" "}
+                  {t("recent.notesCount", "{n} pages with notes", { n: e.notePages })}
+                  {e.notePages > 0 && e.meta.unexported && (
+                    <span class="recent-unsaved"> · {t("recent.unsaved", "unsaved changes")}</span>
+                  )}{" "}
+                  ·{" "}
+                  {e.copySize !== null
+                    ? t("recent.copy", "copy {size}", { size: formatBytes(e.copySize) })
+                    : t("recent.noCopy", "pick the file again")}
+                </span>
               </span>
             </button>
-            {e.copySize !== null && (
-              <button type="button" class="btn" data-testid="recent-del-copy" onClick={() => void delCopy(e)}>
-                {t("recent.deleteCopy", "Delete PDF copy")}
-              </button>
-            )}
-            <button type="button" class="btn btn--danger" data-testid="recent-del-notes" onClick={() => void del(e)}>
-              {t("recent.deleteNotes", "Delete notes")}
-            </button>
+            <span class="recent-actions">
+              {e.copySize !== null && (
+                <IconButton
+                  icon="file-minus"
+                  label={t("recent.deleteCopy", "Delete PDF copy")}
+                  data-testid="recent-del-copy"
+                  onClick={() => void delCopy(e)}
+                />
+              )}
+              <IconButton
+                icon="trash"
+                variant="danger"
+                label={t("recent.deleteNotes", "Delete notes")}
+                data-testid="recent-del-notes"
+                onClick={() => void del(e)}
+              />
+            </span>
           </li>
         ))}
       </ul>
-      <div class="recent-foot">
+      <div class="card-foot recent-foot">
         <span data-testid="recent-size">
           {t("recent.userData", "Your data: notes {notes}, PDF copies {copies}", {
             notes: formatBytes(sum.notesBytes),
@@ -146,7 +164,9 @@ export function RecentList() {
           {" · "}
           {t("recent.appSize", "App files: {size}", { size: sum.appBytes === null ? "-" : formatBytes(sum.appBytes) })}
         </span>
-        <button type="button" class="btn btn--danger" data-testid="recent-del-all" onClick={() => void delAll()}>
+        <span class="tb-spacer" />
+        <button type="button" class="btn btn--ghost btn--danger btn--sm" data-testid="recent-del-all" onClick={() => void delAll()}>
+          <Icon name="trash" size="sm" />
           {t("recent.deleteAll", "Delete all")}
         </button>
       </div>

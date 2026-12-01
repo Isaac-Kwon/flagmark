@@ -28,6 +28,17 @@ describe("settings schema", () => {
     expect(migrateLegacy(JSON.stringify({ monospace: false }), "1")).toBeNull();
     expect(migrateLegacy("{}", null)).toBeNull();
   });
+  it("theme and accent: merge-safe defaults, invalid values fall back", () => {
+    expect(DEFAULT_SETTINGS.theme).toBe("system");
+    expect(DEFAULT_SETTINGS.accent).toBe("blue");
+    // Older settings JSON without the fields keeps every other value.
+    const old = normalizeSettings(parseRaw(JSON.stringify({ reviewerName: "J. Doe", highContrast: true })));
+    expect(old).toMatchObject({ reviewerName: "J. Doe", highContrast: true, theme: "system", accent: "blue" });
+    expect(normalizeSettings({ theme: "dark", accent: "green" })).toMatchObject({ theme: "dark", accent: "green" });
+    expect(normalizeSettings({ theme: "sepia", accent: "#ff0000" })).toMatchObject({ theme: "system", accent: "blue" });
+    const raw = JSON.stringify({ lang: "ko", other: 1 });
+    expect(parseRaw(mergeIntoRaw(raw, { theme: "light", accent: "rose" }))).toEqual({ lang: "ko", other: 1, theme: "light", accent: "rose" });
+  });
   it("blank reviewer names become null", () => {
     expect(reviewerOrNull("  ")).toBeNull();
     expect(reviewerOrNull(" J. Doe ")).toBe("J. Doe");

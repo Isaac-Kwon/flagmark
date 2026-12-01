@@ -1,43 +1,58 @@
-/* Accessibility settings (§1): font scale (--font-scale) and high contrast; settings/onboarding/recent UI. */
-:root { --font-scale: 1; --editor-font-size: calc(15px * var(--font-scale)); }
+/* Accessibility settings (§1): font scale and high contrast, plus the settings / onboarding / recent UI.
+   Colour values for high contrast live in app/tokens.css ([data-contrast="high"]). */
+:root { --editor-font-size: calc(15px * var(--font-scale)); }
 .notes, .dlg, .open { font-size: calc(1rem * var(--font-scale)); }
+.open { font-size: var(--fs-base); }
 .notes .notes-editor { font-size: var(--editor-font-size); }
 .notes .notes-editor--mono { font-size: calc(14px * var(--font-scale)); }
 
-:root[data-contrast="high"] {
-  --bg: #ffffff; --fg: #000000; --muted: #1f2937; --border: #000000; --accent: #0030c0; --pane-bg: #ffffff;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-contrast="high"] {
-    --bg: #000000; --fg: #ffffff; --muted: #e5e7eb; --border: #ffffff; --accent: #8ec5ff; --pane-bg: #000000;
-  }
-}
 :root[data-contrast="high"] .btn,
-:root[data-contrast="high"] .dlg { border-width: 2px; border-style: solid; border-color: var(--border); }
-:root[data-contrast="high"] .btn--primary,
-:root[data-contrast="high"] .btn--toggle[aria-pressed="true"] { color: var(--pane-bg); }
-:root[data-contrast="high"] *:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+:root[data-contrast="high"] .dlg,
+:root[data-contrast="high"] .card { border-width: 2px; border-style: solid; border-color: var(--border); }
+:root[data-contrast="high"] .btn--ghost:not(:hover) { border-color: transparent; }
+:root[data-contrast="high"] .tb .btn:hover:not(:disabled) { border-color: var(--toolbar-fg); }
+:root[data-contrast="high"] *:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-.set-form { display: grid; gap: 10px; }
-.set-row { display: grid; gap: 4px; }
-.set-row > label, .set-row > .set-label { font-weight: 600; }
-.set-row input[type="text"], .set-row select { padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--pane-bg); color: var(--fg); font: inherit; }
-.set-check { display: flex; gap: 8px; align-items: center; }
-.set-hint { color: var(--muted); font-size: 0.85em; margin: 0; }
-.set-group { border-top: 1px solid var(--border); padding-top: 8px; }
+/* ---- Settings dialog (Phase B restyles the layout in depth) ---- */
+.set-form { display: grid; gap: var(--space-3); }
+.set-row { display: grid; gap: var(--space-1); }
+.set-row > label, .set-row > .set-label { font-weight: var(--fw-semibold); }
+.set-row input[type="text"], .set-row select {
+  min-height: var(--control-h-lg); padding: 0 var(--space-2); border: var(--border-w) solid var(--border-control);
+  border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit;
+}
+.set-check { display: flex; gap: var(--space-2); align-items: center; }
+.set-check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.set-hint { color: var(--text-muted); font-size: 0.85em; margin: 0; }
+.set-group { border-top: 1px solid var(--border); padding-top: var(--space-3); }
 
-.guide-card { width: 100%; text-align: left; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--pane-bg); }
-.guide-card h2 { margin: 0 0 6px; font-size: 1.1em; }
-.guide-steps { margin: 0 0 8px; padding-left: 1.3em; }
-.guide-name { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
-.guide-name input { padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--pane-bg); color: var(--fg); font: inherit; }
+/* ---- Onboarding card (open screen) ---- */
+.guide-card { width: 100%; text-align: left; padding: var(--space-4); }
+.guide-title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); font-size: var(--fs-lg); font-weight: var(--fw-semibold); }
+.guide-title .icon { color: var(--accent-text); }
+.guide-steps { margin: 0 0 var(--space-2); padding-left: 1.4em; display: grid; gap: var(--space-1); }
+.guide-steps li::marker { color: var(--text-muted); font-weight: var(--fw-semibold); }
+.guide-name { display: grid; gap: var(--space-1); margin: var(--space-3) 0 0; }
+.guide-name label { font-size: var(--fs-sm); color: var(--text-muted); }
+.guide-actions { margin-top: var(--space-3); }
 
+/* ---- Recent documents (open screen) ---- */
 .recent { width: 100%; text-align: left; }
-.recent h2 { font-size: 1.05em; margin: 0 0 6px; }
-.recent-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.recent-item { display: flex; gap: 6px; align-items: stretch; }
-.recent-open { flex: 1; text-align: left; display: grid; gap: 2px; }
-.recent-name { font-weight: 600; overflow-wrap: anywhere; }
-.recent-meta { color: var(--muted); font-size: 0.85em; }
-.recent-unsaved { color: #b45309; font-weight: 600; }
-.recent-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: 0.85em; }
+.recent-list { list-style: none; margin: 0; padding: var(--space-1) 0; display: grid; }
+.recent-item { display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2) 0 0; }
+.recent-item + .recent-item { border-top: 1px solid var(--border); }
+.recent-open {
+  flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 0; background: none; color: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-md);
+}
+.recent-open:hover { background: var(--hover); }
+.recent-open:hover .recent-name { color: var(--accent-text); }
+.recent-open:focus-visible { outline-offset: -2px; }
+.recent-icon { margin-top: 1px; color: var(--text-muted); }
+.recent-text { display: grid; gap: 2px; min-width: 0; }
+.recent-name { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.recent-meta { color: var(--text-muted); font-size: var(--fs-sm); }
+.recent-unsaved { color: var(--warn-text); font-weight: var(--fw-semibold); }
+.recent-actions { display: inline-flex; gap: var(--space-0); color: var(--text-muted); }
+.recent-actions .btn:not(.btn--danger) { color: var(--text-muted); }
+.recent-foot { flex-wrap: wrap; color: var(--text-muted); font-size: var(--fs-sm); }

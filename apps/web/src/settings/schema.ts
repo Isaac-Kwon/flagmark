@@ -9,6 +9,13 @@ export const LEGACY_MONO_KEY = "pdf-reviewer:notes-monospace";
 /** copy = keep a copy of the PDF on this device (default); session = memory only; handle = location only (§7.1). */
 export type PdfStorageMode = "copy" | "session" | "handle";
 
+/** Colour theme (docs/DESIGN.md): system follows prefers-color-scheme. Applied as <html data-theme>. */
+export const THEME_MODES = ["system", "light", "dark"] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
+/** Accent presets, applied as <html data-accent>. High contrast overrides the accent. */
+export const ACCENTS = ["blue", "green", "purple", "orange", "rose", "gray"] as const;
+export type Accent = (typeof ACCENTS)[number];
+
 export interface Settings {
   reviewerName: string;
   /** UI language code as written by app/i18n.ts (null = follow the browser). */
@@ -22,6 +29,8 @@ export interface Settings {
   highContrast: boolean;
   pdfStorage: PdfStorageMode;
   onboardingDone: boolean;
+  theme: ThemeMode;
+  accent: Accent;
 }
 
 export const FONT_SCALES = [0.9, 1, 1.15, 1.3, 1.5] as const;
@@ -36,6 +45,8 @@ export const DEFAULT_SETTINGS: Settings = {
   highContrast: false,
   pdfStorage: "copy",
   onboardingDone: false,
+  theme: "system",
+  accent: "blue",
 };
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -68,6 +79,8 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     highContrast: bool(raw.highContrast, d.highContrast),
     pdfStorage: raw.pdfStorage === "session" || raw.pdfStorage === "handle" ? raw.pdfStorage : "copy",
     onboardingDone: bool(raw.onboardingDone, d.onboardingDone),
+    theme: (THEME_MODES as readonly unknown[]).includes(raw.theme) ? (raw.theme as ThemeMode) : d.theme,
+    accent: (ACCENTS as readonly unknown[]).includes(raw.accent) ? (raw.accent as Accent) : d.accent,
   };
 }
 

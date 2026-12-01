@@ -1,22 +1,26 @@
 /* Update button and modal (§12.3). Dialog base styles come from notes/notes.css. */
 .update-btn {
+  gap: 6px;
+  min-height: var(--control-h-sm);
+  padding: 0 10px;
+  border-radius: var(--radius-full);
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  padding: 3px 10px;
-  border-radius: 999px;
+  color: var(--accent-fg);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
-.update-btn[data-phase="error"] { background: #b91c1c; border-color: #b91c1c; }
-.update-check.btn--icon { color: var(--muted); }
+.update-btn:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.tb .update-btn, .tb .update-btn:hover:not(:disabled) { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
+.update-btn[data-phase="error"], .tb .update-btn[data-phase="error"] { background: var(--danger); border-color: var(--danger); color: #ffffff; }
 .upd-layer + .upd-layer { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
 .upd-title { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .upd-notes { margin: 0 0 10px; padding-left: 18px; max-height: 30vh; overflow: auto; font-size: 14px; }
 .upd-notes li { margin-bottom: 6px; }
 .upd-note-text { white-space: pre-line; }
 .upd-sizes td { font-variant-numeric: tabular-nums; }
-.upd-gz { color: var(--muted); font-size: 13px; }
+.upd-gz { color: var(--text-muted); font-size: 13px; }
 .upd-progress { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 13px; }
 .upd-progress progress { width: 100%; height: 10px; }
-.upd-error { color: #b91c1c; font-size: 14px; margin: 8px 0 0; }
+.upd-error { color: var(--danger-text); font-size: 14px; margin: 8px 0 0; }

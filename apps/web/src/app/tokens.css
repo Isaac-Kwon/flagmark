@@ -1,0 +1,438 @@
+/* Design tokens: the single source of colours, type, spacing, sizes, layers and motion (docs/DESIGN.md).
+   Imported first (src/main.tsx). Components use the SEMANTIC tokens (--surface, --text, --accent …), never the
+   primitive scales directly, so light / dark / high contrast / accent presets switch by attribute alone:
+
+     <html data-theme="system|light|dark" data-accent="blue|green|purple|orange|rose|gray" data-contrast="high">
+
+   data-theme="system" (or no attribute) follows prefers-color-scheme. The dark semantic block exists twice
+   (explicit [data-theme="dark"] and the media query); test/tokens.test.ts keeps the copies identical. */
+
+/* ---- Primitives --------------------------------------------------------------------------------- */
+:root {
+  /* Cool neutral gray. */
+  --gray-0: #ffffff;
+  --gray-50: #f7f8fa;
+  --gray-100: #eff1f4;
+  --gray-200: #e1e4e9;
+  --gray-300: #c9ced6;
+  --gray-400: #a0a7b2;
+  --gray-500: #737b87;
+  --gray-600: #5b626d;
+  --gray-700: #434952;
+  --gray-750: #373c44;
+  --gray-800: #2e333a;
+  --gray-850: #252a30;
+  --gray-900: #1d2025;
+  --gray-950: #141619;
+
+  --red-300: #fca5a5;
+  --red-400: #f87171;
+  --red-600: #dc2626;
+  --red-700: #b91c1c;
+  --amber-300: #fcd34d;
+  --amber-500: #f59e0b;
+  --amber-800: #92400e;
+  --green-400: #4ade80;
+  --green-700: #15803d;
+
+  /* Accent preset (blue = default). solid: fills under white text (>= 4.5:1); on-light / on-dark: accent used
+     as text, icons and focus rings on light / dark surfaces (>= 4.5:1). */
+  --accent-solid: #2563eb;
+  --accent-solid-hover: #1d4ed8;
+  --accent-on-light: #1d5fe0;
+  --accent-on-dark: #7aa7ff;
+
+  /* Type */
+  --font-ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "D2Coding", monospace;
+  --font-scale: 1; /* set by settings/apply.ts */
+  --fs-2xs: calc(10px * var(--font-scale));
+  --fs-xs: calc(11px * var(--font-scale));
+  --fs-sm: calc(12px * var(--font-scale));
+  --fs-md: calc(13px * var(--font-scale)); /* UI base: toolbars, buttons, lists */
+  --fs-base: calc(14px * var(--font-scale)); /* body text in cards and dialogs */
+  --fs-lg: calc(15px * var(--font-scale));
+  --fs-xl: calc(18px * var(--font-scale));
+  --fs-2xl: calc(22px * var(--font-scale));
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --lh-tight: 1.25;
+  --lh-normal: 1.5;
+
+  /* Spacing: 4 px grid */
+  --space-0: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 999px;
+
+  /* Sizes */
+  --control-h-sm: 24px;
+  --control-h: 28px;
+  --control-h-lg: 32px;
+  --control-h-touch: 36px;
+  --target-touch: 44px;
+  --toolbar-h: 40px;
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-lg: 20px;
+  --icon-stroke: 1.75;
+  --border-w: 1px;
+  --focus-w: 2px;
+
+  /* Layers */
+  --z-page-marks: 6;
+  --z-area: 8;
+  --z-quote: 15;
+  --z-pdf-overlay: 20;
+  --z-sheet: 500;
+  --z-sheet-popover: 600;
+  --z-badge: 900;
+  --z-toast: 1000;
+  --z-dialog: 2000;
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur-med: 180ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Accent presets. Ignored under high contrast, which uses its own fixed accent. */
+:root[data-accent="green"] {
+  --accent-solid: #15803d;
+  --accent-solid-hover: #166534;
+  --accent-on-light: #13753a;
+  --accent-on-dark: #4ade80;
+}
+:root[data-accent="purple"] {
+  --accent-solid: #7c3aed;
+  --accent-solid-hover: #6d28d9;
+  --accent-on-light: #7c3aed;
+  --accent-on-dark: #b69cff;
+}
+:root[data-accent="orange"] {
+  --accent-solid: #c2410c;
+  --accent-solid-hover: #9a3412;
+  --accent-on-light: #b03a0a;
+  --accent-on-dark: #fb923c;
+}
+:root[data-accent="rose"] {
+  --accent-solid: #e11d48;
+  --accent-solid-hover: #be123c;
+  --accent-on-light: #d0103d;
+  --accent-on-dark: #fb7185;
+}
+:root[data-accent="gray"] {
+  --accent-solid: #4b5563;
+  --accent-solid-hover: #374151;
+  --accent-on-light: #4b5563;
+  --accent-on-dark: #c9ced6;
+}
+
+/* ---- Semantic roles: light (default) ------------------------------------------------------------ */
+:root {
+  color-scheme: light;
+  --bg: var(--gray-100);
+  --surface: var(--gray-0);
+  --surface-2: var(--gray-50);
+  --surface-3: var(--gray-100);
+  --surface-raised: var(--gray-0);
+  --border: var(--gray-200);
+  --border-strong: var(--gray-300);
+  --border-control: var(--gray-500); /* text-field outlines: >= 3:1 on surfaces (WCAG 1.4.11) */
+  --text: var(--gray-900);
+  --text-muted: var(--gray-600);
+  --text-subtle: var(--gray-500);
+  --hover: rgb(20 22 25 / 0.06);
+  --active: rgb(20 22 25 / 0.1);
+
+  --toolbar-bg: var(--gray-800);
+  --toolbar-fg: var(--gray-100);
+  --toolbar-fg-muted: var(--gray-400);
+  --toolbar-border: var(--gray-950);
+  --toolbar-sep: rgb(255 255 255 / 0.14);
+  --toolbar-hover: rgb(255 255 255 / 0.09);
+  --toolbar-active: rgb(255 255 255 / 0.16);
+  --toolbar-field-bg: var(--gray-900);
+  --toolbar-field-border: #7d8591;
+
+  --canvas-bg: #959ca7;
+  --page-edge: rgb(0 0 0 / 0.14);
+  --page-shadow: 0 1px 3px rgb(0 0 0 / 0.22), 0 6px 16px rgb(0 0 0 / 0.12);
+
+  --accent: var(--accent-solid);
+  --accent-hover: var(--accent-solid-hover);
+  --accent-fg: #ffffff;
+  --accent-text: var(--accent-on-light);
+  --accent-soft: color-mix(in srgb, var(--accent-solid) 10%, var(--surface));
+  --accent-soft-strong: color-mix(in srgb, var(--accent-solid) 18%, var(--surface));
+  --accent-toolbar: color-mix(in srgb, var(--accent-on-dark) 30%, var(--toolbar-bg));
+  --focus: var(--accent-on-light);
+  --selection: color-mix(in srgb, var(--accent-solid) 24%, transparent);
+
+  --danger: var(--red-600);
+  --danger-text: var(--red-700);
+  --danger-soft: color-mix(in srgb, var(--red-600) 9%, var(--surface));
+  --warn: var(--amber-500);
+  --warn-text: var(--amber-800);
+  --warn-soft: color-mix(in srgb, var(--amber-500) 16%, var(--surface));
+  --success-text: var(--green-700);
+
+  --quote-card-bg: color-mix(in srgb, var(--accent-solid) 5%, var(--surface));
+  --quote-card-border: var(--border);
+  --quote-card-bar: var(--accent);
+  --note-dot: var(--accent);
+  --line-num: #c2410c;
+
+  --toast-bg: var(--gray-900);
+  --toast-fg: var(--gray-50);
+  --toast-error-bg: var(--red-700);
+  --backdrop: rgb(20 22 25 / 0.5);
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.08);
+  --shadow-lg: 0 18px 48px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.1);
+}
+
+/* ---- High contrast, light (§1). Before the dark blocks so a dark theme wins unless it is HC dark too. ---- */
+:root[data-contrast="high"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #ffffff;
+  --surface-3: #e6e6e6;
+  --surface-raised: #ffffff;
+  --border: #000000;
+  --border-strong: #000000;
+  --border-control: #000000;
+  --text: #000000;
+  --text-muted: #1a1a1a;
+  --text-subtle: #333333;
+  --hover: rgb(0 0 0 / 0.1);
+  --active: rgb(0 0 0 / 0.18);
+  --toolbar-bg: #000000;
+  --toolbar-fg: #ffffff;
+  --toolbar-fg-muted: #ffffff;
+  --toolbar-border: #000000;
+  --toolbar-sep: #ffffff;
+  --toolbar-hover: rgb(255 255 255 / 0.2);
+  --toolbar-active: rgb(255 255 255 / 0.3);
+  --toolbar-field-bg: #000000;
+  --toolbar-field-border: #ffffff;
+  --canvas-bg: #4d4d4d;
+  --page-edge: #000000;
+  --accent: #0030c0;
+  --accent-hover: #00208a;
+  --accent-fg: #ffffff;
+  --accent-text: #0030c0;
+  --accent-soft: #dde4ff;
+  --accent-soft-strong: #c4d0ff;
+  --accent-toolbar: #0030c0;
+  --focus: #0030c0;
+  --danger-text: #a00000;
+  --warn-text: #5c3200;
+  --warn-soft: #fff1c2;
+  --quote-card-bar: #0030c0;
+  --note-dot: #0030c0;
+  --toast-bg: #000000;
+  --toast-fg: #ffffff;
+  --border-w: 2px;
+  --focus-w: 3px;
+}
+
+/* ---- Semantic roles: dark (explicit) ------------------------------------------------------------ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--gray-950);
+  --surface: var(--gray-900);
+  --surface-2: var(--gray-850);
+  --surface-3: var(--gray-800);
+  --surface-raised: var(--gray-850);
+  --border: var(--gray-750);
+  --border-strong: var(--gray-700);
+  --border-control: var(--gray-500);
+  --text: var(--gray-100);
+  --text-muted: var(--gray-400);
+  --text-subtle: var(--gray-500);
+  --hover: rgb(255 255 255 / 0.06);
+  --active: rgb(255 255 255 / 0.11);
+  --toolbar-bg: var(--gray-950);
+  --toolbar-fg: var(--gray-100);
+  --toolbar-fg-muted: var(--gray-400);
+  --toolbar-border: #000000;
+  --toolbar-field-bg: var(--gray-900);
+  --toolbar-field-border: #666d78;
+  --canvas-bg: #34383f;
+  --page-edge: rgb(0 0 0 / 0.5);
+  --page-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 6px 18px rgb(0 0 0 / 0.35);
+  --accent-text: var(--accent-on-dark);
+  --accent-soft: color-mix(in srgb, var(--accent-solid) 20%, var(--surface));
+  --accent-soft-strong: color-mix(in srgb, var(--accent-solid) 32%, var(--surface));
+  --focus: var(--accent-on-dark);
+  --selection: color-mix(in srgb, var(--accent-on-dark) 30%, transparent);
+  --danger-text: var(--red-400);
+  --danger-soft: color-mix(in srgb, var(--red-600) 18%, var(--surface));
+  --warn-text: var(--amber-300);
+  --warn-soft: color-mix(in srgb, var(--amber-500) 16%, var(--surface));
+  --success-text: var(--green-400);
+  --quote-card-bg: color-mix(in srgb, var(--accent-solid) 9%, var(--surface));
+  --toast-bg: var(--gray-100);
+  --toast-fg: var(--gray-900);
+  --backdrop: rgb(0 0 0 / 0.6);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 18px 48px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.4);
+}
+
+/* ---- Semantic roles: dark (system). KEEP IDENTICAL to the block above (test/tokens.test.ts). ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: var(--gray-950);
+    --surface: var(--gray-900);
+    --surface-2: var(--gray-850);
+    --surface-3: var(--gray-800);
+    --surface-raised: var(--gray-850);
+    --border: var(--gray-750);
+    --border-strong: var(--gray-700);
+    --border-control: var(--gray-500);
+    --text: var(--gray-100);
+    --text-muted: var(--gray-400);
+    --text-subtle: var(--gray-500);
+    --hover: rgb(255 255 255 / 0.06);
+    --active: rgb(255 255 255 / 0.11);
+    --toolbar-bg: var(--gray-950);
+    --toolbar-fg: var(--gray-100);
+    --toolbar-fg-muted: var(--gray-400);
+    --toolbar-border: #000000;
+    --toolbar-field-bg: var(--gray-900);
+    --toolbar-field-border: #666d78;
+    --canvas-bg: #34383f;
+    --page-edge: rgb(0 0 0 / 0.5);
+    --page-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 6px 18px rgb(0 0 0 / 0.35);
+    --accent-text: var(--accent-on-dark);
+    --accent-soft: color-mix(in srgb, var(--accent-solid) 20%, var(--surface));
+    --accent-soft-strong: color-mix(in srgb, var(--accent-solid) 32%, var(--surface));
+    --focus: var(--accent-on-dark);
+    --selection: color-mix(in srgb, var(--accent-on-dark) 30%, transparent);
+    --danger-text: var(--red-400);
+    --danger-soft: color-mix(in srgb, var(--red-600) 18%, var(--surface));
+    --warn-text: var(--amber-300);
+    --warn-soft: color-mix(in srgb, var(--amber-500) 16%, var(--surface));
+    --success-text: var(--green-400);
+    --quote-card-bg: color-mix(in srgb, var(--accent-solid) 9%, var(--surface));
+    --toast-bg: var(--gray-100);
+    --toast-fg: var(--gray-900);
+    --backdrop: rgb(0 0 0 / 0.6);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+    --shadow-lg: 0 18px 48px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.4);
+  }
+}
+
+/* ---- High contrast, dark (explicit + system). KEEP IDENTICAL (test/tokens.test.ts). ------------- */
+:root[data-contrast="high"][data-theme="dark"] {
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #000000;
+  --surface-3: #262626;
+  --surface-raised: #000000;
+  --border: #ffffff;
+  --border-strong: #ffffff;
+  --border-control: #ffffff;
+  --text: #ffffff;
+  --text-muted: #e6e6e6;
+  --text-subtle: #cccccc;
+  --hover: rgb(255 255 255 / 0.14);
+  --active: rgb(255 255 255 / 0.24);
+  --toolbar-bg: #000000;
+  --toolbar-fg: #ffffff;
+  --toolbar-fg-muted: #ffffff;
+  --toolbar-border: #ffffff;
+  --toolbar-sep: #ffffff;
+  --toolbar-hover: rgb(255 255 255 / 0.2);
+  --toolbar-active: rgb(255 255 255 / 0.3);
+  --toolbar-field-bg: #000000;
+  --toolbar-field-border: #ffffff;
+  --canvas-bg: #1f1f1f;
+  --page-edge: #ffffff;
+  --accent: #8ec5ff;
+  --accent-hover: #b5d9ff;
+  --accent-fg: #000000;
+  --accent-text: #8ec5ff;
+  --accent-soft: #0b2a4d;
+  --accent-soft-strong: #123a66;
+  --accent-toolbar: #123a66;
+  --focus: #ffd400;
+  --danger-text: #ff8a8a;
+  --warn-text: #ffd166;
+  --warn-soft: #3d2a00;
+  --quote-card-bg: #000000;
+  --quote-card-bar: #8ec5ff;
+  --note-dot: #8ec5ff;
+  --toast-bg: #ffffff;
+  --toast-fg: #000000;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-contrast="high"]:not([data-theme="light"]) {
+    --bg: #000000;
+    --surface: #000000;
+    --surface-2: #000000;
+    --surface-3: #262626;
+    --surface-raised: #000000;
+    --border: #ffffff;
+    --border-strong: #ffffff;
+    --border-control: #ffffff;
+    --text: #ffffff;
+    --text-muted: #e6e6e6;
+    --text-subtle: #cccccc;
+    --hover: rgb(255 255 255 / 0.14);
+    --active: rgb(255 255 255 / 0.24);
+    --toolbar-bg: #000000;
+    --toolbar-fg: #ffffff;
+    --toolbar-fg-muted: #ffffff;
+    --toolbar-border: #ffffff;
+    --toolbar-sep: #ffffff;
+    --toolbar-hover: rgb(255 255 255 / 0.2);
+    --toolbar-active: rgb(255 255 255 / 0.3);
+    --toolbar-field-bg: #000000;
+    --toolbar-field-border: #ffffff;
+    --canvas-bg: #1f1f1f;
+    --page-edge: #ffffff;
+    --accent: #8ec5ff;
+    --accent-hover: #b5d9ff;
+    --accent-fg: #000000;
+    --accent-text: #8ec5ff;
+    --accent-soft: #0b2a4d;
+    --accent-soft-strong: #123a66;
+    --accent-toolbar: #123a66;
+    --focus: #ffd400;
+    --danger-text: #ff8a8a;
+    --warn-text: #ffd166;
+    --warn-soft: #3d2a00;
+    --quote-card-bg: #000000;
+    --quote-card-bar: #8ec5ff;
+    --note-dot: #8ec5ff;
+    --toast-bg: #ffffff;
+    --toast-fg: #000000;
+  }
+}
+
+/* ---- Legacy aliases (pre-token names). Prefer the semantic names in new code. ------------------- */
+:root {
+  --fg: var(--text);
+  --muted: var(--text-muted);
+  --pane-bg: var(--surface);
+}

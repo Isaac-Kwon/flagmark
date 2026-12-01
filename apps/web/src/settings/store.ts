@@ -13,7 +13,7 @@ import {
   type Settings,
 } from "./schema";
 
-export type { Settings, PdfStorageMode } from "./schema";
+export type { Settings, PdfStorageMode, ThemeMode, Accent } from "./schema";
 
 function readRaw(): string | null {
   try {

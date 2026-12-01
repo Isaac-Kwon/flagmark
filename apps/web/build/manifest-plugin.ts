@@ -10,8 +10,8 @@ export function buildManifest(base: string): Record<string, unknown> {
     start_url: b,
     scope: b,
     display: "standalone",
-    background_color: "#1f2937",
-    theme_color: "#1f2937",
+    background_color: "#2e333a",
+    theme_color: "#2e333a",
     launch_handler: { client_mode: "navigate-new" },
     file_handlers: [{ action: b, accept: { "application/pdf": [".pdf"] } }],
     icons: [

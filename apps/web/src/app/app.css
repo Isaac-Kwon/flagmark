@@ -1,59 +1,109 @@
-:root {
-  --bg: #f6f7f9;
-  --fg: #111827;
-  --muted: #6b7280;
-  --border: #d1d5db;
-  --accent: #2563eb;
-  --pane-bg: #ffffff;
-  --font-ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "D2Coding", monospace;
-  color-scheme: light dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111318;
-    --fg: #e5e7eb;
-    --muted: #9ca3af;
-    --border: #374151;
-    --accent: #60a5fa;
-    --pane-bg: #1a1d23;
-  }
-}
-* { box-sizing: border-box; }
-html, body, #app { height: 100%; margin: 0; }
-body { font-family: var(--font-ui); background: var(--bg); color: var(--fg); }
+/* App shell: split layout, resizer, empty-pane shell, toasts, offline badge (§2.1). Tokens: tokens.css. */
 .app {
   height: 100%;
   display: grid;
-  grid-template-columns: var(--left, 55%) 6px 1fr;
+  grid-template-columns: var(--left, 55%) 5px 1fr;
   overflow: hidden;
+  background: var(--bg);
 }
 .app--empty { display: flex; align-items: center; justify-content: center; }
-.pane { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--pane-bg); }
-.resizer { cursor: col-resize; background: var(--border); touch-action: none; }
-.resizer:focus-visible { outline: 2px solid var(--accent); }
-.status {
-  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
-  background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 6px; font-size: 14px; z-index: 1000;
+.pane { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--surface); }
+
+/* Resizer: thin divider; the top part continues the dark toolbar so the header reads as one bar. */
+.resizer {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  background: linear-gradient(to bottom, var(--toolbar-bg) 0 var(--toolbar-h), var(--border) var(--toolbar-h));
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  transition: background-color var(--dur-fast) var(--ease);
 }
-.status--error { background: #b91c1c; color: #fff; }
-button { font: inherit; }
+.resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  transform: translate(-50%, -50%);
+  background: var(--border-strong);
+}
+.resizer:hover, .resizer:active { background: linear-gradient(to bottom, var(--toolbar-bg) 0 var(--toolbar-h), var(--accent) var(--toolbar-h)); }
+.resizer:hover::after, .resizer:active::after { background: var(--accent-fg); opacity: 0.8; }
+.resizer:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -1px; }
+
+/* Toast (statusMessage). */
+.status {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-6);
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  max-width: min(560px, calc(100% - 32px));
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  box-shadow: var(--shadow-md);
+}
+.status--error { background: var(--toast-error-bg); color: #ffffff; }
+:root[data-contrast="high"] .status { border: 2px solid var(--toast-fg); }
+
+/* Offline badge: bottom-right corner of the PDF pane (clear of the notes footer actions). */
 .offline-badge {
-  position: fixed; right: 8px; bottom: 6px; font-size: 11px; color: var(--muted);
-  background: var(--pane-bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; z-index: 900;
+  position: fixed;
+  left: calc(var(--left, 55%) - 22px);
+  bottom: var(--space-2);
+  transform: translateX(-100%);
+  z-index: var(--z-badge);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
   pointer-events: none;
 }
-.offline-badge[data-state="ready"] { opacity: 0.6; }
+.offline-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+.offline-badge[data-state="ready"] { opacity: 0.75; }
+.offline-badge[data-state="ready"]::before { background: var(--success-text); }
+.offline-badge[data-state="error"]::before { background: var(--danger); }
+.app--single .offline-badge, .app--stacked .offline-badge { left: auto; right: var(--space-2); transform: none; }
+.app--stacked .offline-badge { bottom: calc(100% - var(--left, 55%) + 8px); }
 
-/* Empty-pane shell (Overleaf-style): shown in index.html before JS runs and while no PDF is open.
-   Bar height matches the PDF toolbar / notes header so nothing jumps when content fills in. */
-.pane-bar { flex: none; height: 37px; border-bottom: 1px solid var(--border); background: var(--pane-bg); }
+/* ---- Empty-pane shell (Overleaf-style) ------------------------------------------------------------
+   Shown by index.html before JS runs and while no PDF is open. The bars match the PDF toolbar / notes
+   header height so nothing jumps when content fills in. */
+.pane-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--toolbar-h);
+  padding: 0 var(--space-2);
+  background: var(--toolbar-bg);
+  color: var(--toolbar-fg);
+  border-bottom: 1px solid var(--toolbar-border);
+}
 .pane-body { flex: 1; min-height: 0; overflow: auto; }
-.pane--empty.pane--pdf .pane-body { background: color-mix(in srgb, var(--border) 35%, var(--bg)); }
-.pane-body--center { display: flex; align-items: center; justify-content: center; }
-.pane-body--center .open { background: var(--pane-bg); border: 1px solid var(--border); border-radius: 8px; }
-.pane-body--center .open-title { font-size: 22px; }
-.pane--notes .pane-bar { height: 44px; }
+.pane--pdf.pane--empty .pane-body, .pane--pdf > .pane-body--center { background: var(--canvas-bg); }
+.pane-body--center { display: flex; justify-content: center; }
+.pane-bar-label { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0 var(--space-1); color: var(--toolbar-fg-muted); font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.pane-body--notes-empty { display: flex; align-items: center; justify-content: center; background: var(--surface); }
+.notes-empty-hint {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-3); max-width: 260px; padding: var(--space-6);
+  color: var(--text-muted); font-size: var(--fs-base); text-align: center;
+}
+.notes-empty-hint .icon { width: 32px; height: 32px; stroke-width: 1.25; color: var(--text-subtle); }
 
 /* ---- Mobile layouts (§2.2) ---------------------------------------------------------------------
    Phone (< 768 px wide): PDF fills the screen above the bottom Notes sheet (src/mobile/MobileSheet).
@@ -63,15 +113,21 @@ html[data-device="phone"], html[data-device="phone"] body { overscroll-behavior:
 .app--phone > .pane--pdf {
   position: absolute; inset: 0 0 var(--pdf-bottom, 0px) 0;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  background: var(--toolbar-bg);
 }
 /* Toasts and the offline badge float above the sheet. */
 .app--phone .status { bottom: calc(var(--sheet-vis-h, 0px) + 12px); max-width: calc(100% - 24px); }
-.app--phone .offline-badge { bottom: calc(var(--sheet-vis-h, 0px) + 4px); }
+.app--phone .offline-badge { left: auto; right: var(--space-2); transform: none; bottom: calc(var(--sheet-vis-h, 0px) + 4px); }
 /* iPad portrait: PDF on top, Notes below, horizontal resizer (§2.2). */
-.app--stacked { grid-template-columns: 1fr; grid-template-rows: var(--left, 55%) 6px 1fr; }
-.app--stacked > .resizer { cursor: row-resize; }
+.app--stacked { grid-template-columns: 1fr; grid-template-rows: var(--left, 55%) 5px 1fr; }
+.app--stacked > .resizer { cursor: row-resize; background: var(--border); border: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.app--stacked > .resizer::after { width: 28px; height: 3px; }
+.app--stacked > .resizer:hover { background: var(--accent); }
 /* The static shell in index.html must not flash a two-pane split on phones. */
 @media (max-width: 767px) {
   .app:not(.app--phone) { grid-template-columns: 1fr; }
   .app:not(.app--phone) > .resizer, .app:not(.app--phone) > .pane--notes.pane--empty { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resizer { transition: none; }
 }

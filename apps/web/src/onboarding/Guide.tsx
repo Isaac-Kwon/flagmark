@@ -5,6 +5,7 @@ import { t } from "../app/i18n";
 import { openDialog } from "../notes/dialog";
 import { isIOSLike } from "../notes/keys";
 import { settings, updateSettings } from "../settings/store";
+import { Icon } from "../app/Icon";
 import "../settings/settings.css";
 
 function isStandalone(): boolean {
@@ -39,13 +40,17 @@ export function OnboardingCard() {
   if (settings.value.onboardingDone) return null;
   const finish = (save: boolean) => updateSettings(save ? { reviewerName: name, onboardingDone: true } : { onboardingDone: true });
   return (
-    <section class="guide-card" aria-labelledby="guide-title" data-testid="guide-card">
-      <h2 id="guide-title">{t("guide.title", "Quick start")}</h2>
+    <section class="card guide-card" aria-labelledby="guide-title" data-testid="guide-card">
+      <h2 id="guide-title" class="guide-title">
+        <Icon name="info" />
+        {t("guide.title", "Quick start")}
+      </h2>
       <GuideSteps />
       <div class="guide-name">
         <label for="guide-name">{t("guide.nameLabel", "Your name (optional, shown in the review header)")}</label>
         <input
           id="guide-name"
+          class="field"
           type="text"
           data-testid="guide-name"
           autocomplete="name"
@@ -54,8 +59,8 @@ export function OnboardingCard() {
           onKeyDown={(e) => e.key === "Enter" && finish(true)}
         />
       </div>
-      <div class="dlg-actions">
-        <button type="button" class="btn" data-testid="guide-skip" onClick={() => finish(false)}>
+      <div class="dlg-actions guide-actions">
+        <button type="button" class="btn btn--ghost" data-testid="guide-skip" onClick={() => finish(false)}>
           {t("guide.skip", "Skip")}
         </button>
         <button type="button" class="btn btn--primary" data-testid="guide-done" onClick={() => finish(true)}>

@@ -2,6 +2,7 @@
 import { useState } from "preact/hooks";
 import { t } from "../app/i18n";
 import type { OutlineNode } from "./viewer";
+import { Icon } from "../app/Icon";
 
 interface Props {
   nodes: OutlineNode[];
@@ -33,7 +34,7 @@ export function Outline({ nodes, onSelect }: Props) {
                   aria-label={open ? t("pdf.outline.collapse", "Collapse") : t("pdf.outline.expand", "Expand")}
                   onClick={() => toggle(n.id)}
                 >
-                  {open ? "▾" : "▸"}
+                  <Icon name={open ? "chevron-down" : "chevron-right"} size="sm" />
                 </button>
               ) : (
                 <span class="prOutline__twisty" aria-hidden="true" />

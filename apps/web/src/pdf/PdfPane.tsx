@@ -16,6 +16,9 @@ import { lineOverlayEnabled, PdfViewerController } from "./viewer";
 import { DetachButton } from "../session/DetachButton";
 import { detachedPane } from "../session";
 import { UpdateButton } from "../pwa/UpdateButton";
+import { Icon } from "../app/Icon";
+import { IconButton } from "../app/IconButton";
+import { ThemeToggle } from "../app/ThemeToggle";
 import "./pdf.css";
 
 if (import.meta.env.DEV) void import("./testHooks").then((m) => m.installTestHooks());
@@ -242,17 +245,17 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
   };
 
   const areaButton = (
-    <button
-      type="button"
+    <IconButton
+      icon="scan"
       class="prBtn"
       aria-pressed={areaMode}
       data-testid="area-mode"
       disabled={!ready}
+      label={t("pdf.area", "Area selection")}
       title={t("pdf.area.title", "Area selection (A)")}
+      text={coarse ? t("pdf.area", "Area selection") : undefined}
       onClick={() => setAreaMode((on) => !on)}
-    >
-      ▭<span class="prSr">{t("pdf.area", "Area selection")}</span>
-    </button>
+    />
   );
 
   const numPages = ctrl?.numPages.value ?? 0;
@@ -271,25 +274,23 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
 
   return (
     <div class="prPdf" ref={rootRef} onKeyDown={onRootKeyDown}>
-      <div class="prPdf__toolbar" role="toolbar" aria-label={t("pdf.toolbar", "PDF tools")}>
-        <button
-          type="button"
+      <div class="prPdf__toolbar tb" role="toolbar" aria-label={t("pdf.toolbar", "PDF tools")}>
+        <IconButton
+          icon="sidebar"
           class="prBtn"
           aria-expanded={outlineOpen}
           aria-controls="prOutlinePanel"
-          title={t("pdf.outline.toggle", "Outline")}
+          label={t("pdf.outline.toggle", "Outline")}
           onClick={() => setOutlineOpen((o) => !o)}
-        >
-          ☰<span class="prSr">{t("pdf.outline.toggle", "Outline")}</span>
-        </button>
+        />
+        <span class="tb-sep" aria-hidden="true" />
 
-        <span class="prGroup">
-          <button type="button" class="prBtn" title={t("pdf.zoom.out", "Zoom out")} aria-label={t("pdf.zoom.out", "Zoom out")} onClick={() => ctrl?.zoomOut()}>
-            −
-          </button>
+        <span class="prGroup tb-group">
+          <IconButton icon="minus" class="prBtn" label={t("pdf.zoom.out", "Zoom out")} onClick={() => ctrl?.zoomOut()} />
           <select
-            class="prSelect"
+            class="prSelect tb-field"
             aria-label={t("pdf.zoom", "Zoom")}
+            title={t("pdf.zoom", "Zoom")}
             value={zoomValue}
             onChange={(e) => ctrl?.setScaleValue((e.currentTarget as HTMLSelectElement).value)}
           >
@@ -300,15 +301,14 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
             ))}
             {!zoomListed && <option value={zoomValue}>{`${Math.round(scale * 100)}%`}</option>}
           </select>
-          <button type="button" class="prBtn" title={t("pdf.zoom.in", "Zoom in")} aria-label={t("pdf.zoom.in", "Zoom in")} onClick={() => ctrl?.zoomIn()}>
-            +
-          </button>
+          <IconButton icon="plus" class="prBtn" label={t("pdf.zoom.in", "Zoom in")} onClick={() => ctrl?.zoomIn()} />
         </span>
+        <span class="tb-sep" aria-hidden="true" />
 
-        <span class="prGroup">
+        <span class="prGroup tb-group prPageGroup">
           <input
             ref={pageInputRef}
-            class="prPageInput"
+            class="prPageInput tb-field"
             type="text"
             inputMode="numeric"
             aria-label={t("pdf.page", "Page number")}
@@ -329,79 +329,74 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
               }
             }}
           />
-          <span class="prMuted">/ {numPages || "–"}</span>
+          <span class="tb-muted prPageTotal">/ {numPages || "–"}</span>
         </span>
+        <span class="tb-sep" aria-hidden="true" />
 
-        <span class="prGroup prFind" role="search">
-          <input
-            ref={findRef}
-            class="prFindInput"
-            type="search"
-            placeholder={t("pdf.find.placeholder", "Find in PDF")}
-            aria-label={t("pdf.find", "Find in PDF")}
-            value={findQuery}
-            onInput={(e) => {
-              const q = (e.currentTarget as HTMLInputElement).value;
-              setFindQuery(q);
-              ctrl?.find(q);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                ctrl?.find(findQuery, { again: true, previous: e.shiftKey });
-              } else if (e.key === "Escape") {
-                e.preventDefault();
-                setFindQuery("");
-                ctrl?.closeFind();
-              }
-            }}
-          />
-          <button
-            type="button"
+        <span class="prGroup prFind tb-group" role="search">
+          <span class="tb-search prFindField">
+            <Icon name="search" size="sm" />
+            <input
+              ref={findRef}
+              class="prFindInput tb-field"
+              type="search"
+              placeholder={t("pdf.find.placeholder", "Find in PDF")}
+              aria-label={t("pdf.find", "Find in PDF")}
+              value={findQuery}
+              onInput={(e) => {
+                const q = (e.currentTarget as HTMLInputElement).value;
+                setFindQuery(q);
+                ctrl?.find(q);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  ctrl?.find(findQuery, { again: true, previous: e.shiftKey });
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  setFindQuery("");
+                  ctrl?.closeFind();
+                }
+              }}
+            />
+          </span>
+          <IconButton
+            icon="chevron-up"
             class="prBtn"
-            aria-label={t("pdf.find.prev", "Previous match")}
-            title={t("pdf.find.prev", "Previous match")}
+            label={t("pdf.find.prev", "Previous match")}
+            title={t("pdf.find.prevTitle", "Previous match (Shift+Enter)")}
             disabled={!findQuery}
             onClick={() => ctrl?.find(findQuery, { again: true, previous: true })}
-          >
-            ▲
-          </button>
-          <button
-            type="button"
+          />
+          <IconButton
+            icon="chevron-down"
             class="prBtn"
-            aria-label={t("pdf.find.next", "Next match")}
-            title={t("pdf.find.next", "Next match")}
+            label={t("pdf.find.next", "Next match")}
+            title={t("pdf.find.nextTitle", "Next match (Enter)")}
             disabled={!findQuery}
             onClick={() => ctrl?.find(findQuery, { again: true })}
-          >
-            ▼
-          </button>
-          <span class="prMuted prFindCount" aria-live="polite">
+          />
+          <span class={findStatus === "notfound" && findQuery ? "tb-muted prFindCount prFindCount--none" : "tb-muted prFindCount"} aria-live="polite">
             {findLabel}
           </span>
         </span>
+        <span class="tb-sep" aria-hidden="true" />
 
-        <button
-          type="button"
-          class="prBtn"
-          aria-pressed={overlayOn}
-          title={t("pdf.lineNumbers", "Line numbers")}
-          onClick={() => (lineOverlayEnabled.value = !overlayOn)}
-        >
-          #<span class="prSr">{t("pdf.lineNumbers", "Line numbers")}</span>
-        </button>
+        <span class="prGroup tb-group">
+          <IconButton
+            icon="hash"
+            class="prBtn"
+            aria-pressed={overlayOn}
+            label={t("pdf.lineNumbers", "Line numbers")}
+            onClick={() => (lineOverlayEnabled.value = !overlayOn)}
+          />
+          {areaAvailable && !coarse && areaButton}
+        </span>
 
-        {areaAvailable && !coarse && areaButton}
-
-        {/* The "PDF is viewing Np" badge (pdfViewingPage) is rendered by the Notes pane. */}
-        {ready && !pageHasText && (
-          <span class="prNote" role="note">
-            {t("pdf.noText", "This page has no text: page notes only, or use area selection")}
-          </span>
-        )}
-        <span class="detach-slot">
+        <span class="detach-slot tb-group">
           {/* The update button normally lives in the Notes header; show it here while Notes is detached. */}
           {detachedPane.value === "notes" && <UpdateButton compact />}
+          <ThemeToggle />
           <DetachButton pane="pdf" />
         </span>
       </div>
@@ -417,9 +412,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
               // Phone: the outline is a simple list sheet (§2.3); closes after picking an entry.
               <div class="prOutline__head">
                 <span>{t("pdf.outline", "Outline")}</span>
-                <button type="button" class="prBtn" aria-label={t("common.close", "Close")} onClick={() => setOutlineOpen(false)}>
-                  ✕
-                </button>
+                <IconButton icon="x" class="prBtn" label={t("common.close", "Close")} onClick={() => setOutlineOpen(false)} />
               </div>
             )}
             {outline === null ? (
@@ -445,6 +438,13 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
             <div class="pdfViewer" ref={viewerRef} />
           </div>
 
+          {/* The "PDF is viewing Np" badge (pdfViewingPage) is rendered by the Notes pane. */}
+          {ready && !pageHasText && (
+            <span class="prNote" role="note">
+              <Icon name="info" size="sm" />
+              {t("pdf.noText", "This page has no text: page notes only, or use area selection")}
+            </span>
+          )}
           {areaAvailable && coarse && <div class="prAreaBar">{areaButton}</div>}
           {areaAvailable && areaMode && containerRef.current && (
             <AreaLayer
@@ -471,7 +471,9 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
                 void quoteSelection(containerRef.current!);
               }}
             >
+              <Icon name="quote" size="sm" />
               {t("pdf.quote", "Quote")}
+              {!coarse && <kbd class="prQuoteBtn__key">Q</kbd>}
             </button>
           )}
 
@@ -499,6 +501,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
                     ? t("pdf.password.incorrect", "Incorrect password. Try again:")
                     : t("pdf.password.prompt", "This PDF is password protected. Enter the password:")}
                   <input
+                    class="field"
                     type="password"
                     autoFocus
                     autoComplete="off"
@@ -507,10 +510,10 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
                   />
                 </label>
                 <div class="prPassword__buttons">
-                  <button type="submit" class="prBtn prBtn--primary">
+                  <button type="submit" class="btn btn--primary">
                     {t("pdf.password.open", "Open")}
                   </button>
-                  <button type="button" class="prBtn" onClick={() => pw.resolve(null)}>
+                  <button type="button" class="btn" onClick={() => pw.resolve(null)}>
                     {t("pdf.password.cancel", "Cancel")}
                   </button>
                 </div>

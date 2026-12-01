@@ -1,0 +1,225 @@
+/* Base element styles and shared component patterns (docs/DESIGN.md). Tokens come from tokens.css.
+   Feature stylesheets (notes.css, pdf.css …) load later and may refine these. */
+
+/* ---- Base ---------------------------------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body {
+  font-family: var(--font-ui);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+::selection { background: var(--selection); }
+:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
+::placeholder { color: var(--text-subtle); opacity: 1; }
+h1, h2, h3 { line-height: var(--lh-tight); }
+
+/* ---- Icon ---------------------------------------------------------------------------------------- */
+.icon {
+  flex: none;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+.icon--sm { width: var(--icon-sm); height: var(--icon-sm); }
+.icon--lg { width: var(--icon-lg); height: var(--icon-lg); }
+
+/* ---- Button ---------------------------------------------------------------------------------------
+   .btn            secondary (bordered surface)       .btn--primary  accent fill (one per area)
+   .btn--ghost     transparent until hover           .btn--danger   destructive text colour
+   .btn--icon      square icon-only (IconButton)      .btn--toggle   aria-pressed state
+   .btn--sm        24 px                              inside .tb      toolbar (dark) variant          */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-h);
+  padding: 0 10px;
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.btn:hover:not(:disabled) { background: var(--surface-3); border-color: var(--border-strong); }
+.btn:active:not(:disabled) { background: var(--active); }
+.btn:disabled { opacity: 0.42; cursor: default; }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn--primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn--primary:active:not(:disabled) { background: var(--accent-hover); }
+.btn--ghost { background: transparent; border-color: transparent; }
+.btn--ghost:hover:not(:disabled) { background: var(--hover); border-color: transparent; }
+.btn--danger { color: var(--danger-text); }
+.btn--danger:hover:not(:disabled) { background: var(--danger-soft); }
+.btn--icon { min-width: var(--control-h); padding: 0 var(--space-1); }
+.btn--sm { min-height: var(--control-h-sm); padding: 0 var(--space-2); font-size: var(--fs-sm); gap: var(--space-1); }
+.btn--sm.btn--icon { min-width: var(--control-h-sm); padding: 0; }
+.btn--toggle[aria-pressed="true"] { background: var(--accent-soft-strong); border-color: var(--accent-text); color: var(--accent-text); }
+.btn-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Toolbar (dark chrome bar) ------------------------------------------------------------------- */
+.tb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-height: var(--toolbar-h);
+  padding: var(--space-1) var(--space-2);
+  background: var(--toolbar-bg);
+  color: var(--toolbar-fg);
+  border-bottom: 1px solid var(--toolbar-border);
+  font-size: var(--fs-md);
+  color-scheme: dark;
+  /* Focus / accent text must read on the dark bar in every theme. */
+  --focus: var(--accent-on-dark);
+  --accent-text: var(--accent-on-dark);
+}
+:root[data-contrast="high"] .tb { --focus: #ffd400; --accent-text: #ffffff; }
+.tb-group { display: inline-flex; align-items: center; gap: var(--space-0); }
+.tb-sep { flex: none; width: 1px; height: 18px; margin: 0 var(--space-1); background: var(--toolbar-sep); }
+.tb-spacer { flex: 1; }
+.tb-muted { color: var(--toolbar-fg-muted); font-variant-numeric: tabular-nums; }
+.tb .btn { background: transparent; border-color: transparent; color: var(--toolbar-fg); }
+.tb .btn:hover:not(:disabled) { background: var(--toolbar-hover); border-color: transparent; }
+.tb .btn:active:not(:disabled) { background: var(--toolbar-active); }
+.tb .btn[aria-pressed="true"], .tb .btn[aria-expanded="true"] {
+  background: var(--accent-toolbar);
+  border-color: transparent;
+  color: var(--toolbar-fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-on-dark) 55%, transparent);
+}
+.tb .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.tb .btn--primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+:root[data-contrast="high"] .tb .btn[aria-pressed="true"],
+:root[data-contrast="high"] .tb .btn[aria-expanded="true"] { box-shadow: inset 0 0 0 2px #ffffff; }
+.tb-field {
+  height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: var(--border-w) solid var(--toolbar-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--toolbar-field-bg);
+  color: var(--toolbar-fg);
+  font-size: var(--fs-md);
+}
+.tb-field:hover { border-color: var(--toolbar-fg-muted); }
+.tb-field:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 0; border-color: transparent; }
+.tb-field::placeholder { color: var(--toolbar-fg-muted); }
+/* Field with a leading icon (search). */
+.tb-search { position: relative; display: inline-flex; align-items: center; }
+.tb-search > .icon { position: absolute; left: 7px; color: var(--toolbar-fg-muted); pointer-events: none; }
+.tb-search > .tb-field { padding-left: 26px; }
+
+/* Brand (app name in the empty-state bar). */
+.brand { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0 var(--space-1); font-size: var(--fs-md); font-weight: var(--fw-semibold); letter-spacing: 0.01em; color: var(--toolbar-fg); }
+.brand-mark {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm);
+  background: var(--accent); color: var(--accent-fg);
+}
+.brand-mark .icon { width: 14px; height: 14px; stroke-width: 2; }
+
+/* ---- Form fields on surfaces --------------------------------------------------------------------- */
+.field {
+  min-height: var(--control-h-lg);
+  padding: 0 var(--space-2);
+  border: var(--border-w) solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-base);
+}
+.field:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 0; border-color: transparent; }
+
+/* ---- Card ---------------------------------------------------------------------------------------- */
+.card {
+  background: var(--surface);
+  color: var(--text);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.card-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
+.card-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.card-body { padding: var(--space-3) var(--space-4); }
+.card-foot { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+
+/* ---- Badge --------------------------------------------------------------------------------------- */
+.badge {
+  display: inline-flex; align-items: center; gap: var(--space-1); height: 20px; padding: 0 var(--space-2);
+  border-radius: var(--radius-full); background: var(--surface-3); color: var(--text-muted);
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold); white-space: nowrap;
+}
+.badge--accent { background: var(--accent-soft); color: var(--accent-text); }
+.badge--warn { background: var(--warn-soft); color: var(--warn-text); }
+.badge--danger { background: var(--danger-soft); color: var(--danger-text); }
+
+/* ---- Banner (full-width message strip under a header) -------------------------------------------- */
+.banner {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 32px; padding: 6px var(--space-3);
+  border: 0; border-bottom: 1px solid var(--border); background: var(--accent-soft); color: var(--text);
+  font-size: var(--fs-sm); text-align: left;
+}
+.banner > .icon { color: var(--accent-text); }
+.banner--warn { background: var(--warn-soft); }
+.banner--warn > .icon { color: var(--warn-text); }
+button.banner { cursor: pointer; }
+button.banner:hover { background: var(--accent-soft-strong); }
+button.banner:focus-visible { outline-offset: -2px; }
+
+/* ---- Segmented control (radio group) and colour swatches ----------------------------------------- */
+.seg { display: inline-flex; padding: 2px; gap: 2px; border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface-2); }
+.seg-opt { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border-radius: var(--radius-sm); cursor: pointer; color: var(--text-muted); font-weight: var(--fw-medium); }
+.seg-opt:hover { color: var(--text); background: var(--hover); }
+.seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg-opt:has(input:checked) { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--border-strong); }
+.seg-opt:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
+.swatches { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.swatch { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-full); cursor: pointer; }
+.swatch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.swatch-dot { width: 20px; height: 20px; border-radius: var(--radius-full); background: var(--sw); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
+.swatch:has(input:checked) { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--sw); }
+.swatch:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: 4px; }
+.swatch[data-swatch="blue"] { --sw: #2563eb; }
+.swatch[data-swatch="green"] { --sw: #15803d; }
+.swatch[data-swatch="purple"] { --sw: #7c3aed; }
+.swatch[data-swatch="orange"] { --sw: #c2410c; }
+.swatch[data-swatch="rose"] { --sw: #e11d48; }
+.swatch[data-swatch="gray"] { --sw: #4b5563; }
+
+/* ---- Keyboard key -------------------------------------------------------------------------------- */
+kbd {
+  display: inline-block; min-width: 1.6em; padding: 1px 5px; border: 1px solid var(--border-strong); border-bottom-width: 2px;
+  border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: var(--fs-xs) / 1.4 var(--font-mono); text-align: center;
+}
+
+/* ---- Visually hidden ----------------------------------------------------------------------------- */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+}
+
+/* Touch / tablet: comfortable targets (§2.3). */
+@media (pointer: coarse) {
+  .btn { min-height: var(--control-h-touch); }
+  .btn--icon { min-width: var(--control-h-touch); }
+  .tb-field { height: var(--control-h-touch); font-size: 16px; /* no iOS focus zoom */ }
+}

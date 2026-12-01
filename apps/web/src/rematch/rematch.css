@@ -1,8 +1,7 @@
 /* Rematch results screen (§4.8). Uses the app's colour tokens (app.css) so dark mode follows. */
 .rm-progress { width: 100%; }
 .rm-summary { font-weight: 600; }
-.rm-warn { color: #b45309; }
-@media (prefers-color-scheme: dark) { .rm-warn { color: #fbbf24; } }
+.rm-warn { color: var(--warn-text); }
 .rm-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 55vh; overflow: auto; border-top: 1px solid var(--border); }
 .rm-row { padding: 8px 2px; border-bottom: 1px solid var(--border); display: grid; gap: 3px; }
 .rm-pos { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
@@ -12,7 +11,7 @@
 .rm-note select { max-width: 100%; font: inherit; }
 .rm-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); white-space: nowrap; }
 .rm-badge--unchanged { color: var(--muted); }
-.rm-badge--moved { border-color: var(--accent); color: var(--accent); }
-.rm-badge--ambiguous { border-color: #b45309; color: #b45309; }
-.rm-badge--notFound { border-color: #dc2626; color: #dc2626; }
+.rm-badge--moved { border-color: var(--accent-text); color: var(--accent-text); }
+.rm-badge--ambiguous { border-color: var(--warn-text); color: var(--warn-text); }
+.rm-badge--notFound { border-color: var(--danger-text); color: var(--danger-text); }
 .rm-list--phone .rm-row { padding: 10px 2px; }

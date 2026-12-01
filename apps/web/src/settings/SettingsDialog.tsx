@@ -5,7 +5,9 @@ import { openGuide } from "../onboarding/Guide";
 import { lineOverlayEnabled } from "../pdf/viewer";
 import { notesStore, pdfCopies, pdfSource } from "../storage";
 import { formatBytes } from "../pwa/manifest";
-import { FONT_SCALES, type PdfStorageMode } from "./schema";
+import { ACCENTS, FONT_SCALES, THEME_MODES, type Accent, type PdfStorageMode } from "./schema";
+import { Icon, type IconName } from "../app/Icon";
+import { themeModeLabel } from "../app/ThemeToggle";
 import { settings, updateSettings } from "./store";
 
 // Language names are shown in their own language and are never translated.
@@ -19,6 +21,62 @@ export const LANG_NAMES: Record<Lang, string> = {
   es: "Español",
   pt: "Português",
 };
+
+const THEME_ICONS: Record<(typeof THEME_MODES)[number], IconName> = { system: "monitor", light: "sun", dark: "moon" };
+
+function accentLabel(a: Accent): string {
+  switch (a) {
+    case "green":
+      return t("theme.accent.green", "Green");
+    case "purple":
+      return t("theme.accent.purple", "Purple");
+    case "orange":
+      return t("theme.accent.orange", "Orange");
+    case "rose":
+      return t("theme.accent.rose", "Rose");
+    case "gray":
+      return t("theme.accent.gray", "Gray");
+    default:
+      return t("theme.accent.blue", "Blue");
+  }
+}
+
+/** Theme (System / Light / Dark) and accent swatches; both apply immediately (app/theme.ts). */
+function AppearanceRows() {
+  const s = settings.value;
+  return (
+    <>
+      <div class="set-row">
+        <span class="set-label" id="set-theme-label">
+          {t("theme.label", "Theme")}
+        </span>
+        <div class="seg" role="radiogroup" aria-labelledby="set-theme-label" data-testid="set-theme">
+          {THEME_MODES.map((m) => (
+            <label class="seg-opt" key={m}>
+              <input type="radio" name="set-theme" value={m} data-testid={`set-theme-${m}`} checked={s.theme === m} onChange={() => updateSettings({ theme: m })} />
+              <Icon name={THEME_ICONS[m]} size="sm" />
+              {themeModeLabel(m)}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div class="set-row">
+        <span class="set-label" id="set-accent-label">
+          {t("theme.accent", "Accent colour")}
+        </span>
+        <div class="swatches" role="radiogroup" aria-labelledby="set-accent-label" data-testid="set-accent">
+          {ACCENTS.map((a) => (
+            <label class="swatch" data-swatch={a} key={a} title={accentLabel(a)}>
+              <input type="radio" name="set-accent" value={a} aria-label={accentLabel(a)} data-testid={`set-accent-${a}`} checked={s.accent === a} onChange={() => updateSettings({ accent: a })} />
+              <span class="swatch-dot" aria-hidden="true" />
+            </label>
+          ))}
+        </div>
+        {s.highContrast && <p class="set-hint">{t("theme.accentContrast", "High contrast uses its own accent colour.")}</p>}
+      </div>
+    </>
+  );
+}
 
 async function changeStorage(next: PdfStorageMode): Promise<void> {
   const prev = settings.peek().pdfStorage;
@@ -77,6 +135,7 @@ function SettingsBody(props: { close: () => void }) {
             ))}
           </select>
         </div>
+        <AppearanceRows />
         <div class="set-row">
           <label for="set-scale">{t("settings.fontSize", "Font size")}</label>
           <select

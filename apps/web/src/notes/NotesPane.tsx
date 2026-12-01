@@ -16,6 +16,10 @@ import { openSettings } from "../settings/SettingsDialog";
 import { settings, updateSettings } from "../settings/store";
 import { outOfRangePages } from "./pure";
 import { DetachButton } from "../session/DetachButton";
+import { detachedPane, windowRole } from "../session";
+import { Icon } from "../app/Icon";
+import { IconButton } from "../app/IconButton";
+import { ThemeToggle } from "../app/ThemeToggle";
 import { UpdateButton } from "../pwa/UpdateButton";
 import { prettyEditorOn, prettySupported, setPrettyEditor } from "../editor-cm/prefs";
 import { installNotesReveal } from "../recall/notesRecall";
@@ -114,61 +118,67 @@ export function NotesPane() {
   const hasNextNotes = [...withNotes].some((p) => p > page && (numPages === 0 || p <= numPages));
   const viewing = pdfViewingPage.value;
 
+  // The theme toggle sits in the PDF toolbar; show it here when this window has no PDF pane.
+  const pdfHere = windowRole.kind === "detached" ? windowRole.pane === "pdf" : detachedPane.value !== "pdf";
+
   return (
     <div class="notes">
-      <div class="notes-head">
-        <button type="button" class="btn btn--icon" onClick={() => void goPageWithNotes(-1)} disabled={!hasPrevNotes} aria-label={t("notes.prevNotes", "Previous page with notes")} title={t("notes.prevNotes", "Previous page with notes")}>
-          «
-        </button>
-        <button type="button" class="btn btn--icon" onClick={() => void goPageDelta(-1)} disabled={page <= 1} aria-label={t("notes.prev", "Previous page")} title={t("notes.prev", "Previous page")}>
-          ◀
-        </button>
-        <span class="notes-page" aria-live="polite">
-          {numPages > 0 ? `${page}p / ${numPages}` : `${page}p`}
+      <div class="notes-head tb" role="toolbar" aria-label={t("notes.toolbar", "Notes tools")}>
+        <span class="tb-group">
+          <IconButton icon="chevrons-left" label={t("notes.prevNotes", "Previous page with notes")} onClick={() => void goPageWithNotes(-1)} disabled={!hasPrevNotes} />
+          <IconButton icon="chevron-left" label={t("notes.prev", "Previous page")} onClick={() => void goPageDelta(-1)} disabled={page <= 1} />
+          <span class="notes-page" aria-live="polite">
+            {numPages > 0 ? `${page}p / ${numPages}` : `${page}p`}
+          </span>
+          <IconButton icon="chevron-right" label={t("notes.next", "Next page")} onClick={() => void goPageDelta(1)} disabled={numPages > 0 && page >= numPages} />
+          <IconButton icon="chevrons-right" label={t("notes.nextNotes", "Next page with notes")} onClick={() => void goPageWithNotes(1)} disabled={!hasNextNotes} />
         </span>
-        <button type="button" class="btn btn--icon" onClick={() => void goPageDelta(1)} disabled={numPages > 0 && page >= numPages} aria-label={t("notes.next", "Next page")} title={t("notes.next", "Next page")}>
-          ▶
-        </button>
-        <button type="button" class="btn btn--icon" onClick={() => void goPageWithNotes(1)} disabled={!hasNextNotes} aria-label={t("notes.nextNotes", "Next page with notes")} title={t("notes.nextNotes", "Next page with notes")}>
-          »
-        </button>
         <span class="notes-spacer" />
         <UpdateButton compact />
-        {prettySupported && (
-          <button
-            type="button"
-            class="btn btn--toggle"
-            data-testid="notes-pretty"
-            aria-pressed={pretty}
-            onClick={() => setPrettyEditor(!pretty)}
-            title={t("notes.pretty", "Pretty mode: render Markdown and quote cards while editing")}
-          >
-            {t("notes.prettyShort", "Pretty")}
+        <span class="tb-group">
+          {prettySupported && (
+            <button
+              type="button"
+              class="btn btn--toggle"
+              data-testid="notes-pretty"
+              aria-pressed={pretty}
+              onClick={() => setPrettyEditor(!pretty)}
+              title={t("notes.pretty", "Pretty mode: render Markdown and quote cards while editing")}
+            >
+              <Icon name="eye" />
+              <span class="btn-text">{t("notes.prettyShort", "Pretty")}</span>
+            </button>
+          )}
+          <button type="button" class="btn btn--toggle" aria-pressed={monospace.value} onClick={toggleMono} title={t("notes.mono", "Monospace font")}>
+            <Icon name="type" />
+            <span class="btn-text">{t("notes.monoShort", "Mono")}</span>
           </button>
-        )}
-        <button type="button" class="btn btn--toggle" aria-pressed={monospace.value} onClick={toggleMono} title={t("notes.mono", "Monospace font")}>
-          {t("notes.monoShort", "Mono")}
-        </button>
+        </span>
+        {!pdfHere && <ThemeToggle />}
         <DetachButton pane="notes" />
       </div>
 
       {readOnly && (
-        <div class="notes-banner notes-banner--warn" role="status">
+        <div class="banner banner--warn notes-banner" role="status">
+          <Icon name="lock" />
           {t("notes.readOnly", "Read-only: this PDF is open in another tab.")}
         </div>
       )}
       {oor.length > 0 && (
-        <button type="button" class="notes-banner notes-banner--btn" onClick={openOutOfRange}>
+        <button type="button" class="banner banner--warn notes-banner" onClick={openOutOfRange}>
+          <Icon name="alert" />
           {t("oor.button", "Out-of-range pages ({n})", { n: oor.length })}
         </button>
       )}
       {viewing !== null && viewing !== page && (
-        <button type="button" class="notes-banner notes-banner--btn" onClick={() => void goToPage(viewing)}>
+        <button type="button" class="banner notes-banner" onClick={() => void goToPage(viewing)}>
+          <Icon name="locate" />
           {t("notes.pdfViewing", "PDF is viewing {p}p", { p: viewing })}
         </button>
       )}
       {unclosed && (
-        <div class="notes-banner notes-banner--warn" role="alert">
+        <div class="banner banner--warn notes-banner" role="alert">
+          <Icon name="alert" />
           {t("notes.unclosedFence", "This note has an unclosed code fence. It will be closed automatically on export.")}
         </div>
       )}
@@ -188,24 +198,13 @@ export function NotesPane() {
           {dirtySinceExport.value ? t("notes.unsaved", "Unsaved changes (not exported)") : ""}
         </span>
         <span class="notes-spacer" />
-        <button type="button" class="btn" onClick={openFullView}>
-          {t("notes.fullView", "Full view")}
-        </button>
-        <button type="button" class="btn" onClick={() => void actions.copyOutput()}>
-          {t("notes.copy", "Copy")}
-        </button>
-        <button type="button" class="btn" onClick={() => void actions.saveOutput()}>
-          {t("notes.save", "Save")}
-        </button>
-        <button type="button" class="btn" onClick={() => fileRef.current?.click()}>
-          {t("notes.import", "Import")}
-        </button>
-        <button type="button" class="btn btn--icon" data-testid="notes-settings" aria-label={t("settings.title", "Settings")} title={t("settings.title", "Settings")} onClick={() => void openSettings()}>
-          {"⚙"}
-        </button>
-        <button type="button" class="btn" onClick={() => void openAbout()}>
-          {t("about.button", "About")}
-        </button>
+        <IconButton icon="file-text" variant="ghost" label={t("notes.fullView", "Full view")} text={t("notes.fullView", "Full view")} onClick={openFullView} />
+        <IconButton icon="upload" variant="ghost" label={t("notes.import", "Import")} text={t("notes.import", "Import")} onClick={() => fileRef.current?.click()} />
+        <IconButton icon="download" variant="plain" label={t("notes.save", "Save")} text={t("notes.save", "Save")} onClick={() => void actions.saveOutput()} />
+        <IconButton icon="copy" variant="primary" label={t("notes.copy", "Copy")} text={t("notes.copy", "Copy")} onClick={() => void actions.copyOutput()} />
+        <span class="notes-foot-sep" aria-hidden="true" />
+        <IconButton icon="sliders" label={t("settings.title", "Settings")} data-testid="notes-settings" onClick={() => void openSettings()} />
+        <IconButton icon="info" label={t("about.button", "About")} onClick={() => void openAbout()} />
         <input
           ref={fileRef}
           type="file"

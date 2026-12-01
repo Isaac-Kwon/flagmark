@@ -1,125 +1,140 @@
-/* PDF pane styles (§3). pdf.js viewer styles come from public/pdfjs/<ver>/web/pdf_viewer.css. */
+/* PDF pane styles (§3). pdf.js viewer styles come from public/pdfjs/<ver>/web/pdf_viewer.css.
+   Toolbar = .tb pattern (app/ui.css); tokens: app/tokens.css. The PDF pages themselves are never recoloured. */
 .prPdf {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--pane-bg);
+  background: var(--canvas-bg);
 }
-.prPdf__toolbar {
-  display: flex;
-  flex-wrap: wrap;
+.prPdf__toolbar { flex: none; }
+.prGroup { display: inline-flex; align-items: center; gap: var(--space-0); }
+.prSelect { padding: 0 var(--space-1) 0 6px; cursor: pointer; }
+.prPageInput { width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; }
+.prPageTotal { padding: 0 var(--space-1) 0 6px; white-space: nowrap; }
+.prFindInput { width: 11em; }
+.prFindInput::-webkit-search-cancel-button { filter: invert(0.7); }
+.prFindCount { min-width: 3.5em; padding-left: var(--space-1); font-size: var(--fs-sm); white-space: nowrap; }
+.prFindCount--none { color: var(--red-300); }
+.detach-slot { margin-left: auto; }
+
+/* "Page has no text" note: a floating chip at the top of the PDF area. */
+.prNote {
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-quote);
+  display: inline-flex;
   align-items: center;
-  gap: 4px 8px;
-  padding: 4px 6px;
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
-}
-.prGroup { display: inline-flex; align-items: center; gap: 2px; }
-.prBtn {
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
+  gap: 6px;
+  max-width: calc(100% - 32px);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--pane-bg);
-  color: var(--fg);
-  cursor: pointer;
-  font-size: 13px;
-  line-height: 1;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
 }
-.prBtn:hover:not(:disabled) { border-color: var(--accent); }
-.prBtn:disabled { opacity: 0.45; cursor: default; }
-.prBtn[aria-pressed="true"], .prBtn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 18%, var(--pane-bg)); border-color: var(--accent); }
-.prBtn--primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-.prBtn:focus-visible, .prSelect:focus-visible, .prPageInput:focus-visible, .prFindInput:focus-visible,
-.prQuoteBtn:focus-visible, .prOutline button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.prSelect, .prPageInput, .prFindInput {
-  height: 28px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--pane-bg);
-  color: var(--fg);
-  font: inherit;
-  padding: 0 4px;
-}
-.prPageInput { width: 4.5em; text-align: right; }
-.prFindInput { width: 12em; }
-.prMuted { color: var(--muted); }
-.prFindCount { min-width: 4em; }
-.prSr {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
-}
-.prNote { color: var(--muted); font-size: 12px; font-style: italic; }
+.prNote .icon { color: var(--accent-text); }
 
 .prPdf__body { flex: 1; min-height: 0; display: flex; }
+
+/* Outline panel. */
 .prOutline {
-  width: 240px;
+  width: 248px;
   max-width: 45%;
   flex: none;
   overflow: auto;
   border-right: 1px solid var(--border);
-  font-size: 13px;
-  padding: 4px 0;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-md);
+  padding: var(--space-2) var(--space-1);
 }
-.prOutline__list { list-style: none; margin: 0; padding: 0 0 0 10px; }
-.prOutline__nav > .prOutline__list { padding-left: 2px; }
+.prOutline__list { list-style: none; margin: 0; padding: 0 0 0 12px; }
+.prOutline__nav > .prOutline__list { padding-left: 0; }
 .prOutline__row { display: flex; align-items: flex-start; }
 .prOutline__twisty {
-  flex: none; width: 18px; height: 22px; border: none; background: none; color: var(--muted);
-  cursor: pointer; padding: 0; font-size: 11px;
+  flex: none; display: grid; place-items: center; width: 20px; height: 26px; border: none; background: none; color: var(--text-muted);
+  cursor: pointer; padding: 0; font-size: var(--fs-xs); border-radius: var(--radius-sm);
 }
+.prOutline__twisty:hover { color: var(--text); }
 .prOutline__title {
-  flex: 1; text-align: left; border: none; background: none; color: var(--fg);
-  cursor: pointer; padding: 3px 4px; font-size: 13px; border-radius: 3px;
+  flex: 1; min-width: 0; text-align: left; border: none; background: none; color: var(--text);
+  cursor: pointer; padding: 4px 6px; font-size: var(--fs-md); line-height: 1.35; border-radius: var(--radius-sm);
 }
-.prOutline__title:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.prOutline__empty { color: var(--muted); padding: 8px; margin: 0; }
+.prOutline__title:hover { background: var(--hover); color: var(--accent-text); }
+.prOutline__twisty:focus-visible, .prOutline__title:focus-visible { outline-offset: -2px; }
+.prOutline__empty { color: var(--text-muted); padding: var(--space-2); margin: 0; }
 
 .prPdf__wrap { position: relative; flex: 1; min-width: 0; overflow: hidden; }
-/* pdf.js requires an absolutely positioned scroll container. */
+/* pdf.js requires an absolutely positioned scroll container. Mid-gray canvas like Overleaf's preview. */
 .prPdf__container {
   position: absolute;
   inset: 0;
   overflow: auto;
-  background: color-mix(in srgb, var(--fg) 8%, var(--bg));
+  background: var(--canvas-bg);
 }
 .prPdf__container:focus { outline: none; }
-.prPdf__container:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.prPdf__container:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+/* Pages: thin edge + soft shadow instead of pdf.js' 9 px transparent border. */
+.prPdf__container .pdfViewer {
+  --page-margin: 12px auto 0;
+  --page-border: 1px solid var(--page-edge);
+  padding-bottom: var(--space-4);
+}
+.prPdf__container .pdfViewer .page { box-shadow: var(--page-shadow); }
 
 .prPdf__overlay {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  padding: 24px; text-align: center; background: var(--pane-bg); color: var(--fg); z-index: 20;
+  padding: var(--space-6); text-align: center; background: var(--canvas-bg); color: var(--text); z-index: var(--z-pdf-overlay);
 }
-.prPdf__overlay--error { color: #b91c1c; }
-.prPassword { display: flex; flex-direction: column; gap: 10px; min-width: 260px; text-align: left; }
-.prPassword label { display: flex; flex-direction: column; gap: 6px; }
-.prPassword input { height: 32px; font: inherit; padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; }
-.prPassword__buttons { display: flex; gap: 8px; }
+.prPdf__overlay[role="status"] { color: var(--text); }
+.prPdf__overlay--error { color: var(--danger-text); }
+.prPdf__overlay--error, .prPdf__overlay:has(.prPassword) { background: var(--surface-2); }
+.prPassword {
+  display: flex; flex-direction: column; gap: var(--space-3); min-width: 280px; text-align: left; padding: var(--space-5);
+  background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
+}
+.prPassword label { display: flex; flex-direction: column; gap: var(--space-2); }
+.prPassword__buttons { display: flex; gap: var(--space-2); justify-content: flex-end; }
 
+/* Quote button: accent pill next to the selection. */
 .prQuoteBtn {
   position: absolute;
-  z-index: 15;
-  padding: 4px 12px;
+  z-index: var(--z-quote);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-h);
+  padding: 0 var(--space-2) 0 10px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   background: var(--accent);
-  color: #fff;
-  font-size: 13px;
+  color: var(--accent-fg);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
   cursor: pointer;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  box-shadow: var(--shadow-md);
+}
+.prQuoteBtn:hover { background: var(--accent-hover); }
+.prQuoteBtn:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.prQuoteBtn__key {
+  min-width: 0; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--accent-fg) 45%, transparent); border-bottom-width: 1px;
+  background: color-mix(in srgb, var(--accent-fg) 14%, transparent); color: inherit; font-size: var(--fs-2xs); line-height: 16px;
 }
 /* Touch: bottom-centered so it never overlaps the native (iOS) selection menu (§4.5). */
 .prQuoteBtn--fixed {
   left: 50%;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  padding: 10px 24px;
-  font-size: 15px;
+  height: var(--target-touch);
+  padding: 0 var(--space-6);
+  font-size: var(--fs-lg);
+  border-radius: var(--radius-full);
 }
 
 /* Line number overlay (§3): left margin of each rendered page, never intercepting selection. */
@@ -140,8 +155,9 @@
   display: flex;
   align-items: center;
   font: calc(var(--total-scale-factor, 1) * 6px) / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
   min-height: 7px;
-  color: #c2410c;
+  color: var(--line-num);
   opacity: 0.85;
 }
 
@@ -149,14 +165,14 @@
 .pdfViewer .page[data-pr-has-notes]::before {
   content: "";
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 8px;
+  right: 8px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--pane-bg);
-  z-index: 6;
+  background: var(--note-dot);
+  box-shadow: 0 0 0 2px #ffffff, 0 1px 3px rgb(0 0 0 / 0.35);
+  z-index: var(--z-page-marks);
   pointer-events: none;
 }
 
@@ -164,46 +180,46 @@
 .prAreaLayer {
   position: absolute;
   inset: 0;
-  z-index: 8;
+  z-index: var(--z-area);
   cursor: crosshair;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
   outline: 2px dashed var(--accent);
   outline-offset: -2px;
 }
 .prAreaBox {
   position: absolute;
   border: 2px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
   pointer-events: none;
 }
-/* Touch tablets (iPad): mode button in a bottom toolbar over the PDF. */
+/* Touch tablets (iPad): mode button in a floating bar over the PDF. */
 .prAreaBar {
   position: absolute;
-  left: 12px;
+  left: var(--space-3);
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   z-index: 9;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   padding: 6px;
-  border-radius: 10px;
-  background: var(--pane-bg);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-md);
 }
-.prAreaBar .prBtn { min-height: 44px; padding: 0 16px; }
+.prAreaBar .btn { min-height: var(--target-touch); padding: 0 var(--space-4); }
+.prAreaBar .btn[aria-pressed="true"] { background: var(--accent-soft-strong); color: var(--accent-text); border-color: var(--accent); }
 
 /* ---- Touch / phone (§2.2, §4.5) ---------------------------------------------------------------- */
-@media (pointer: coarse) {
-  .prBtn { min-width: 36px; height: 36px; }
-  .prSelect, .prPageInput, .prFindInput { height: 36px; font-size: 16px; /* no iOS focus zoom */ }
-}
 @media (max-width: 767px) {
   .prFindInput { width: 7.5em; }
   .prFind { flex: 1 1 14em; }
-  .prFind .prFindInput { flex: 1; min-width: 0; }
-  .prPdf__toolbar { gap: 4px; }
+  .prFind .prFindField { flex: 1; min-width: 0; }
+  .prFind .prFindInput { flex: 1; min-width: 0; width: 100%; }
+  .prPdf__toolbar .tb-sep { display: none; }
 }
 /* The Quote button sits at the bottom of the PDF area (which ends at the top of the notes sheet), clear of
    the iOS selection menu. */
