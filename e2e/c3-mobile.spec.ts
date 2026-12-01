@@ -311,6 +311,20 @@ test.describe("iPhone 15 (phone layout)", () => {
     expect(b.y).toBe(0);
     const pdf = await box(page.locator(".pane--pdf"));
     expect(Math.abs(pdf.y - (b.y + b.height))).toBeLessThan(2);
+    // Opaque in every UI style and theme: iOS treats a translucent top bar as content and frosts it.
+    for (const style of ["professional", "fancy", "minimal"]) {
+      for (const theme of ["light", "dark"]) {
+        const bg = await page.evaluate(
+          ([s, th]) => {
+            document.documentElement.dataset.style = s;
+            document.documentElement.dataset.theme = th;
+            return getComputedStyle(document.querySelector(".menubar--phone")!).backgroundColor;
+          },
+          [style, theme],
+        );
+        expect(bg, `${style}/${theme}`).toMatch(/^(rgb\(|color\(srgb [\d.]+ [\d.]+ [\d.]+\)$)/);
+      }
+    }
     // The ☰ sheet is above the notes sheet; the full notes sheet still covers the bar.
     await page.getByTestId("menu-button").click();
     await expect(page.locator(".menu-sheet")).toBeVisible();
