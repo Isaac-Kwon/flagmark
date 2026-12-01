@@ -1,0 +1,36 @@
+{
+  "name": "reviewable-merge",
+  "version": "0.1.0",
+  "description": "Merge PDF Reviewer review comments into LaTeX sources as comment blocks (and remove them again).",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "latex",
+    "pdf",
+    "review",
+    "comments",
+    "tex"
+  ],
+  "bin": {
+    "reviewable-merge": "bin/reviewable-merge.js"
+  },
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@pdf-reviewer/core": "*"
+  }
+}
