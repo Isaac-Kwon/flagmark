@@ -1,11 +1,14 @@
-// Host of the lazily loaded update modal (§12.3) and the "update known" attention flag. There is no update button in
-// the bars: checking lives in Settings ▸ Updates (settings/UpdatesSection.tsx); a found update shows only a small dot
-// on the Settings entry points and the menubar's Help menu. Alt+U opens the modal (pwa/updates.ts).
+// Host of the lazily loaded update modal (§12.3), the "update known" attention flag and the menubar's "Update"
+// button. Checking runs in the background (pwa/updates.ts: start, focus, hourly) and from Settings ▸ Updates
+// (settings/UpdatesSection.tsx); a found update shows the button at the right end of the menubar plus a small dot
+// on the Settings entry points and the Help menu. The button and Alt+U open the modal.
 import { computed, signal } from "@preact/signals";
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { summarize, type UpdatePhase, type UpdateProvider } from "./provider";
-import { updateModalOpen, updateProvider } from "./updates";
+import { t } from "../app/i18n";
+import { Icon } from "../app/Icon";
+import { summarize, type UpdateLayer, type UpdatePhase, type UpdateProvider } from "./provider";
+import { openUpdateModal, updateModalOpen, updateProvider } from "./updates";
 import "./pwa.css";
 
 type ModalProps = { provider: UpdateProvider; onClose: () => void };
@@ -25,6 +28,40 @@ export const updateAttention = computed(() => {
   const phase = summarize(updateProvider.layers.value).phase;
   return phase !== "error" && ATTENTION_PHASES.includes(phase);
 });
+
+/** Text of the buttons that open the update modal (menubar, Settings ▸ Updates). */
+export function updateActionText(layers: UpdateLayer[]): string {
+  const s = summarize(layers);
+  if (s.phase === "downloading") return t("update.badgeProgress", "Updating {percent}%", { percent: s.percent ?? 0 });
+  if (s.phase === "ready" || s.phase === "applying")
+    return s.readyElsewhere ? t("update.badgeReadyElsewhere", "New version ready") : t("update.badgeReady", "Reload to update");
+  return t("update.badge", "Update");
+}
+
+/** Right end of the menubar: shown while a newer release is known; opens the update modal. */
+export function MenubarUpdateButton({ short = false }: { short?: boolean }) {
+  if (!updateAttention.value) return null;
+  const layers = updateProvider.layers.value;
+  const full = updateActionText(layers);
+  const phase = summarize(layers).phase;
+  // Phone bar: keep it short unless the progress is the news.
+  const text = short && phase !== "downloading" ? t("update.badge", "Update") : full;
+  return (
+    <button
+      type="button"
+      class="menubar-update"
+      data-testid="menubar-update"
+      data-phase={phase}
+      title={`${full} (Alt+U)`}
+      aria-keyshortcuts="Alt+U"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => openUpdateModal()}
+    >
+      <Icon name="download" size="sm" />
+      <span>{text}</span>
+    </button>
+  );
+}
 
 /** Only the first mounted host renders the modal (a window may mount more than one). */
 const hosts = signal<number[]>([]);

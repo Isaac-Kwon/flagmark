@@ -176,13 +176,13 @@ test.describe("desktop menubar", () => {
     await expect(page.locator("textarea.notes-editor")).toHaveValue(/^line \d+\n```\n/);
   });
 
-  test("no update button or badge in any bar", async ({ page }) => {
+  test("no update button or badge in any bar while no update is known", async ({ page }) => {
     await page.goto("./");
     const bars = page.locator(".menubar, .tb, .pane-bar, .notes-foot");
     await expect(bars.first()).toBeVisible();
-    await expect(page.locator("[data-testid=update-check], [data-testid=update-button], .update-btn, .update-check")).toHaveCount(0);
+    await expect(page.locator("[data-testid=update-check], [data-testid=update-button], [data-testid=menubar-update], .update-btn, .update-check")).toHaveCount(0);
     await openFixture(page, "ko-xelatex.pdf", { goto: false });
-    await expect(page.locator("[data-testid=update-check], [data-testid=update-button], .update-btn, .update-check")).toHaveCount(0);
+    await expect(page.locator("[data-testid=update-check], [data-testid=update-button], [data-testid=menubar-update], .update-btn, .update-check")).toHaveCount(0);
     await expect(page.getByText(/latest version/)).toHaveCount(0);
   });
 });

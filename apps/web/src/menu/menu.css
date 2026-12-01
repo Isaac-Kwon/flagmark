@@ -66,6 +66,32 @@
 }
 .menubar-item > .menu-dot { position: absolute; top: 3px; right: 1px; margin: 0; }
 
+/* "Update" button (a newer release is known): pushed to the right end of the bar. Not part of the role=menubar
+   widget, so arrow keys never land on it; Tab reaches it after the menus. */
+.menubar-update {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  max-width: 40%;
+  height: calc(var(--menubar-h) - 8px);
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--menubar-dot) 70%, transparent);
+  border-radius: var(--menu-radius);
+  background: color-mix(in srgb, var(--menubar-dot) 22%, transparent);
+  color: var(--menubar-fg);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.menubar-update > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.menubar-update:hover { background: color-mix(in srgb, var(--menubar-dot) 36%, transparent); }
+.menubar-update:focus { outline: none; }
+.menubar-update:focus-visible { outline: 2px solid var(--menubar-focus); outline-offset: 1px; }
+.menubar--phone .menubar-update { height: calc(var(--menubar-h) - 6px); max-width: 50%; }
+
 /* ---- Dropdowns and submenus ----------------------------------------------------------------------------- */
 .menu {
   position: fixed;

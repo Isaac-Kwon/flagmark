@@ -191,8 +191,11 @@ light / dark / high contrast automatically. UI style themes (`app/styles/*.css`;
 - **Keys**: F10, or Alt pressed and released alone (not on macOS), focuses the bar; ←/→ menus, ↓/↑ items,
   Home/End, type-ahead, Enter/Space, → / ← submenus, Esc closes and returns focus, Tab leaves. Alt combinations
   (Alt+G/Q/A/U, Alt+PageUp/Down) never activate it.
-- **Updates**: no update button or badge in any bar. Settings ▸ Updates (`settings/UpdatesSection.tsx`) shows
-  version · build · deploy time, the check and its result; a known update only adds `--menubar-dot` to Help,
+- **Updates**: checks run at start, hourly while the window is visible, and on focus (6 h). A known update shows
+  the `.menubar-update` button ("Update" / "Updating n%" / "Reload to update", download icon, tinted with
+  `--menubar-dot`) at the right end of the menubar (also the iPhone ☰ bar); it is outside the role=menubar widget
+  and opens the update modal like Alt+U. Settings ▸ Updates (`settings/UpdatesSection.tsx`) shows
+  version · build · deploy time, the check and its result; a known update also adds `--menubar-dot` to Help,
   File ▸ Settings…, Help ▸ Check for updates… and the Notes footer gear (`.has-update-dot`).
 
 | Token | Default | Use |
@@ -202,7 +205,7 @@ light / dark / high contrast automatically. UI style themes (`app/styles/*.css`;
 | `--menubar-hover-bg` / `--menubar-active-bg` | `--toolbar-hover` / `--toolbar-active` | Title under the pointer / title whose menu is open |
 | `--menubar-border` | `--toolbar-border` | Bottom edge of the bar |
 | `--menubar-focus` | `--menubar-fg` | Keyboard focus ring of a menu title |
-| `--menubar-dot` | `--warn` | Attention dot (an update is known) on Help and on Settings… / Check for updates… |
+| `--menubar-dot` | `--warn` | Attention dot (an update is known) on Help and on Settings… / Check for updates…; tint of the menubar "Update" button |
 | `--menu-bg` / `--menu-fg` / `--menu-fg-muted` | `--surface-raised` / `--text` / `--text-muted` | Dropdown surface, item text, shortcut hints and disabled items |
 | `--menu-border` / `--menu-shadow` / `--menu-radius` | `--border-strong` / `--shadow-md` / `--radius-md` | Dropdown outline, elevation, corner radius |
 | `--menu-hover-bg` / `--menu-hover-fg` | `--accent` / `--accent-fg` | Highlighted (hovered or keyboard-focused) item |

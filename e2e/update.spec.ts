@@ -273,10 +273,14 @@ test.describe("PWA update (C2)", () => {
     await modal.getByTestId("update-later").click();
     await expect(modal).toHaveCount(0);
 
-    // No badge in any bar: only a dot on Help and the Settings gear. Alt+U reopens the modal.
+    // The menubar's "Update" button (right end), a dot on Help and the Settings gear. Both reopen the modal.
     await expect(page.locator("[data-testid=update-button], [data-testid=update-check]")).toHaveCount(0);
+    await expect(page.getByTestId("menubar-update")).toHaveText("Update");
     await expect(page.locator('.menubar-item[data-menu="help"] .menu-dot')).toBeVisible();
     await expect(page.getByTestId("notes-settings")).toHaveClass(/has-update-dot/);
+    await page.getByTestId("menubar-update").click();
+    await expect(modal).toBeVisible();
+    await modal.getByTestId("update-later").click();
     await page.keyboard.press("Alt+u");
     await expect(modal).toBeVisible();
     await modal.getByTestId("update-start").click();
@@ -308,6 +312,31 @@ test.describe("PWA update (C2)", () => {
     expect(stash).toEqual({ names: [], mark: null });
     // No update is offered any more.
     await expect(page.locator(".menu-dot, .has-update-dot")).toHaveCount(0);
+    await expect(page.getByTestId("menubar-update")).toHaveCount(0);
+  });
+
+  test("hourly background check shows the Update button at the right end of the menubar", async ({ page, context, request, browserName }) => {
+    chromiumOnly(browserName);
+    await page.clock.install();
+    await installed(page);
+    // Let the start-up check finish against the real (current) release first.
+    const startup = page.waitForResponse((res) => res.url().includes("release-manifest.json"));
+    await page.reload();
+    await startup;
+    await expect(page.getByTestId("menubar")).toBeVisible();
+    const r = await fakeRelease(request, { version: "9.5.0" });
+    await serveRelease(context, r);
+    // A newer release is out, but nothing checked yet: no button.
+    await page.clock.runFor(10_000);
+    await expect(page.getByTestId("menubar-update")).toHaveCount(0);
+    // An hour later the periodic check finds it.
+    await page.clock.fastForward("01:01:00");
+    const btn = page.getByTestId("menubar-update");
+    await expect(btn).toHaveText("Update", { timeout: 15_000 });
+    const [b, bar] = await Promise.all([btn.boundingBox(), page.getByTestId("menubar").boundingBox()]);
+    expect(bar!.x + bar!.width - (b!.x + b!.width)).toBeLessThan(16);
+    await btn.click();
+    await expect(page.getByTestId("update-modal").getByTestId("update-next")).toHaveText("9.5.0");
   });
 
   test("interrupted download keeps the old version working and resumes with the missing files only", async ({ page, context, request, issues, browserName }) => {

@@ -6,7 +6,8 @@ import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../app/i18n";
 import { Icon } from "../app/Icon";
-import { summarize, type UpdateLayer } from "../pwa/provider";
+import type { UpdateLayer } from "../pwa/provider";
+import { updateActionText as actionText } from "../pwa/UpdateButton";
 import { openUpdateModal, updateProvider } from "../pwa/updates";
 
 /** Section to reveal when the Settings dialog opens next. */
@@ -16,15 +17,6 @@ export function requestSettingsSection(s: "updates"): void {
 }
 
 const layerName = (l: UpdateLayer) => (l.id === "web" ? t("update.layerWeb", "Web app") : t("update.layerShell", "App (shell)"));
-
-/** Text of the "open the update modal" button (the former header badge). */
-function actionText(layers: UpdateLayer[]): string {
-  const s = summarize(layers);
-  if (s.phase === "downloading") return t("update.badgeProgress", "Updating {percent}%", { percent: s.percent ?? 0 });
-  if (s.phase === "ready" || s.phase === "applying")
-    return s.readyElsewhere ? t("update.badgeReadyElsewhere", "New version ready") : t("update.badgeReady", "Reload to update");
-  return t("update.badge", "Update");
-}
 
 export function UpdatesSection(props: { close: () => void }) {
   const sectionRef = useRef<HTMLElement>(null);

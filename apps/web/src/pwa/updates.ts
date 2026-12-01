@@ -1,5 +1,6 @@
 // Update system wiring for this window: the provider singleton, the modal-open state, automatic checks
-// (startup, window focus at most every 6 h), Alt+U (§6) and the start-up/boot reporting (§12.3).
+// (startup, every hour while the window is visible, window focus at most every 6 h), Alt+U (§6) and the
+// start-up/boot reporting (§12.3).
 import { signal } from "@preact/signals";
 import { listenToWorker, purgeStaleStashes, reportBooted, restoreStashedDocument, sayHello } from "./boot";
 import { summarize } from "./provider";
@@ -11,6 +12,14 @@ import { electronShell } from "../platform/electron";
 import { ElectronUpdateProvider, electronBooted } from "../platform/electronUpdates";
 
 const FOCUS_INTERVAL_MS = 6 * 3600 * 1000;
+/** Background re-check period. A hidden window does not poll; it catches up when it becomes visible again. */
+export const POLL_INTERVAL_MS = 3600 * 1000;
+/** How often the poll timer looks at the clock (a sleeping laptop skips timer ticks). */
+const POLL_TICK_MS = 5 * 60 * 1000;
+
+function pollDue(): boolean {
+  return document.visibilityState === "visible" && Date.now() - updateProvider.lastCheck >= POLL_INTERVAL_MS;
+}
 
 /** PWA: service worker + Cache Storage. Electron (§12.4): web layer + shell rows, served by the main process. */
 export const updateProvider: UpdateProvider & { readonly running: ReleaseRef | null; lastCheck: number; noteSwitched(id: string): void } =
@@ -55,6 +64,13 @@ export function initUpdates(registered: Promise<unknown>): void {
   addEventListener("keydown", onKeyDown);
   addEventListener("focus", () => {
     if (Date.now() - updateProvider.lastCheck >= FOCUS_INTERVAL_MS) void updateProvider.check();
+  });
+  // Periodic check: a newer release then shows the "Update" button at the right end of the menubar.
+  setInterval(() => {
+    if (pollDue()) void updateProvider.check();
+  }, POLL_TICK_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (pollDue()) void updateProvider.check();
   });
   void (async () => {
     // "booted" means the app started (§12.3 step 6). It must not wait for the stashed PDF to be restored: a

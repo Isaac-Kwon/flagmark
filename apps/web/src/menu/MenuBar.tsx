@@ -12,7 +12,7 @@ import { Icon } from "../app/Icon";
 import { isPhone } from "../mobile/device";
 import { isMac } from "../notes/keys";
 import { isEditable } from "../pdf/keys";
-import { UpdateModalHost, updateAttention } from "../pwa/UpdateButton";
+import { MenubarUpdateButton, UpdateModalHost, updateAttention } from "../pwa/UpdateButton";
 import { MENU, edgeIndex, matchByChar, menuRegistry, stepIndex, type ResolvedEntry } from "./registry";
 import "./core";
 import "./appCommands";
@@ -491,6 +491,7 @@ function DesktopMenuBar({ compact }: { compact: boolean }) {
           )}
         </div>
       ))}
+      <MenubarUpdateButton />
       <UpdateModalHost />
     </header>
   );
@@ -602,6 +603,7 @@ function PhoneMenu() {
         </span>
         <span class="menubar-brand-name">PDF Reviewer</span>
       </span>
+      <MenubarUpdateButton short />
       {open && (
         <>
           <div class="menu-sheet-backdrop" onClick={close} />
