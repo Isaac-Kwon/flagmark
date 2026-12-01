@@ -365,6 +365,9 @@ test.describe("iPhone 15 (phone layout)", () => {
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m, version: "99.0.0", build: "0123456789ab" }) }),
     );
     await openFixture(page, "ko-xelatex.pdf");
+    // The running release's files are gone from the server by now (Pages keeps two releases): the modal must not
+    // depend on fetching anything (it was a lazy chunk; the 404 made the Update button do nothing).
+    await context.route(/\/pdf-reviewer\/assets\/.*\.js(\?|$)/, (route) => route.fulfill({ status: 404, body: "" }));
     await page.getByRole("button", { name: "Make the notes sheet larger" }).click();
     await expect(sheet(page)).toHaveAttribute("data-snap", "half");
     await page.getByTestId("menu-button").click();

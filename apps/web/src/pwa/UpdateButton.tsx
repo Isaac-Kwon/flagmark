@@ -1,23 +1,19 @@
-// Host of the lazily loaded update modal (§12.3), the "update known" attention flag and the menubar's "Update"
+// Host of the update modal (§12.3), the "update known" attention flag and the menubar's "Update"
 // button. Checking runs in the background (pwa/updates.ts: start, focus, hourly) and from Settings ▸ Updates
 // (settings/UpdatesSection.tsx); a found update shows the button at the right end of the menubar plus a small dot
 // on the Settings entry points and the Help menu. The button and Alt+U open the modal.
 import { computed, signal } from "@preact/signals";
-import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n";
 import { Icon } from "../app/Icon";
 import { summarize, type UpdateLayer, type UpdatePhase, type UpdateProvider } from "./provider";
 import { openUpdateModal, updateModalOpen, updateProvider } from "./updates";
+// In the main bundle, not a lazy chunk: the modal is needed exactly when this page's release is outdated, and its
+// chunk can be gone from the server by then (Pages keeps two releases; a page loaded from the network before the
+// service worker cached its release has no cached copy). The import then failed silently and the Update button,
+// or Settings ▸ Updates ▸ Update, did nothing until the app was restarted.
+import { UpdateModal } from "./UpdateModal";
 import "./pwa.css";
-
-type ModalProps = { provider: UpdateProvider; onClose: () => void };
-const modalComponent = signal<ComponentType<ModalProps> | null>(null);
-let loading: Promise<void> | null = null;
-function loadModal(): void {
-  // Feature chunk (§12.3 file split table): only fetched when the modal is first opened.
-  loading ??= import("./UpdateModal").then((m) => void (modalComponent.value = m.UpdateModal)).catch(() => void (loading = null));
-}
 
 /** Phases in which a newer release is known (badge / dot / Alt+U). */
 export const ATTENTION_PHASES: readonly UpdatePhase[] = ["available", "downloading", "ready", "applying", "error"];
@@ -74,9 +70,6 @@ export function UpdateModalHost() {
     hosts.value = [...hosts.peek(), hostId];
     return () => void (hosts.value = hosts.peek().filter((h) => h !== hostId));
   }, [hostId]);
-  const open = updateModalOpen.value;
-  if (open) loadModal();
-  const Modal = modalComponent.value;
-  if (hosts.value[0] !== hostId || !open || !Modal) return null;
-  return <Modal provider={updateProvider} onClose={() => (updateModalOpen.value = false)} />;
+  if (hosts.value[0] !== hostId || !updateModalOpen.value) return null;
+  return <UpdateModal provider={updateProvider} onClose={() => (updateModalOpen.value = false)} />;
 }

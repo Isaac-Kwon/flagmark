@@ -97,7 +97,9 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
 
   // Collapsed content is clipped and must not take focus. Dialogs (.dlg-backdrop) render inside the notes
   // pane but are fixed-position overlays, so they are never made inert.
-  useEffect(() => {
+  // A layout effect, in step with the render that opens the sheet: as a plain effect (after paint; late when rAF
+  // is throttled) the editor stayed inert for a moment, and a tap into it right after opening was lost.
+  useLayoutEffect(() => {
     const el = bodyRef.current;
     if (!el) return;
     const apply = () => {
