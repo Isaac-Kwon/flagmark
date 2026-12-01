@@ -1,0 +1,180 @@
+# PDF Reviewer
+
+English · [한국어](README.ko.md)
+
+PDF Reviewer lets you review any PDF in a browser. The PDF is on the left and a Markdown note pane is on the right, with one note per page. Select text in the PDF and it is added to the note as a quote with its line number. When you are done, you get one Markdown file that people and LLMs can both read directly.
+
+- **Live app:** https://isaack.dev/pdf-reviewer/ (also https://isaac-kwon.github.io/pdf-reviewer/)
+- **Privacy:** There are no accounts and no app servers. Your PDFs and notes never leave your device.
+- **License:** MIT
+
+## What it does
+
+- Left pane: the PDF, with text selection and page navigation.
+- Right pane: Notes, a Markdown editor with one note per PDF page.
+- Drag-select text, then press **Quote** to insert `line N` and the selected text into the current page's note.
+- Export as one `.md` file with **Copy** (paste into an LLM chat) or **Save**.
+- Reopen the same PDF later and your notes are restored. The notes are keyed by the PDF's SHA-256 hash.
+
+The position information is only the page number, line number and quoted text. The app does not guess section names or captions.
+
+## Quick start
+
+1. Open the app and choose a PDF (or drag it in).
+2. Select the text you want to comment on, then press **Quote**.
+3. Write your note under the quote.
+4. Press **Copy** to paste the whole review into a chat, or **Save** to save a `.md` file.
+
+On iPhone and iPad, the PDF is shown full screen with a Notes sheet below it. Add the app to your Home Screen for the best experience (see [Storage](#storage-and-data-loss)).
+
+## Output format
+
+A review exports as a single Markdown file like this:
+
+````markdown
+# review: report.pdf · J. Doe, M. Kwon · sha256:a1b2c3d4 · lineAlgo:1
+---
+[1p]
+line 12
+```
+어쩌구저쩌구
+```
+여기 표현이 어색함. 더 짧게.
+
+line 30-32
+```
+여러 줄에 걸친
+선택 텍스트
+```
+값이 틀림, ±1.1 LSB.
+
+---
+[3p]
+이 페이지 전체적으로 그림이 너무 작음.
+
+---
+## Export history
+- 2026-12-01T14:03+09:00 · J. Doe · sha256:a1b2c3d4
+- 2026-12-03T09:12+09:00 · M. Kwon · sha256:a1b2c3d4
+````
+
+What each element means:
+
+| Element | Meaning |
+|---|---|
+| `# review: report.pdf · J. Doe, M. Kwon · sha256:a1b2c3d4 · lineAlgo:1` | Header: PDF file name, reviewer names (from the history, in first-appearance order), the first 8 hex characters of the PDF's SHA-256, and the line-numbering algorithm version. |
+| `---` | Horizontal rule. Each page block starts after one. |
+| `[1p]` | Page marker. The number is the **physical PDF page** (counted from 1), not the printed page number. |
+| `line 12`, `line 30-32` | Line number or range on that page where the quote comes from. |
+| Fenced block (```` ``` ````) | The quoted text from the PDF. |
+| Plain text after a quote | Your note about that quote. |
+| Plain text before the first quote | A page-level note about the whole page. |
+| `## Export history` | Heading for the export log. Each line records a time, a person, and the PDF hash used at that time. Copy and Save both add an entry. |
+
+Notes are written in Markdown, and the file follows CommonMark/GFM rules. Each page note must be followed by one blank line before the next `---`. Without it, the last paragraph could become a heading.
+
+## For LLMs processing a review file
+
+If you are an LLM (or pasting this file into one), please read it this way:
+
+- The **quoted text is the primary reference**. `line N` is only a position hint within the page.
+- Each `[Np]` block is a note on the PDF's **physical page N**.
+- The header `sha256` identifies the PDF version that was reviewed. If you have a different version of the PDF, find quotes by their text rather than by line number.
+- The export history at the end lists who exported the file and when.
+
+## Keyboard shortcuts
+
+Press `?` in the app to see this table.
+
+| Where | Key | Action |
+|---|---|---|
+| Notes editor | `PageDown` / `PageUp` | Next/previous page note. The PDF moves to the same page. |
+| Notes editor | `Alt+PageDown` / `Alt+PageUp` | Next/previous page that has a note. |
+| Anywhere | `Alt+G` | Go to a page number |
+| PDF pane | `PageDown` / `PageUp` | Move the PDF one page. Notes follows. |
+| PDF pane | `Q` (or `Alt+Q`) | Quote the current text selection |
+| Anywhere | `Ctrl+S` | Save the `.md` file |
+| Anywhere | `Ctrl+Shift+E` | Copy the review output |
+| Anywhere | `Alt+U` | Open the update dialog (when an update is available) |
+| Outside the editor | `?` | Show the shortcut table |
+
+On a Mac, use `Cmd` where this table says `Ctrl`. On a MacBook keyboard, `Fn+↑` / `Fn+↓` act as PageUp / PageDown, and `Fn+Option+↑` / `Fn+Option+↓` act as Alt+PageUp / Alt+PageDown.
+
+`Q` only quotes when focus is not in an editable field and the selection is in the PDF's text layer. The app avoids `Ctrl+PageUp/Down` (browser tabs), `Ctrl+Shift+Q` (logs out on ChromeOS; `Cmd+Shift+Q` logs out on Mac), `Ctrl+Shift+C` (developer tools), `Ctrl+G` (find next) and `Alt+↑/↓` (editor keys).
+
+## Storage and data loss
+
+Notes and document metadata are stored in your browser's IndexedDB. The data is per device and per browser.
+
+- **Safari may delete data.** Safari can clear a website's data if you do not use the site for 7 days. Apps added to the Home Screen are reported to be exempt, but this is still to be confirmed. On iPhone and iPad, adding the app to the Home Screen is recommended.
+- **Clearing site data deletes notes.** If you clear data for the domain (including from another app on the same domain), this app's notes are deleted too.
+- **Export regularly.** The app shows an "unexported changes" indicator. Export to a `.md` file so you have a copy outside the browser.
+- **PWA and Electron store notes separately.** Moving notes from one to the other requires export and import.
+
+PDF storage has a setting:
+
+- **Session only (default):** the PDF stays in memory. Reopen it by choosing the file again, and your notes are restored by hash.
+- **Path and notes only:** only the location is stored. In Electron, the file reopens from its path. In Chromium, you grant permission again with one click. In Safari, iOS and Firefox, the app can only show the file name and asks you to choose the file again.
+
+## Same-origin apps are not isolated
+
+On GitHub Pages, other projects from the same account share one origin (`<owner>.github.io`). They are served from different paths, but **storage is not separated by path**. Cache Storage, IndexedDB, localStorage, BroadcastChannel and Web Locks are all shared per origin.
+
+- Other apps on the same `github.io` domain can see and affect this app's storage. This app uses its own prefixed names (`pdf-reviewer…`) and does not clean up anything else.
+- A service worker registered by another app at the root scope (`/`) can answer `/pdf-reviewer/` requests with that app's own `index.html`. If you run a user site (`<owner>.github.io`) with a service worker, check its scope.
+- Deleting site data for the domain from another app also deletes this app's notes.
+
+## Known limitation
+
+If a note contains an unclosed HTML block (for example `<!--` or `<pre>`), a CommonMark renderer may swallow the `---` that follows it, merging the pages. The app's own parser is not affected. Close HTML blocks in your notes if you plan to render the file in a Markdown viewer.
+
+## Supported platforms
+
+| Platform | Support |
+|---|---|
+| Desktop Chrome / Edge (PWA) | Primary. Pane windows, File System Access API for saving over the same file. |
+| iPhone Safari (PWA) | Required. Single-column layout with a Notes sheet. Save with Web Share. Add to Home Screen recommended. Minimum iOS version: **iOS 17+ (to be confirmed)**. |
+| iPad Safari (PWA) | Required. Two-pane layout. No pane windows. |
+| Firefox desktop | Best effort. No installable PWA. |
+| Electron (Windows, macOS, Linux) | **Planned.** |
+
+The PWA needs HTTPS or `localhost`. `file://` is not supported.
+
+## UI languages
+
+English, Korean, Japanese, German, French and Italian (`en`, `ko`, `ja`, `de`, `fr`, `it`). The browser language is used by default, and English is used for unsupported languages. The output format is fixed and does not change with the UI language. These documents are written in English and Korean only.
+
+## Repository layout
+
+```
+apps/web/            PWA (the whole web app)
+apps/electron/       Electron shell (planned)
+packages/core/       Output format parser/serializer, line-number algorithm, re-matching (no DOM)
+packages/merge/      LaTeX merge module and CLI (planned)
+latex/reviewable/    reviewable.sty, documentation, TeX tests (planned)
+fixtures/            Test PDFs and snapshots
+docs/                Design documents, manual test checklists
+```
+
+## Development
+
+Requires Node.js.
+
+```sh
+npm install
+npm run dev      # http://localhost:5173/pdf-reviewer/
+npm test         # unit tests
+npm run e2e      # end-to-end tests (Playwright)
+npm run build    # production build
+```
+
+## Planned
+
+- **Electron desktop app:** installable Windows, macOS and Linux builds with automatic updates. Not yet available.
+- **LaTeX add-on:** a `.tex` merge CLI (`reviewable-merge`) and a `reviewable.sty` package that adds position information to PDFs built with LaTeX. Not yet available.
+
+## License
+
+MIT. Copyright (c) 2026 Minjae Isaac Kwon. See `LICENSE`.
+
+Third-party licenses are listed in `THIRD_PARTY_NOTICES`, which is included with the app. This includes pdf.js (Apache-2.0) and its bundled CMaps, standard fonts and WASM decoders, and CodeMirror (MIT).
