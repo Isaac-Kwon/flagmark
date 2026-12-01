@@ -295,3 +295,40 @@ test("email: list marker for every comment at once, and removing numbers written
   await dlg.getByTestId("email-marker").selectOption("dash");
   await expect(out).toHaveValue(/^- P1: First page note\n {6}second line\./);
 });
+
+test("email format: the whole format as JSON, edited in place", async ({ page }) => {
+  await openFixture(page, "en-twocol.pdf");
+  await ta(page).fill("A page note.\n");
+  await runMenu(page, "file", "file.emailView");
+  const dlg = page.getByTestId("email-view");
+  const out = dlg.getByTestId("email-text");
+  await expect(out).toHaveValue("1. p. 1: A page note.\n");
+  await dlg.getByTestId("email-customize").click();
+  await dlg.getByTestId("email-mode-json").click();
+
+  const editor = dlg.getByTestId("email-json-edit");
+  const json = JSON.parse(await editor.inputValue());
+  expect(json).toMatchObject({ kind: "pdf-reviewer/email-format", format: { pageItem: "[[p. {page}: ]]{comment}", marker: "number" } });
+  await expect(dlg.getByTestId("email-part-comment")).toHaveCount(0); // JSON covers every part at once
+
+  // A valid edit applies at once.
+  await editor.fill(JSON.stringify({ ...json, format: { ...json.format, pageItem: "PAGE {page} :: {comment}", marker: "bullet" } }, null, 2));
+  await expect(out).toHaveValue("• PAGE 1 :: A page note.\n");
+  await expect(dlg.getByTestId("email-json-status")).not.toHaveClass(/is-error/);
+
+  // Invalid JSON: the reason is shown and nothing changes.
+  await editor.fill('{ "format": { "pageItem": 3 } }');
+  await expect(dlg.getByTestId("email-json-status")).toContainText('"pageItem" must be a string');
+  await editor.fill("{ not json");
+  await expect(dlg.getByTestId("email-json-status")).toContainText("not JSON");
+  await expect(editor).toHaveAttribute("aria-invalid", "true");
+  await expect(out).toHaveValue("• PAGE 1 :: A page note.\n");
+
+  // The other modes show the edit made in JSON; back in JSON, the text follows the current format.
+  await dlg.getByTestId("email-mode-text").click();
+  await dlg.getByTestId("email-case-pageItem").click();
+  await expect(dlg.getByTestId("email-template")).toHaveValue("PAGE {page} :: {comment}");
+  await dlg.getByTestId("email-marker").selectOption("dash");
+  await dlg.getByTestId("email-mode-json").click();
+  expect(JSON.parse(await editor.inputValue()).format).toMatchObject({ pageItem: "PAGE {page} :: {comment}", marker: "dash" });
+});

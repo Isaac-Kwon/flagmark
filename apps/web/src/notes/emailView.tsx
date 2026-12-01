@@ -256,6 +256,57 @@ function partOf(k: EmailTemplateKey): Part {
   return (Object.keys(PART_KEYS) as Part[]).find((p) => PART_KEYS[p].includes(k)) ?? "comment";
 }
 
+/**
+ * The whole format as JSON (emailFormatToJson), editable in place. Every edit that parses (emailFormatFromJson) is
+ * applied at once; while the text does not parse, the reason is shown and nothing changes. While the field has focus
+ * the text is left as typed; otherwise it follows the format (edits in the other modes, presets, import).
+ */
+function JsonEditor(props: { format: EmailFormat; onChange: (f: EmailFormat) => void }) {
+  const json = emailFormatToJson(props.format);
+  const [draft, setDraft] = useState(json);
+  const [error, setError] = useState<string | null>(null);
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!focused.current) {
+      setDraft(json);
+      setError(null);
+    }
+  }, [json]);
+  const edit = (v: string) => {
+    setDraft(v);
+    try {
+      const f = emailFormatFromJson(v);
+      setError(null);
+      if (emailFormatToJson(f) !== json) props.onChange(f);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <div class="email-jsonedit">
+      <textarea
+        class="email-tpl-text email-jsonedit-text"
+        data-testid="email-json-edit"
+        spellcheck={false}
+        value={draft}
+        aria-label={t("email.mode.jsonHint", "The whole format as JSON, editable")}
+        aria-invalid={error !== null}
+        onFocus={() => (focused.current = true)}
+        onBlur={() => {
+          focused.current = false;
+          if (error === null) setDraft(json); // tidy up (canonical formatting)
+        }}
+        onInput={(e) => edit((e.currentTarget as HTMLTextAreaElement).value)}
+      />
+      <p class={`dlg-note email-jsonedit-status${error ? " is-error" : ""}`} data-testid="email-json-status" aria-live="polite">
+        {error
+          ? t("email.jsonInvalid", "Not applied: {msg}", { msg: error })
+          : t("email.jsonValid", "Edits apply as you type. Templates use the same syntax as the template text.")}
+      </p>
+    </div>
+  );
+}
+
 function FormatEditor(props: {
   format: EmailFormat;
   onChange: (f: EmailFormat) => void;
@@ -265,12 +316,13 @@ function FormatEditor(props: {
   const f = props.format;
   const [part, setPart] = useState<Part>("comment");
   const [keyOf, setKeyOf] = useState<Record<Part, EmailTemplateKey>>({ comment: "quoteLines", lines: "lineSingle", page: "pageHeading", header: "header", footer: "footer" });
-  const [mode, setMode] = useState<"builder" | "text">("builder");
+  const [mode, setMode] = useState<"builder" | "text" | "json">("builder");
   const [importing, setImporting] = useState(false);
   useEffect(() => {
     if (!props.focus) return;
     const p = partOf(props.focus.key);
     setPart(p);
+    setMode((m) => (m === "json" ? "builder" : m)); // a clicked part is shown as its template
     setKeyOf((cur) => ({ ...cur, [p]: props.focus!.key }));
   }, [props.focus?.seq]);
   const target = keyOf[part];
@@ -383,7 +435,7 @@ function FormatEditor(props: {
       )}
 
       <div class="email-tabs" role="tablist" aria-label={t("email.part", "Part")}>
-        {(Object.keys(PART_KEYS) as Part[]).map((p) => (
+        {mode !== "json" && (Object.keys(PART_KEYS) as Part[]).map((p) => (
           <button
             type="button"
             role="tab"
@@ -403,9 +455,23 @@ function FormatEditor(props: {
           <button type="button" data-testid="email-mode-text" aria-pressed={mode === "text"} class={`email-tab${mode === "text" ? " is-active" : ""}`} onClick={() => setMode("text")}>
             {t("email.mode.text", "Template text")}
           </button>
+          <button
+            type="button"
+            data-testid="email-mode-json"
+            aria-pressed={mode === "json"}
+            class={`email-tab${mode === "json" ? " is-active" : ""}`}
+            title={t("email.mode.jsonHint", "The whole format as JSON, editable")}
+            onClick={() => setMode("json")}
+          >
+            JSON
+          </button>
         </span>
       </div>
 
+      {mode === "json" ? (
+        <JsonEditor format={f} onChange={props.onChange} />
+      ) : (
+        <>
       {PART_KEYS[part].length > 1 && (
         <div class={`email-cases${part === "comment" ? " email-cases--grid" : ""}`} role="tablist" aria-label={partLabel(part)}>
           {PART_KEYS[part].map((k) => {
@@ -489,6 +555,8 @@ function FormatEditor(props: {
             })}
           </p>
         </div>
+      )}
+        </>
       )}
     </section>
   );

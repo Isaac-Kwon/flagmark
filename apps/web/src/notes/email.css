@@ -111,3 +111,10 @@
 .ep-field { text-decoration: underline dotted color-mix(in srgb, var(--ep) 70%, var(--text-subtle)); text-underline-offset: 3px; }
 .ep-f-marker { color: var(--ep); font-weight: 700; text-decoration: none; }
 .ep-f-lines { text-decoration: none; padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--ep) 22%, transparent); box-shadow: inset 0 -2px 0 var(--ep); }
+
+/* JSON mode: the whole format as editable JSON */
+.email-jsonedit { display: flex; flex-direction: column; gap: var(--space-2); }
+.email-jsonedit-text { min-height: 360px; white-space: pre; tab-size: 2; }
+.email-jsonedit-text[aria-invalid="true"] { border-color: var(--danger-text); }
+.email-jsonedit-status { margin: 0; }
+.email-jsonedit-status.is-error { color: var(--danger-text); }
