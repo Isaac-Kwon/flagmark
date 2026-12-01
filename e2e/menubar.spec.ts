@@ -13,7 +13,7 @@ test.describe("desktop menubar", () => {
   test("menus open by click, hover switches, outside click closes; shortcuts are shown", async ({ page }) => {
     await page.goto("./");
     const bar = page.getByRole("menubar");
-    await expect(bar.getByRole("menuitem")).toHaveText(["File", "Edit", "View", "Go", "Help"]);
+    await expect(bar.getByRole("menuitem")).toHaveText(["File", "Edit", "View", "Go", "AI", "Help"]);
     await title(page, "file").click();
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
