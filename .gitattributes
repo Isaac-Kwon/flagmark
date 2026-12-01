@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.gz binary
+*.ico binary
+# CRLF/BOM test fixtures must stay byte-exact
+fixtures/**/crlf/** -text
