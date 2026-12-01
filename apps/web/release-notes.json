@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-01",
+    "en": "New menubar (File/Edit/View/Go/Help) with UI styles, themes and accent colours; Full view beside the notes or in its own window; formatted notes with lists and checklists; an Email version of the review in a format you design; optional AI help (polish, ask, check, suggest) with your own API key; Recent documents; better iPhone/iPad layouts; Simplified Chinese UI.",
+    "ko": "새 메뉴 막대(파일/편집/보기/이동/도움말)와 UI 스타일, 테마, 강조색; 메모 옆이나 별도 창에 여는 전체 보기; 목록과 체크리스트를 지원하는 서식 메모; 형식을 직접 정하는 리뷰 이메일 버전; 본인 API 키로 쓰는 AI 도움(다듬기, 질문, 검토, 제안, 선택 사항); 최근 문서; iPhone/iPad 화면 개선; 중국어 간체 UI."
+  },
+  {
     "version": "0.2.0",
     "date": "2026-12-01",
     "en": "App updates: a new version is announced with an Update button (Alt+U) that shows the release notes and how much will be downloaded. Only changed files are downloaded, and your open PDF, page and notes are restored after the reload.",
