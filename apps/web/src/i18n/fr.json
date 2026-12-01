@@ -95,9 +95,8 @@
   "notes.noPrevNotes": "Aucune page précédente avec notes",
   "notes.pdfViewing": "Le PDF affiche la page {p}",
   "notes.placeholder": "Notes pour cette page (Markdown)",
-  "notes.pretty": "Aperçu en direct : afficher la mise en forme Markdown et les cartes de citation pendant l’édition",
-  "notes.prettyFailed": "L’aperçu en direct n’a pas pu être chargé ; l’éditeur simple est utilisé.",
-  "notes.prettyShort": "Aperçu",
+  "notes.pretty": "Basculer entre le Markdown brut et la vue mise en forme (cartes de citation, titres, code)",
+  "notes.prettyFailed": "La vue mise en forme n’a pas pu être chargée ; le Markdown brut est affiché.",
   "notes.prev": "Page précédente",
   "notes.prevNotes": "Page précédente avec notes",
   "notes.readOnly": "Lecture seule : ce PDF est ouvert dans un autre onglet.",
@@ -289,5 +288,7 @@
   "update.title": "Mise à jour disponible",
   "update.titleCheck": "Mises à jour",
   "update.unsigned": "La mise à jour web publiée n’est pas signée : l’application de bureau ne l’installe pas.",
-  "update.upToDate": "Vous utilisez la dernière version ({v})."
+  "update.upToDate": "Vous utilisez la dernière version ({v}).",
+  "notes.modeMarkdown": "Markdown",
+  "notes.modeFormatted": "Mis en forme"
 }

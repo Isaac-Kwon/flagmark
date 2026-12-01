@@ -132,3 +132,12 @@
 .oor-text { border-radius: var(--radius-md); }
 .oor-item h3 { font-size: var(--fs-base); font-weight: var(--fw-semibold); }
 .dlg-guide .guide-steps { margin-top: 0; }
+
+/* Markdown | Formatted switch in the Notes header: one toggle button showing both modes; the active side is lit.
+   Selectors carry .tb so they beat the generic toolbar .btn / [aria-pressed] rules in app/ui.css. */
+.tb .btn.mode-switch, .tb .btn.mode-switch[aria-pressed="true"] {
+  gap: 2px; padding: 2px; background: var(--toolbar-field-bg); border: 1px solid var(--toolbar-field-border); color: var(--toolbar-fg-muted);
+}
+.tb .btn.mode-switch:hover:not(:disabled) { background: var(--toolbar-field-bg); border-color: var(--toolbar-fg-muted); }
+.mode-switch__opt { padding: 0 8px; border-radius: var(--radius-sm); line-height: calc(var(--control-h-sm) - 4px); }
+.mode-switch__opt.is-on { background: var(--accent); color: var(--accent-fg); }

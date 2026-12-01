@@ -568,7 +568,9 @@ function onDetachedMessage(m: Envelope): void {
 /** Detached window's "Attach" button. */
 export function attachFromDetached(): void {
   post({ type: "attach" });
-  window.close();
+  // Close after the click event has finished dispatching (closing synchronously inside the handler tears the
+  // page down mid-event, which also breaks automation that waits for the click to complete).
+  setTimeout(() => window.close(), 0);
 }
 
 function initDetached(): void {

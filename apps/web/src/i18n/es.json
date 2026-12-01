@@ -95,9 +95,8 @@
   "notes.noPrevNotes": "No hay páginas anteriores con notas",
   "notes.pdfViewing": "El PDF muestra la página {p}",
   "notes.placeholder": "Notas de esta página (Markdown)",
-  "notes.pretty": "Vista previa en vivo: mostrar el formato Markdown y las tarjetas de cita al editar",
-  "notes.prettyFailed": "No se pudo cargar la vista previa en vivo; se usa el editor simple.",
-  "notes.prettyShort": "Vista previa",
+  "notes.pretty": "Cambiar entre Markdown sin formato y la vista con formato (tarjetas de cita, títulos, código)",
+  "notes.prettyFailed": "No se pudo cargar la vista con formato; se muestra el Markdown sin formato.",
   "notes.prev": "Página anterior",
   "notes.prevNotes": "Página anterior con notas",
   "notes.readOnly": "Solo lectura: este PDF está abierto en otra pestaña.",
@@ -289,5 +288,7 @@
   "update.title": "Actualización disponible",
   "update.titleCheck": "Actualizaciones",
   "update.unsigned": "La actualización web publicada no está firmada, así que la aplicación de escritorio no la instala.",
-  "update.upToDate": "Estás usando la última versión ({v})."
+  "update.upToDate": "Estás usando la última versión ({v}).",
+  "notes.modeMarkdown": "Markdown",
+  "notes.modeFormatted": "Con formato"
 }

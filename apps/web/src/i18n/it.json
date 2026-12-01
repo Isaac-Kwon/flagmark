@@ -95,9 +95,8 @@
   "notes.noPrevNotes": "Nessuna pagina precedente con note",
   "notes.pdfViewing": "Il PDF mostra la pagina {p}",
   "notes.placeholder": "Note per questa pagina (Markdown)",
-  "notes.pretty": "Anteprima dal vivo: mostra la formattazione Markdown e le schede di citazione durante la modifica",
-  "notes.prettyFailed": "Impossibile caricare l’anteprima dal vivo; si usa l’editor semplice.",
-  "notes.prettyShort": "Anteprima",
+  "notes.pretty": "Passa tra Markdown grezzo e vista formattata (schede di citazione, titoli, codice)",
+  "notes.prettyFailed": "Impossibile caricare la vista formattata; viene mostrato il Markdown grezzo.",
   "notes.prev": "Pagina precedente",
   "notes.prevNotes": "Pagina precedente con note",
   "notes.readOnly": "Sola lettura: questo PDF è aperto in un'altra scheda.",
@@ -289,5 +288,7 @@
   "update.title": "Aggiornamento disponibile",
   "update.titleCheck": "Aggiornamenti",
   "update.unsigned": "L’aggiornamento web pubblicato non è firmato, quindi l’app desktop non lo installa.",
-  "update.upToDate": "Stai usando la versione più recente ({v})."
+  "update.upToDate": "Stai usando la versione più recente ({v}).",
+  "notes.modeMarkdown": "Markdown",
+  "notes.modeFormatted": "Formattato"
 }

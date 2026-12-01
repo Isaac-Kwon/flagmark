@@ -95,9 +95,8 @@
   "notes.noPrevNotes": "Keine früheren Seiten mit Notizen",
   "notes.pdfViewing": "PDF zeigt Seite {p}",
   "notes.placeholder": "Notizen zu dieser Seite (Markdown)",
-  "notes.pretty": "Live-Vorschau: Markdown-Formatierung und Zitatkarten beim Bearbeiten anzeigen",
-  "notes.prettyFailed": "Die Live-Vorschau konnte nicht geladen werden; der einfache Editor wird verwendet.",
-  "notes.prettyShort": "Vorschau",
+  "notes.pretty": "Zwischen rohem Markdown und formatierter Ansicht (Zitatkarten, Überschriften, Code) wechseln",
+  "notes.prettyFailed": "Die formatierte Ansicht konnte nicht geladen werden; rohes Markdown wird angezeigt.",
   "notes.prev": "Vorherige Seite",
   "notes.prevNotes": "Vorherige Seite mit Notizen",
   "notes.readOnly": "Schreibgeschützt: Dieses PDF ist in einem anderen Tab geöffnet.",
@@ -289,5 +288,7 @@
   "update.title": "Update verfügbar",
   "update.titleCheck": "Updates",
   "update.unsigned": "Das veröffentlichte Web-Update ist nicht signiert, daher installiert die Desktop-App es nicht.",
-  "update.upToDate": "Sie verwenden die neueste Version ({v})."
+  "update.upToDate": "Sie verwenden die neueste Version ({v}).",
+  "notes.modeMarkdown": "Markdown",
+  "notes.modeFormatted": "Formatiert"
 }

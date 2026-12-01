@@ -90,7 +90,7 @@ export function NotesPane() {
         },
         (err) => {
           console.error("[notes] pretty editor failed to load", err);
-          showStatus(t("notes.prettyFailed", "The live preview editor could not be loaded; using the plain editor."), "error");
+          showStatus(t("notes.prettyFailed", "The formatted view could not be loaded; showing raw Markdown."), "error");
           if (!cancelled) setPrettyEditor(false);
         },
       );
@@ -139,14 +139,14 @@ export function NotesPane() {
           {prettySupported && (
             <button
               type="button"
-              class="btn btn--toggle"
+              class="btn mode-switch"
               data-testid="notes-pretty"
               aria-pressed={pretty}
               onClick={() => setPrettyEditor(!pretty)}
-              title={t("notes.pretty", "Live preview: show formatted Markdown and quote cards while editing")}
+              title={t("notes.pretty", "Switch between raw Markdown and the formatted view (quote cards, headings, code)")}
             >
-              <Icon name="eye" />
-              <span class="btn-text">{t("notes.prettyShort", "Preview")}</span>
+              <span class={pretty ? "mode-switch__opt" : "mode-switch__opt is-on"}>{t("notes.modeMarkdown", "Markdown")}</span>
+              <span class={pretty ? "mode-switch__opt is-on" : "mode-switch__opt"}>{t("notes.modeFormatted", "Formatted")}</span>
             </button>
           )}
           <button type="button" class="btn btn--toggle" aria-pressed={monospace.value} onClick={toggleMono} title={t("notes.mono", "Monospace font")}>

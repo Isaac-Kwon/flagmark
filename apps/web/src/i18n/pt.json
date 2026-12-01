@@ -95,9 +95,8 @@
   "notes.noPrevNotes": "Não há páginas anteriores com notas",
   "notes.pdfViewing": "O PDF está exibindo a página {p}",
   "notes.placeholder": "Notas desta página (Markdown)",
-  "notes.pretty": "Pré-visualização ao vivo: mostrar a formatação Markdown e os cartões de citação ao editar",
-  "notes.prettyFailed": "Não foi possível carregar a pré-visualização ao vivo; será usado o editor simples.",
-  "notes.prettyShort": "Pré-visualizar",
+  "notes.pretty": "Alternar entre o Markdown bruto e a visualização formatada (cartões de citação, títulos, código)",
+  "notes.prettyFailed": "Não foi possível carregar a visualização formatada; o Markdown bruto é exibido.",
   "notes.prev": "Página anterior",
   "notes.prevNotes": "Página anterior com notas",
   "notes.readOnly": "Somente leitura: este PDF está aberto em outra aba.",
@@ -289,5 +288,7 @@
   "update.title": "Atualização disponível",
   "update.titleCheck": "Atualizações",
   "update.unsigned": "A atualização web publicada não está assinada, então o app para computador não a instala.",
-  "update.upToDate": "Você está usando a versão mais recente ({v})."
+  "update.upToDate": "Você está usando a versão mais recente ({v}).",
+  "notes.modeMarkdown": "Markdown",
+  "notes.modeFormatted": "Formatado"
 }
