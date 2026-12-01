@@ -68,20 +68,13 @@ export function App() {
     );
   }
 
-  if (!doc.value) {
-    return (
-      <div class="app app--empty">
-        <OpenScreen />
-        {status && <div class={`status status--${status.kind}`} role="status">{status.text}</div>}
-        <OfflineBadge />
-      </div>
-    );
-  }
-
+  // No document yet: keep the same split layout with empty panes (Overleaf-style shell);
+  // the panes fill in once a PDF is opened. The PDF side hosts the open/drop prompt.
+  const hasDoc = !!doc.value;
   return (
     <div class="app" ref={rootRef} style={{ "--left": `${leftPct}%` }}>
-      <section class="pane pane--pdf" aria-label="PDF">
-        <PdfPane />
+      <section class={hasDoc ? "pane pane--pdf" : "pane pane--pdf pane--empty"} aria-label="PDF">
+        {hasDoc ? <PdfPane /> : <EmptyPdfPane />}
       </section>
       <div
         class="resizer"
@@ -92,11 +85,33 @@ export function App() {
         onPointerDown={onResizerPointerDown}
         onKeyDown={onResizerKey}
       />
-      <section class="pane pane--notes" aria-label="Notes">
-        <NotesPane />
+      <section class={hasDoc ? "pane pane--notes" : "pane pane--notes pane--empty"} aria-label="Notes">
+        {hasDoc ? <NotesPane /> : <EmptyNotesPane />}
       </section>
-      {status && <div class={`status status--${status.kind}`} role="status">{status.text}</div>}
-        <OfflineBadge />
+      {statusEl}
+      <OfflineBadge />
     </div>
+  );
+}
+
+/** PDF side before a document is open: empty toolbar strip + the open/drop prompt. */
+function EmptyPdfPane() {
+  return (
+    <>
+      <div class="pane-bar" aria-hidden="true" />
+      <div class="pane-body pane-body--center">
+        <OpenScreen />
+      </div>
+    </>
+  );
+}
+
+/** Notes side before a document is open: empty header strip and an empty page area. */
+function EmptyNotesPane() {
+  return (
+    <>
+      <div class="pane-bar" aria-hidden="true" />
+      <div class="pane-body pane-body--notes-empty" aria-hidden="true" />
+    </>
   );
 }

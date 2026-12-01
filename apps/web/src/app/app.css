@@ -44,3 +44,13 @@ button { font: inherit; }
   pointer-events: none;
 }
 .offline-badge[data-state="ready"] { opacity: 0.6; }
+
+/* Empty-pane shell (Overleaf-style): shown in index.html before JS runs and while no PDF is open.
+   Bar height matches the PDF toolbar / notes header so nothing jumps when content fills in. */
+.pane-bar { flex: none; height: 37px; border-bottom: 1px solid var(--border); background: var(--pane-bg); }
+.pane-body { flex: 1; min-height: 0; overflow: auto; }
+.pane--empty.pane--pdf .pane-body { background: color-mix(in srgb, var(--border) 35%, var(--bg)); }
+.pane-body--center { display: flex; align-items: center; justify-content: center; }
+.pane-body--center .open { background: var(--pane-bg); border: 1px solid var(--border); border-radius: 8px; }
+.pane-body--center .open-title { font-size: 22px; }
+.pane--notes .pane-bar { height: 44px; }
