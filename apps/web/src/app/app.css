@@ -44,7 +44,8 @@
 .status {
   position: fixed;
   left: 50%;
-  bottom: var(--space-6);
+  /* Above the home indicator / rounded screen corners (iPhone, iPad). */
+  bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: var(--z-toast);
   max-width: min(560px, calc(100% - 32px));
@@ -63,7 +64,7 @@
 .offline-badge {
   position: fixed;
   left: calc(var(--left, 55%) - 22px);
-  bottom: var(--space-2);
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
   transform: translateX(-100%);
   z-index: var(--z-badge);
   display: inline-flex;
@@ -126,8 +127,12 @@ html[data-device="phone"], html[data-device="phone"] body { overscroll-behavior:
   background: var(--toolbar-bg);
 }
 /* Toasts and the offline badge float above the sheet. */
-.app--phone .status { bottom: calc(var(--sheet-vis-h, 0px) + 12px); max-width: calc(100% - 24px); }
-.app--phone .offline-badge { left: auto; right: var(--space-2); transform: none; bottom: calc(var(--sheet-vis-h, 0px) + 4px); }
+/* Without a sheet (open screen) they clear the home indicator instead; the sheet's height already includes it. */
+.app--phone .status { bottom: calc(var(--sheet-vis-h, env(safe-area-inset-bottom, 0px)) + 12px); max-width: calc(100% - 24px); }
+.app--phone .offline-badge {
+  left: auto; right: calc(var(--space-2) + env(safe-area-inset-right, 0px)); transform: none;
+  bottom: calc(var(--sheet-vis-h, env(safe-area-inset-bottom, 0px)) + 8px);
+}
 /* iPad portrait: PDF on top, Notes below, horizontal resizer (§2.2). */
 .app--stacked { grid-template-columns: 1fr; grid-template-rows: var(--left, 55%) 5px 1fr; }
 .app--stacked > .resizer { cursor: row-resize; background: var(--border); border: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }

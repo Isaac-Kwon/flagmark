@@ -60,7 +60,15 @@
 @media (prefers-reduced-motion: reduce) { .open-drop { transition: none; } }
 
 /* ---- Dialogs ---- */
-.dlg-backdrop { position: fixed; inset: 0; background: var(--backdrop); display: flex; align-items: center; justify-content: center; z-index: var(--z-dialog); padding: var(--space-4); }
+/* Padding clears the home indicator, the rounded screen corners and the notch / status bar (iPhone, iPad). */
+.dlg-backdrop {
+  position: fixed; inset: 0; background: var(--backdrop); display: flex; align-items: center; justify-content: center; z-index: var(--z-dialog);
+  padding:
+    max(var(--space-4), calc(env(safe-area-inset-top, 0px) + var(--space-2)))
+    max(var(--space-4), calc(env(safe-area-inset-right, 0px) + var(--space-2)))
+    max(var(--space-4), calc(env(safe-area-inset-bottom, 0px) + var(--space-2)))
+    max(var(--space-4), calc(env(safe-area-inset-left, 0px) + var(--space-2)));
+}
 .dlg {
   display: flex; flex-direction: column;
   background: var(--surface-raised); color: var(--text); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl);
