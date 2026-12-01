@@ -18,6 +18,17 @@ export interface Pdfjs {
 
 let loading: Promise<Pdfjs> | null = null;
 
+let unloading = false;
+if (typeof addEventListener === "function") {
+  // beforeunload covers reloads/navigations (WebKit cancels in-flight worker/module loads right after it);
+  // pagehide covers the rest. A bfcache restore (pageshow) resets the flag.
+  addEventListener("beforeunload", () => (unloading = true));
+  addEventListener("pagehide", () => (unloading = true));
+  addEventListener("pageshow", () => (unloading = false));
+}
+/** True once the page started to go away; load failures then are cancelled requests, not real errors. */
+export const isPageUnloading = (): boolean => unloading;
+
 function loadViewerCss(): void {
   const href = `${PDFJS_BASE}web/pdf_viewer.css`;
   if (document.querySelector(`link[data-pdfjs-css]`)) return;

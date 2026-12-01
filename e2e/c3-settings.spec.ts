@@ -167,6 +167,10 @@ test("recent list reopens a stored copy without the file chooser; delete copy / 
   await page.getByTestId("recent-item").getByRole("button").first().click();
   await (await chooserP).setFiles(FIX(PDF));
   await expect(page.locator("textarea.notes-editor")).toHaveValue("keep me", { timeout: 20_000 });
+  // Let pdf.js finish opening before the next reload: WebKit reports a reload that cancels the in-flight
+  // pdf.worker.mjs load as an uncaught "due to access control checks" page error (harmless, but it fails the
+  // console-error fixture).
+  await expect(page.locator(".textLayer [data-pr-item]").first()).toBeAttached({ timeout: 20_000 });
 
   // Delete notes (confirm): the entry is gone and the notes with it.
   await page.reload();

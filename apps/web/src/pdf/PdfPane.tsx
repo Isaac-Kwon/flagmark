@@ -7,7 +7,7 @@ import { currentPage, doc, setCurrentPage } from "../app/state";
 import { getPageText } from "./lineCache";
 import { isEditable, isLetterKey } from "./keys";
 import { Outline } from "./Outline";
-import { isCoarsePointer, PdfOpenCancelled } from "./pdfjs";
+import { isCoarsePointer, isPageUnloading, PdfOpenCancelled } from "./pdfjs";
 import { isPhone } from "../mobile/device";
 import { quoteArea } from "./area";
 import { AreaLayer } from "./areaLayer";
@@ -100,7 +100,9 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
         if (cur && cur.sessionId === sessionId) doc.value = { ...cur, numPages: pdf.numPages };
         setLoading(false);
       } catch (e) {
-        if (!alive) return;
+        // A reload/navigation cancels the worker and module loads of an open in progress (WebKit reports
+        // "Importing a module script failed"); that is not a failure worth logging or showing.
+        if (!alive || isPageUnloading()) return;
         console.error("[pdf] open failed", e);
         setError(
           e instanceof PdfOpenCancelled
