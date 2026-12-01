@@ -24,4 +24,6 @@ export const SHORTCUTS = {
   code: "Mod+E",
   bullet: "Mod+Shift+8",
   numbered: "Mod+Shift+7",
+  task: "Mod+Shift+9",
+  check: "Mod+Enter",
 } as const;

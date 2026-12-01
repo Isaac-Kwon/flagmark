@@ -28,6 +28,7 @@ export const FORMATS: FormatDef[] = [
   { kind: "heading", icon: "heading", label: () => t("format.heading", "Heading") },
   { kind: "bullet", icon: "list", label: () => t("format.bullet", "Bulleted list"), shortcut: SHORTCUTS.bullet },
   { kind: "numbered", icon: "list-ordered", label: () => t("format.numbered", "Numbered list"), shortcut: SHORTCUTS.numbered },
+  { kind: "task", icon: "list-checks", label: () => t("format.task", "Checklist"), shortcut: SHORTCUTS.task },
 ];
 
 /** Formats active at the editor's selection (pressed toolbar buttons). */

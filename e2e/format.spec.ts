@@ -87,3 +87,31 @@ for (const mode of ["plain", "formatted"] as const) {
     await expect(ta(page)).toHaveValue("- a\n- b\n1. x\n2. y\nend");
   });
 }
+
+test("checklist: toolbar adds a box, formatted mode shows a clickable checkbox, Mod+Enter toggles", async ({ page }) => {
+  await openFixture(page, "ko-xelatex.pdf");
+  await ta(page).click();
+  await page.keyboard.type("buy milk");
+  await page.getByTestId("notes-format-toolbar").locator('[data-format="task"]').click();
+  await expect(ta(page)).toHaveValue("- [ ] buy milk");
+  await page.keyboard.press(`${mod}+Enter`);
+  await expect(ta(page)).toHaveValue("- [x] buy milk");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("eggs");
+  await expect(ta(page)).toHaveValue("- [x] buy milk\n- [ ] eggs");
+
+  // Formatted mode: two checkboxes, the checked item is styled done; a click flips the box in the text.
+  await page.getByTestId("notes-pretty").click();
+  const content = page.locator(".notes-cm .cm-content");
+  await expect(content).toBeVisible({ timeout: 10_000 });
+  await page.locator(".notes-foot").click({ position: { x: 5, y: 5 } }); // blur: everything renders
+  const boxes = content.locator(".cm-md-task input");
+  await expect(boxes).toHaveCount(2);
+  await expect(boxes.nth(0)).toBeChecked();
+  await expect(content.locator(".cm-md-task-done")).toHaveText("buy milk");
+  await boxes.nth(1).click();
+  await expect(content.locator(".cm-md-task input:checked")).toHaveCount(2);
+  await page.getByTestId("notes-pretty").click();
+  await expect(ta(page)).toHaveValue("- [x] buy milk\n- [x] eggs");
+});

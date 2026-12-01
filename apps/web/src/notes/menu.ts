@@ -62,7 +62,17 @@ export function registerNotesMenu(): void {
     registerCommand({ id: `edit.format.${f.kind}`, label: f.label, shortcut: f.shortcut, enabled: () => canEdit() && !!getEditor(), run: () => runFormat(f.kind) });
   }
   registerMenuItems(MENU.edit, ["edit.format.bold", "edit.format.italic", "edit.format.strike", "edit.format.code"], { group: "format", order: 20 });
-  registerMenuItems(MENU.edit, ["edit.format.heading", "edit.format.bullet", "edit.format.numbered"], { group: "format-block", order: 21 });
+  registerCommand({
+    id: "edit.format.check",
+    label: () => t("format.check", "Check / uncheck"),
+    shortcut: SHORTCUTS.check,
+    enabled: () => canEdit() && !!getEditor(),
+    run: () => runFormat("check"),
+  });
+  registerMenuItems(MENU.edit, ["edit.format.heading", "edit.format.bullet", "edit.format.numbered", "edit.format.task", "edit.format.check"], {
+    group: "format-block",
+    order: 21,
+  });
 
   // ---- View ----------------------------------------------------------------------------------------
   // Formatted mode is not offered on iPhone-class devices (§2.3): hidden there, like the toolbar switch.

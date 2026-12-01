@@ -7,9 +7,9 @@
 //     (markers hidden) unless a selection touches that element itself, so only the span being edited shows its
 //     raw Markdown; a heading shows its "## " while a selection is on its line.
 // Inline syntax comes from @lezer/markdown (CommonMark + GFM strikethrough, same fence rules as the core parser).
-import { Strikethrough, parser as baseParser } from "@lezer/markdown";
+import { Strikethrough, TaskList, parser as baseParser } from "@lezer/markdown";
 
-const parser = baseParser.configure([Strikethrough]);
+const parser = baseParser.configure([Strikethrough, TaskList]);
 import { parseNote, type QuoteHead } from "@pdf-reviewer/core";
 
 export interface SelRange {
@@ -37,6 +37,11 @@ export type InlineSpec =
   | { type: "bullet"; from: number; to: number }
   /** Mark [from, to) with a CSS class. */
   | { type: "mark"; from: number; to: number; cls: string }
+  /**
+   * Task list item ("- [ ] " / "- [x] "): replace [from, to) (bullet marker through the box and its space; for an
+   * ordered item only the box) with a checkbox.
+   */
+  | { type: "task"; from: number; to: number; checked: boolean }
   /** Line decoration (class) for the line starting at `at`. */
   | { type: "line"; at: number; cls: string };
 
@@ -157,9 +162,22 @@ export function computeLivePreview(text: string, selections: SelRange[]): LivePr
         return name !== "InlineCode";
       }
       if (name === "ListMark") {
+        const list = n.node.parent?.parent?.name;
+        const task = n.node.nextSibling?.name === "Task" ? n.node.nextSibling.getChild("TaskMarker") : null;
+        if (task) {
+          // Checkbox item: "- [ ] " becomes one checkbox (raw while a selection touches the marker or the box).
+          const end = /[ \t]/.test(text[task.to] ?? "") ? task.to + 1 : task.to;
+          if (cardSpan(n.from, end) || selections.some((s) => touches(s, n.from, end))) return false;
+          const checked = /x/i.test(text.slice(task.from, task.to));
+          const from = list === "BulletList" ? n.from : task.from;
+          if (list !== "BulletList") inline.push({ type: "mark", from: n.from, to: n.to, cls: "cm-md-olmark" });
+          inline.push({ type: "task", from, to: end, checked });
+          const body = n.node.nextSibling!;
+          if (checked && body.to > end) inline.push({ type: "mark", from: end, to: body.to, cls: "cm-md-task-done" });
+          return false;
+        }
         // The marker (and the space after it) shows raw only while a selection touches it.
         if (cardSpan(n.from, n.to) || selections.some((s) => touches(s, n.from, n.to + 1))) return false;
-        const list = n.node.parent?.parent?.name;
         if (list === "BulletList") inline.push({ type: "bullet", from: n.from, to: n.to });
         else inline.push({ type: "mark", from: n.from, to: n.to, cls: "cm-md-olmark" });
         return false;

@@ -21,6 +21,7 @@ import type { NotesEditor } from "../notes/editor";
 import { isQuoteUncertain, recallCard, recallRevision } from "../recall/notesRecall";
 import { computeLivePreview } from "./livePreview";
 import { CardWidget, el, type CardBehavior } from "./cards";
+import { TaskWidget } from "./taskWidget";
 import "./cm.css";
 
 /** Mutable per-editor context read by the decoration field (DOM state the EditorState cannot see). */
@@ -60,6 +61,8 @@ class BulletWidget extends WidgetType {
 
 const bullet = Decoration.replace({ widget: new BulletWidget() });
 const hide = Decoration.replace({});
+const taskOn = Decoration.replace({ widget: new TaskWidget(true, true) });
+const taskOff = Decoration.replace({ widget: new TaskWidget(false, true) });
 const markCache = new Map<string, Decoration>();
 const lineCache = new Map<string, Decoration>();
 const markDeco = (cls: string) => markCache.get(cls) ?? (markCache.set(cls, Decoration.mark({ class: cls })), markCache.get(cls)!);
@@ -77,6 +80,7 @@ function buildDecorations(state: EditorState, page: number, flash: number | null
   for (const s of lp.inline) {
     if (s.type === "hide") out.push(hide.range(s.from, s.to));
     else if (s.type === "bullet") out.push(bullet.range(s.from, s.to));
+    else if (s.type === "task") out.push((s.checked ? taskOn : taskOff).range(s.from, s.to));
     else if (s.type === "mark") out.push(markDeco(s.cls).range(s.from, s.to));
     else out.push(lineDeco(s.cls).range(s.at));
   }

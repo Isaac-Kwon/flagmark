@@ -93,6 +93,20 @@ describe("computeLivePreview", () => {
     expect(far.inline).toContainEqual({ type: "bullet", from: at(11), to: at(11, 1) });
   });
 
+  it("task items render as checkboxes; checked ones get the done style", () => {
+    const text = "- [ ] open\n- [x] done\n1. [ ] numbered";
+    const lp = computeLivePreview(text, []);
+    expect(lp.inline).toContainEqual({ type: "task", from: 0, to: 6, checked: false });
+    expect(lp.inline).toContainEqual({ type: "task", from: 11, to: 17, checked: true });
+    expect(lp.inline).toContainEqual({ type: "mark", from: 17, to: 21, cls: "cm-md-task-done" });
+    // Ordered item: the number stays, only the box is replaced.
+    expect(lp.inline).toContainEqual({ type: "task", from: 25, to: 29, checked: false });
+    expect(lp.inline.some((s) => s.type === "bullet")).toBe(false);
+    // A caret touching the marker / box shows the raw Markdown of that item only.
+    const raw = computeLivePreview(text, [{ from: 3, to: 3 }]);
+    expect(raw.inline.filter((s) => s.type === "task")).toHaveLength(2);
+  });
+
   it("renders ~~strikethrough~~", () => {
     const lp = computeLivePreview("a ~~gone~~ b", []);
     expect(lp.inline).toContainEqual({ type: "mark", from: 2, to: 10, cls: "cm-md-strike" });

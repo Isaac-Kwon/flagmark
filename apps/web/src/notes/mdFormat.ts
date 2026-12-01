@@ -14,11 +14,12 @@
 import { fenceMask, parseNote, splitLines } from "@pdf-reviewer/core";
 
 export type InlineFormat = "bold" | "italic" | "strike" | "code";
-export type LineFormat = "heading" | "bullet" | "numbered";
-export type FormatKind = InlineFormat | LineFormat;
+export type LineFormat = "heading" | "bullet" | "numbered" | "task";
+/** "check" flips the boxes of the selected task items ([ ] <-> [x]); the other kinds toggle a format. */
+export type FormatKind = InlineFormat | LineFormat | "check";
 
 export const INLINE_FORMATS: readonly InlineFormat[] = ["bold", "italic", "strike", "code"];
-export const LINE_FORMATS: readonly LineFormat[] = ["heading", "bullet", "numbered"];
+export const LINE_FORMATS: readonly LineFormat[] = ["heading", "bullet", "numbered", "task"];
 
 export interface Sel {
   from: number;
@@ -202,13 +203,30 @@ function wrap(line: string, s: number, e: number, selA: number, selB: number, ki
   return { line: out, a: s + open.length + shiftA, b: s + open.length + shiftB, changed: true };
 }
 
-const PREFIX_RE = /^( {0,3})(#{1,6}[ \t]+|[-*+][ \t]+|\d{1,9}[.)][ \t]+)?/;
+const PREFIX_RE = /^( {0,3})(#{1,6}[ \t]+|[-*+][ \t]+\[[ xX]\][ \t]+|[-*+][ \t]+|\d{1,9}[.)][ \t]+)?/;
 
 function prefixKind(p: string | undefined): LineFormat | null {
   if (!p) return null;
   if (p[0] === "#") return "heading";
   if (/^\d/.test(p)) return "numbered";
-  return "bullet";
+  return /\[[ xX]\]/.test(p) ? "task" : "bullet";
+}
+
+/** Flip [ ] <-> [x] on the task items among `lines`: all checked -> uncheck all, otherwise check all. */
+function toggleChecks(text: string, info: LineInfo, lines: number[], sel: Sel): FormatEdit | null {
+  const boxes: number[] = [];
+  for (const l of lines) {
+    const m = LIST_ITEM_RE.exec(info.lines[l]);
+    if (m?.[6]) boxes.push(info.starts[l] + m[0].lastIndexOf("[") + 1);
+  }
+  if (boxes.length === 0) return null;
+  const allChecked = boxes.every((p) => text[p] !== " ");
+  const from = boxes[0];
+  const to = boxes[boxes.length - 1] + 1;
+  const chars = text.slice(from, to).split("");
+  for (const p of boxes) chars[p - from] = allChecked ? " " : "x";
+  // One character for one: the selection stays where it was.
+  return { from, to, insert: chars.join(""), selFrom: sel.from, selTo: sel.to };
 }
 
 /** Minimal single replacement turning `before` (= text[from, from + before.length)) into `after`. */
@@ -233,6 +251,7 @@ export function applyFormat(text: string, sel: Sel, kind: FormatKind): FormatEdi
   const editable: number[] = [];
   for (let l = first; l <= last; l++) if (!info.locked[l]) editable.push(l);
   if (editable.length === 0) return null;
+  if (kind === "check") return toggleChecks(text, info, editable, { from, to });
 
   const regionFrom = info.starts[first];
   const regionTo = info.starts[last] + info.lines[last].length;
@@ -278,7 +297,7 @@ export function applyFormat(text: string, sel: Sel, kind: FormatKind): FormatEdi
       const indent = m[1];
       const oldLen = m[0].length;
       let prefix = "";
-      if (!all) prefix = k === "heading" ? "## " : k === "bullet" ? "- " : `${n++}. `;
+      if (!all) prefix = k === "heading" ? "## " : k === "bullet" ? "- " : k === "task" ? "- [ ] " : `${n++}. `;
       // Keep the indentation of list items; headings start at the margin.
       const lead = k === "heading" && !all ? "" : indent;
       const next = lead + prefix + line.slice(oldLen);
@@ -388,7 +407,9 @@ export interface FormatKeyLike {
 export function formatForKey(e: FormatKeyLike, mac: boolean): FormatKind | null {
   const mod = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
   if (!mod || e.altKey) return null;
+  if (e.key === "Enter") return e.shiftKey ? null : "check";
   if (e.shiftKey) {
+    if (e.code === "Digit9") return "task";
     if (e.code === "Digit8") return "bullet";
     if (e.code === "Digit7") return "numbered";
   }

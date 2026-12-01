@@ -13,6 +13,7 @@ import { t } from "../app/i18n";
 import { isQuoteUncertain } from "../recall/notesRecall";
 import { locatePage, type FullViewSection } from "../notes/fullViewSections";
 import { CardWidget, el, type CardBehavior } from "./cards";
+import { TaskWidget } from "./taskWidget";
 import { computeFullViewPreview, type FullViewPreview } from "./fullViewPreview";
 import "./cm.css";
 
@@ -117,6 +118,8 @@ class BulletWidget extends WidgetType {
 const bullet = Decoration.replace({ widget: new BulletWidget() });
 const rule = Decoration.replace({ widget: new RuleWidget(), block: true });
 const hide = Decoration.replace({});
+const taskOn = Decoration.replace({ widget: new TaskWidget(true, false) });
+const taskOff = Decoration.replace({ widget: new TaskWidget(false, false) });
 const markCache = new Map<string, Decoration>();
 const lineCache = new Map<string, Decoration>();
 const markDeco = (cls: string) => markCache.get(cls) ?? (markCache.set(cls, Decoration.mark({ class: cls })), markCache.get(cls)!);
@@ -134,6 +137,7 @@ function build(_state: EditorState, model: FullViewPreview, current: number | nu
   for (const s of model.inline) {
     if (s.type === "hide") out.push(hide.range(s.from, s.to));
     else if (s.type === "bullet") out.push(bullet.range(s.from, s.to));
+    else if (s.type === "task") out.push((s.checked ? taskOn : taskOff).range(s.from, s.to));
     else if (s.type === "mark") out.push(markDeco(s.cls).range(s.from, s.to));
     else out.push(lineDeco(s.cls).range(s.at));
   }

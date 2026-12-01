@@ -38,6 +38,12 @@
 :is(.notes-cm, .fv-cm) .cm-md-codeblock-last { border-bottom: 1px solid var(--border); border-bottom-left-radius: var(--radius-sm); border-bottom-right-radius: var(--radius-sm); }
 :is(.notes-cm, .fv-cm) .cm-md-codeinfo { font-family: var(--font-ui); font-size: var(--fs-xs, 0.75em); color: var(--text-muted); text-transform: lowercase; }
 :is(.notes-cm, .fv-cm) .cm-md-bullet { display: inline-block; min-width: 0.9em; color: var(--text-muted); }
+:is(.notes-cm, .fv-cm) .cm-md-task { display: inline-flex; align-items: center; vertical-align: -0.1em; margin-right: 0.4em; }
+:is(.notes-cm, .fv-cm) .cm-md-task input {
+  width: 1em; height: 1em; margin: 0; accent-color: var(--accent); cursor: pointer;
+}
+:is(.notes-cm, .fv-cm) .cm-md-task input:disabled { cursor: default; opacity: 1; }
+:is(.notes-cm, .fv-cm) .cm-md-task-done { color: var(--text-muted); text-decoration: line-through; text-decoration-color: var(--text-subtle); }
 :is(.notes-cm, .fv-cm) .cm-md-olmark { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* Quote card (one widget per §4.3 quote block): header chips, then the quote on a subtle surface with an accent bar. */

@@ -30,7 +30,8 @@ export function openShortcutsDialog(): void {
         [k(SHORTCUTS.undo, SHORTCUTS.redo), t("keys.undo", "Undo / redo")],
         [k(SHORTCUTS.bold, SHORTCUTS.italic, SHORTCUTS.strike), t("keys.formatText", "Bold / italic / strikethrough (toggle)")],
         [k(SHORTCUTS.code), t("keys.formatCode", "Inline code (toggle)")],
-        [k(SHORTCUTS.bullet, SHORTCUTS.numbered), t("keys.formatList", "Bulleted / numbered list (toggle)")],
+        [k(SHORTCUTS.bullet, SHORTCUTS.numbered, SHORTCUTS.task), t("keys.formatList2", "Bulleted / numbered list / checklist (toggle)")],
+        [k(SHORTCUTS.check), t("keys.check", "Check / uncheck a checklist item")],
       ],
     },
     {

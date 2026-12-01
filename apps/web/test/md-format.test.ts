@@ -185,3 +185,30 @@ describe("continueList (Enter on a list item)", () => {
     expect(enter("```\n- in code|\n```")).toBe(null);
   });
 });
+
+describe("task lists", () => {
+  it("toggles a checklist prefix, replacing a bullet", () => {
+    expect(run("buy |milk", "task")).toBe("- [ ] buy |milk");
+    expect(run("- [ ] buy |milk", "task")).toBe("buy |milk");
+    expect(run("- buy |milk", "task")).toBe("- [ ] buy |milk");
+    expect(run("- [x] buy |milk", "bullet")).toBe("- buy |milk");
+  });
+  it("check flips the boxes of the selected items", () => {
+    expect(run("- [ ] a|", "check")).toBe("- [x] a|");
+    expect(run("- [x] a|", "check")).toBe("- [ ] a|");
+    // Selection markers would clash with the boxes' brackets: select everything directly.
+    const flip = (t: string) => {
+      const e = applyFormat(t, { from: 0, to: t.length }, "check")!;
+      return t.slice(0, e.from) + e.insert + t.slice(e.to);
+    };
+    expect(flip("- [x] a\n- [ ] b")).toBe("- [x] a\n- [x] b");
+    expect(flip("- [x] a\n- [X] b")).toBe("- [ ] a\n- [ ] b");
+    expect(run("- plain|", "check")).toBe("- plain|");
+  });
+  it("reports the task format and maps Mod+Shift+9 / Mod+Enter", () => {
+    expect([...activeFormats("- [ ] x", { from: 7, to: 7 })]).toEqual(["task"]);
+    const ev = { ctrlKey: true, metaKey: false, altKey: false };
+    expect(formatForKey({ ...ev, key: "(", code: "Digit9", shiftKey: true }, false)).toBe("task");
+    expect(formatForKey({ ...ev, key: "Enter", code: "Enter", shiftKey: false }, false)).toBe("check");
+  });
+});
