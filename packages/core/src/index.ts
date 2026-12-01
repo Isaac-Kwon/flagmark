@@ -4,3 +4,4 @@ export * from "./blocks";
 export * from "./lines";
 export * from "./rematch";
 export * from "./email";
+export * from "./emailFormat";

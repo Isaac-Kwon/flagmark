@@ -50,7 +50,7 @@ describe("formatEmailReview", () => {
         "   Typo.",
         "",
         "2. p. 3: Figures are too small on this page.",
-        "   Please enlarge.",
+        "         Please enlarge.",
         "",
         '3. p. 3: "the control loop"',
         "   Too long. Shorten.",
@@ -84,10 +84,10 @@ describe("formatEmailReview", () => {
     expect(stripPrintedNumbers("a\n42 samples", { start: 9, end: 10 })).toBe("a\n42 samples");
   });
 
-  test("multi-digit numbering keeps bodies aligned; empty review gives empty text", () => {
+  test("multi-line comments hang under the field; empty review gives empty text", () => {
     const many = new Map<number, string>(Array.from({ length: 10 }, (_, i) => [i + 1, `page ${i + 1}\nmore`] as [number, string]));
     const out = formatEmailReview(many);
-    expect(out).toContain("10. p. 10: page 10\n    more\n");
+    expect(out).toContain("10. p. 10: page 10\n           more\n");
     expect(formatEmailReview(new Map())).toBe("");
   });
 });

@@ -1,6 +1,7 @@
 // Settings JSON (localStorage `pdf-reviewer:settings`, §12.2): pure parse / merge / migrate helpers (no DOM).
 // Other modules write their own keys into the same object (lang in app/i18n.ts, prettyEditor), so every
 // write is a read-modify-write that keeps keys it does not know.
+import { DEFAULT_EMAIL_FORMAT, normalizeEmailFormat, type EmailFormat } from "@pdf-reviewer/core";
 
 export const SETTINGS_KEY = "pdf-reviewer:settings";
 /** Pre-settings-store key of the Notes "Mono" toggle; migrated into `monospace`. */
@@ -56,6 +57,10 @@ export interface Settings {
   uiStyle: UiStyle;
   pdfScroll: PdfScrollMode;
   pdfSpread: PdfSpreadMode;
+  /** Email version (notes/emailView.tsx): user-defined format, printed line numbers on, long quotes shortened. */
+  emailFormat: EmailFormat;
+  emailPrinted: boolean;
+  emailShorten: boolean;
 }
 
 export const FONT_SCALES = [0.9, 1, 1.15, 1.3, 1.5] as const;
@@ -80,6 +85,9 @@ export const DEFAULT_SETTINGS: Settings = {
   uiStyle: "professional",
   pdfScroll: "continuous",
   pdfSpread: "none",
+  emailFormat: DEFAULT_EMAIL_FORMAT,
+  emailPrinted: true,
+  emailShorten: true,
 };
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -127,6 +135,9 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     uiStyle: normalizeUiStyle(raw.uiStyle, d.uiStyle),
     pdfScroll: (PDF_SCROLL_MODES as readonly unknown[]).includes(raw.pdfScroll) ? (raw.pdfScroll as PdfScrollMode) : d.pdfScroll,
     pdfSpread: (PDF_SPREAD_MODES as readonly unknown[]).includes(raw.pdfSpread) ? (raw.pdfSpread as PdfSpreadMode) : d.pdfSpread,
+    emailFormat: normalizeEmailFormat(raw.emailFormat),
+    emailPrinted: bool(raw.emailPrinted, d.emailPrinted),
+    emailShorten: bool(raw.emailShorten, d.emailShorten),
   };
 }
 

@@ -3,7 +3,8 @@
 // no header, no history, no fences, and line numbers are the ones PRINTED in the PDF (LaTeX `lineno`), which
 // the author can see, never the app's own §4.4 numbers. Without printed numbers the quote alone locates the
 // comment.
-import { isBlankLine, parseNote, splitLines, trimBlankLines } from "./blocks";
+import { parseNote, splitLines, trimBlankLines } from "./blocks";
+import { DEFAULT_EMAIL_FORMAT, renderTemplate, type EmailFormat } from "./emailFormat";
 import { computeItemBoxes, isCjk, isTextItem } from "./lines";
 import type { AnyTextItem, LineRange, PageLines, PageNotes, QuoteHead, ViewportLike } from "./types";
 
@@ -209,6 +210,10 @@ export interface EmailOptions {
   showPrintedLines?: boolean;
   /** Shorten quotes longer than this many characters to "start … end" (0 = never). Default 160. */
   maxQuoteLength?: number;
+  /** Output format (default DEFAULT_EMAIL_FORMAT). */
+  format?: EmailFormat;
+  /** {file} {reviewer} {date}. */
+  context?: EmailContext;
 }
 
 const HANGUL_RE = /[ᄀ-ᇿ㄰-㆏ꥠ-꥿가-퟿]/;
@@ -264,10 +269,6 @@ export function stripPrintedNumbers(text: string, printed: LineRange): string {
     .join("\n");
 }
 
-function linesLabel(r: LineRange): string {
-  return r.end > r.start ? `ll. ${r.start}–${r.end}` : `l. ${r.start}`;
-}
-
 function areaLabel(area: [number, number, number, number]): string {
   const cy = (area[1] + area[3]) / 2;
   const cx = (area[0] + area[2]) / 2;
@@ -276,54 +277,85 @@ function areaLabel(area: [number, number, number, number]): string {
   return v === "middle" && !h ? "middle" : `${v}${h}`;
 }
 
-/** Indent every non-blank line of `text` (blank lines stay empty). */
-function indent(lines: string[], pad: string): string[] {
-  return lines.map((l) => (isBlankLine(l) ? "" : pad + l));
+/** Context fields for the header / footer (and available in every template). */
+export interface EmailContext {
+  file?: string;
+  reviewer?: string;
+  /** e.g. "2026-12-01". */
+  date?: string;
 }
 
 /**
- * The whole review as plain text for an email (pages ascending, notes in order):
+ * The whole review as plain text for an email, in a user-defined format (emailFormat.ts; default:
  *
  *     1. p. 3, l. 12: "quoted text"
  *        comment
  *
  *     2. p. 3: page comment (text before the first quote)
  *
- * Location is the physical PDF page (1-based), the printed line number(s) when `printedLines` returns one, and
- * the quote flattened to one line. Comment bodies are kept as written. Fixed English labels (`p.`, `l.`, `ll.`),
- * independent of the UI language, like the review file. Ends with a single LF; "" when there are no notes.
+ * ). Pages ascending, notes in order. Fields per comment: {n} running number, {page} physical PDF page (1-based),
+ * {lines} the printed line label (lineSingle / lineRange with {start} {end}) when `printedLines` finds one and
+ * `showPrintedLines` is on, {quote} the quote flattened to one line, {comment} the comment as written, {area} the
+ * rough position of a marked area without text ("top right"). Header / footer get {file} {reviewer} {date}
+ * {count}. Ends with a single LF; "" when there are no notes.
  */
 export function formatEmailReview(notes: PageNotes, opts: EmailOptions = {}): string {
+  const fmt = opts.format ?? DEFAULT_EMAIL_FORMAT;
   const maxQuote = opts.maxQuoteLength ?? 160;
-  const items: string[][] = [];
+  const ctx = { file: opts.context?.file ?? "", reviewer: opts.context?.reviewer ?? "", date: opts.context?.date ?? "" };
+  const empty = { n: "", page: "", lines: "", start: "", end: "", quote: "", comment: "", area: "", count: "" };
+
+  type Item = { tpl: string; vars: Record<string, string> };
+  const items: Item[] = [];
   for (const page of [...notes.keys()].sort((a, b) => a - b)) {
     const note = notes.get(page) ?? "";
     if (!note.trim()) continue;
     const st = parseNote(note);
     if (st.pageComment) {
-      const body = splitLines(st.pageComment);
-      items.push([`p. ${page}: ${body[0]}`, ...body.slice(1)]);
+      items.push({ tpl: fmt.pageItem, vars: { ...empty, ...ctx, page: String(page), comment: st.pageComment } });
     }
     for (const c of st.comments) {
       const head = c.quote.head;
       const text = c.quote.fence.content;
       const printed = head.line && text.trim() ? opts.printedLines?.(page, head, text) ?? null : null;
       const quote = shortenQuote(flattenQuote(printed ? stripPrintedNumbers(text, printed) : text), maxQuote);
-      let loc = `p. ${page}`;
-      if (printed && opts.showPrintedLines !== false) loc += `, ${linesLabel(printed)}`;
-      else if (!quote && head.area) loc += `, marked area (${areaLabel(head.area)})`;
-      const first = quote ? `${loc}: "${quote}"` : loc;
-      const body = c.body ? trimBlankLines(splitLines(c.body)) : [];
-      items.push([first, ...body]);
+      const shown = printed && opts.showPrintedLines !== false ? printed : null;
+      const start = shown ? String(shown.start) : "";
+      const end = shown ? String(shown.end) : "";
+      const lines = shown
+        ? renderTemplate(shown.end > shown.start ? fmt.lineRange : fmt.lineSingle, { start, end }).join(" ")
+        : "";
+      const body = c.body ? trimBlankLines(splitLines(c.body)).join("\n") : "";
+      items.push({
+        tpl: fmt.quoteItem,
+        vars: {
+          ...empty,
+          ...ctx,
+          page: String(page),
+          lines,
+          start,
+          end,
+          quote,
+          comment: body,
+          area: !quote && head.area ? areaLabel(head.area) : "",
+        },
+      });
     }
   }
   if (!items.length) return "";
-  const out: string[] = [];
-  items.forEach((lines, k) => {
-    const num = `${k + 1}. `;
-    const pad = " ".repeat(num.length);
-    out.push(num + lines[0], ...indent(lines.slice(1), pad), "");
+
+  const count = String(items.length);
+  const blocks: string[][] = items.map((it, k) => trimBlankLines(renderTemplate(it.tpl, { ...it.vars, n: String(k + 1), count })));
+  const body: string[] = [];
+  blocks.forEach((b, k) => {
+    if (k > 0 && fmt.blankLineBetween) body.push("");
+    body.push(...b);
   });
-  out.pop();
-  return out.join("\n") + "\n";
+  const frameVars = { ...empty, ...ctx, count };
+  const parts = [
+    trimBlankLines(renderTemplate(fmt.header, frameVars)),
+    body,
+    trimBlankLines(renderTemplate(fmt.footer, frameVars)),
+  ].filter((p) => p.length > 0);
+  return parts.map((p) => p.join("\n")).join("\n\n") + "\n";
 }
