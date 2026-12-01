@@ -1,5 +1,6 @@
 // About dialog (§1, §7.1, §12.2, §12.7): name, version, license, notices, privacy, shared-origin and store notes.
 import { LANGS, lang, setLang, t, type Lang } from "../app/i18n";
+import { BrandMark } from "../app/BrandMark";
 import { Icon } from "../app/Icon";
 import { openDialog } from "../notes/dialog";
 import { electronShell } from "../platform/electron";
@@ -64,9 +65,7 @@ export function openAbout(): Promise<null | true> {
       <>
         <div class="dlg-body about">
           <div class="about-hero">
-            <span class="brand-mark brand-mark--lg" aria-hidden="true">
-              <Icon name="quote" />
-            </span>
+            <BrandMark large />
             <div>
               <p class="about-name">PDF Reviewer</p>
               <p class="about-ver">

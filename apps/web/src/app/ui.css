@@ -133,11 +133,10 @@ h1, h2, h3 { line-height: var(--lh-tight); }
 
 /* Brand (app name in the empty-state bar). */
 .brand { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0 var(--space-1); font-size: var(--fs-md); font-weight: var(--fw-semibold); letter-spacing: 0.01em; color: var(--toolbar-fg); }
-.brand-mark {
-  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm);
-  background: var(--accent); color: var(--accent-fg);
-}
-.brand-mark .icon { width: 14px; height: 14px; stroke-width: 2; }
+/* Logo (BrandMark.tsx): tile and quote follow the accent; the page stays white in every theme. */
+.brand-mark { display: block; flex: none; width: 22px; height: 22px; }
+.brand-mark-tile, .brand-mark-quote { fill: var(--accent); }
+.brand-mark-fold { fill: color-mix(in srgb, var(--accent) 30%, #ffffff); }
 
 /* ---- Form fields on surfaces --------------------------------------------------------------------- */
 .field {

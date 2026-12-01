@@ -8,6 +8,7 @@
 import type { HTMLAttributes } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../app/i18n";
+import { BrandMark } from "../app/BrandMark";
 import { Icon } from "../app/Icon";
 import { isPhone } from "../mobile/device";
 import { isMac } from "../notes/keys";
@@ -413,9 +414,7 @@ function DesktopMenuBar({ compact }: { compact: boolean }) {
   return (
     <header ref={rootRef} class={compact ? "menubar menubar--compact" : "menubar"} onKeyDown={onKeyDown} onFocusOut={onFocusOut} data-testid="menubar">
       <span class="menubar-brand" title="PDF Reviewer">
-        <span class="brand-mark" aria-hidden="true">
-          <Icon name="quote" />
-        </span>
+        <BrandMark />
         {!compact && <span class="menubar-brand-name">PDF Reviewer</span>}
       </span>
       <div class="menubar-menus" role="menubar" aria-label={t("menu.bar", "Application menu")}>
@@ -623,9 +622,7 @@ function PhoneMenu() {
         {attention && <span class="menu-dot" aria-hidden="true" />}
       </button>
       <span class="menubar-brand">
-        <span class="brand-mark" aria-hidden="true">
-          <Icon name="quote" />
-        </span>
+        <BrandMark />
         <span class="menubar-brand-name">PDF Reviewer</span>
       </span>
       <MenubarUpdateButton short />

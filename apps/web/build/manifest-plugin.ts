@@ -41,7 +41,8 @@ export function manifestPlugin(base: string): Plugin {
     transformIndexHtml() {
       return [
         { tag: "link", attrs: { rel: "manifest", href: `${b}manifest.webmanifest` }, injectTo: "head" },
-        { tag: "link", attrs: { rel: "icon", type: "image/png", href: `${b}icons/favicon-64.png` }, injectTo: "head" },
+        { tag: "link", attrs: { rel: "icon", type: "image/png", sizes: "64x64", href: `${b}icons/favicon-64.png` }, injectTo: "head" },
+        { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: `${b}icons/favicon.svg` }, injectTo: "head" },
         { tag: "link", attrs: { rel: "apple-touch-icon", href: `${b}icons/apple-touch-icon.png` }, injectTo: "head" },
         { tag: "meta", attrs: { name: "mobile-web-app-capable", content: "yes" }, injectTo: "head" },
         { tag: "meta", attrs: { name: "apple-mobile-web-app-capable", content: "yes" }, injectTo: "head" },

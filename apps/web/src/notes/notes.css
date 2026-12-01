@@ -115,8 +115,7 @@
 }
 
 /* ---- About dialog ---- */
-.brand-mark--lg { width: 44px; height: 44px; border-radius: var(--radius-lg); }
-.brand-mark--lg .icon { width: 24px; height: 24px; }
+.brand-mark--lg { width: 44px; height: 44px; }
 .about-hero { display: flex; align-items: center; gap: var(--space-3); padding-bottom: var(--space-3); margin-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
 .about-hero p { margin: 0; }
 .about-name { font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }

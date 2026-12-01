@@ -31,7 +31,6 @@
   white-space: nowrap;
 }
 .menubar-brand .brand-mark { width: 18px; height: 18px; }
-.menubar-brand .brand-mark .icon { width: 12px; height: 12px; }
 .menubar--compact .menubar-brand { margin-right: var(--space-1); }
 .menubar-menus { display: flex; align-items: center; height: 100%; min-width: 0; }
 .menubar-item {
