@@ -76,10 +76,10 @@ export class PdfViewerController {
   private wheelLocked = false;
   private wheelNatural = false;
   private wheelQuiet: ReturnType<typeof setTimeout> | null = null;
-  /** Where the primary pointer went down in the PDF (to tell a click from a drag / text selection). */
-  private downAt: { x: number; y: number } | null = null;
-  /** Page the user clicked to pick it for the notes; scroll-follow keeps it while it stays in view (§6). */
-  private clickedPage: number | null = null;
+  /** Where (and on which page) the primary pointer went down in the PDF, to tell a click from a drag. */
+  private downAt: { x: number; y: number; page: number } | null = null;
+  /** Page picked in the PDF (click, text selection, quote, area quote); scroll-follow keeps it while in view (§6). */
+  private pickedPage: number | null = null;
   /** Per-page DOM decorators (recall highlights / margin markers, §8.1); re-run after every page render. */
   readonly pageDecorators = new Set<(pageDiv: HTMLDivElement, page: number) => void>();
 
@@ -182,39 +182,48 @@ export class PdfViewerController {
     const onWheel = (e: WheelEvent) => this.onWheel(e);
     this.container.addEventListener("wheel", onWheel, { passive: false });
     this.disposers.push(() => this.container.removeEventListener("wheel", onWheel));
-    const onDown = (e: PointerEvent) => {
-      this.downAt = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
-    };
-    const onClick = (e: MouseEvent) => this.onPageClick(e);
+    const onDown = (e: PointerEvent) => this.onPagePointerDown(e);
+    const onUp = (e: PointerEvent) => this.onPagePointerUp(e);
+    const onCancel = () => (this.downAt = null);
     this.container.addEventListener("pointerdown", onDown);
-    this.container.addEventListener("click", onClick);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
     this.disposers.push(() => {
       this.container.removeEventListener("pointerdown", onDown);
-      this.container.removeEventListener("click", onClick);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
     });
   }
 
-  /**
-   * A plain click on a page (not a drag, text selection or link) makes it the notes page (§6): the right page of a
-   * spread, or another page in view while scrolling continuously. The PDF does not move.
-   */
-  private onPageClick(e: MouseEvent): void {
-    const down = this.downAt;
+  private onPagePointerDown(e: PointerEvent): void {
     this.downAt = null;
-    if (!down || e.defaultPrevented || !this.ready.peek()) return;
-    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP_PX) return;
+    if (!e.isPrimary || e.button !== 0) return;
     const target = e.target instanceof Element ? e.target : null;
+    // Links, marker buttons and the scrollbar (the container itself) never pick a page.
     if (!target || target.closest("a, button, input, select, textarea, [contenteditable]")) return;
-    const sel = getSelection();
-    if (sel && !sel.isCollapsed && sel.anchorNode && this.container.contains(sel.anchorNode)) return;
     const pageEl = target.closest<HTMLElement>(".page[data-page-number]");
     if (!pageEl || !this.viewerEl.contains(pageEl)) return;
     const page = Number(pageEl.dataset.pageNumber);
-    if (!Number.isInteger(page) || page < 1) return;
-    this.clickedPage = page;
+    if (Number.isInteger(page) && page >= 1) this.downAt = { x: e.clientX, y: e.clientY, page };
+  }
+
+  /**
+   * A click on a page, or a text selection dragged from it, makes that page the notes page (§6): the right page of
+   * a spread, or another page in view while scrolling continuously. The PDF does not move.
+   */
+  private onPagePointerUp(e: PointerEvent): void {
+    const down = this.downAt;
+    this.downAt = null;
+    if (!down || !e.isPrimary || !this.ready.peek()) return;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP_PX) {
+      // A drag counts only when it selected text in the PDF (not, say, a touch pan that was not cancelled).
+      const sel = getSelection();
+      if (!sel || sel.isCollapsed || !sel.anchorNode || !this.container.contains(sel.anchorNode)) return;
+    }
+    this.pickedPage = down.page;
     pdfViewingPage.value = null;
     // "pdf-scroll": the PDF itself never scrolls for a page it already shows.
-    setCurrentPage(page, "pdf-scroll");
+    setCurrentPage(down.page, "pdf-scroll");
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -315,6 +324,8 @@ export class PdfViewerController {
         if (source === "pdf-scroll") return;
         const center = this.centerPage();
         if (source === "quote") {
+          // A quoted page (text or area) is picked like a clicked one: it stays the notes page while in view.
+          this.pickedPage = page;
           if (!this.isPageVisible(page)) this.scrollToPage(page);
         } else if (this.rowStart(center) !== this.rowStart(page)) {
           this.scrollToPage(page);
@@ -520,9 +531,9 @@ export class PdfViewerController {
     // Notes may sit on the right page of the spread the PDF shows: that is the same position.
     const shared = currentPage.peek().page;
     if (this.rowStart(p) === this.rowStart(shared)) p = shared;
-    // A clicked page stays the notes page while it is still in view; once it scrolls out, the center page wins.
-    if (this.clickedPage !== null && (this.clickedPage !== shared || !this.isPageVisible(this.clickedPage))) this.clickedPage = null;
-    if (this.clickedPage !== null) p = this.clickedPage;
+    // A picked page stays the notes page while it is still in view; once it scrolls out, the center page wins.
+    if (this.pickedPage !== null && (this.pickedPage !== shared || !this.isPageVisible(this.pickedPage))) this.pickedPage = null;
+    if (this.pickedPage !== null) p = this.pickedPage;
     if (notesEditorFocused.peek()) {
       pdfViewingPage.value = p === currentPage.peek().page ? null : p;
     } else {

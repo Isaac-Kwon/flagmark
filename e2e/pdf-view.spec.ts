@@ -221,6 +221,44 @@ test.describe("two-page spreads", () => {
     await expect(pdfPageInput(page)).toHaveValue("5");
   });
 
+  test("Two pages: dragging a text selection or an area on the right page picks it for the notes", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openFixture(page, "ko-xelatex.pdf");
+    await setSpread(page, "odd");
+    await expect.poll(async () => (await rects(page, 2))?.left ?? 0).toBeGreaterThan(0);
+    await expect(notesPageLabel(page)).toHaveText(/^1p/);
+
+    // Text drag on page 2 (a real mouse drag, no Quote yet).
+    const span = await page.evaluate(() => {
+      for (const s of document.querySelectorAll<HTMLElement>('.pdfViewer .page[data-page-number="2"] .textLayer [data-pr-item]')) {
+        const r = s.getBoundingClientRect();
+        if (r.width > 60 && r.top > 120 && r.bottom < innerHeight - 40) return { l: r.left, r: r.right, y: (r.top + r.bottom) / 2 };
+      }
+      return null;
+    });
+    expect(span).not.toBeNull();
+    await page.mouse.move(span!.l + 2, span!.y);
+    await page.mouse.down();
+    await page.mouse.move(span!.r - 2, span!.y, { steps: 5 });
+    await page.mouse.up();
+    await expect(notesPageLabel(page)).toHaveText(/^2p/);
+
+    // Back to page 1 by a click, then an area box on page 2: quoted into page 2's notes.
+    const r1 = (await rects(page, 1))!;
+    await page.mouse.click((r1.left + r1.right) / 2, Math.min(r1.bottom - 20, 300));
+    await expect(notesPageLabel(page)).toHaveText(/^1p/);
+    await page.getByTestId("area-mode").click();
+    await expect(page.getByTestId("area-mode")).toHaveAttribute("aria-pressed", "true");
+    const r2 = (await rects(page, 2))!;
+    const [x0, y0] = [r2.left + 40, Math.max(r2.top, 0) + 160];
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    await page.mouse.move(x0 + 120, y0 + 60, { steps: 5 });
+    await page.mouse.up();
+    await expect(notesPageLabel(page)).toHaveText(/^2p/);
+    await expect(page.locator("textarea.notes-editor")).toHaveValue(/area \d+,\d+,\d+,\d+\n```/);
+  });
+
   test("Two pages with a separate cover: 1 alone, then 2-3; page + spread together", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openFixture(page, "ko-xelatex.pdf");
