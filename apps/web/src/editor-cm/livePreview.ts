@@ -94,7 +94,9 @@ export function computeLivePreview(text: string, selections: SelRange[]): LivePr
     const b = lineAt(starts, s.to);
     for (let l = a; l <= b; l++) raw.add(l);
   }
-  for (const c of allCards) for (let l = c.headLine; l <= c.endLine; l++) raw.add(l);
+  const allCardLines = new Set<number>();
+  for (const c of allCards) for (let l = c.headLine; l <= c.endLine; l++) allCardLines.add(l);
+  for (const l of allCardLines) raw.add(l);
   const rawSpan = (from: number, to: number) => {
     const a = lineAt(starts, from);
     const b = lineAt(starts, Math.max(from, to - 1));
@@ -141,7 +143,26 @@ export function computeLivePreview(text: string, selections: SelRange[]): LivePr
         else inline.push({ type: "mark", from: n.from, to: n.to, cls: "cm-md-olmark" });
         return false;
       }
-      if (name === "FencedCode" || name === "CodeBlock" || name === "HTMLBlock" || name === "CommentBlock") return false;
+      if (name === "FencedCode" || name === "CodeBlock") {
+        // Plain code blocks (not quote fences, which are cards) render as a code view: every line gets the
+        // code background; for fenced blocks the ``` markers are hidden unless a selection touches the block
+        // (then the raw fences stay visible for editing) and the info string shows as a small label.
+        const a = lineAt(starts, n.from);
+        const b = lineAt(starts, Math.max(n.from, n.to - 1));
+        for (let l = a; l <= b; l++) if (allCardLines.has(l)) return false;
+        for (let l = a; l <= b; l++) {
+          const pos = l === a ? " cm-md-codeblock-first" : "";
+          const last = l === b ? " cm-md-codeblock-last" : "";
+          inline.push({ type: "line", at: starts[l], cls: `cm-md-codeblock${pos}${last}` });
+        }
+        if (name === "FencedCode" && !selections.some((s) => touches(s, n.from, n.to))) {
+          for (const m of n.node.getChildren("CodeMark")) if (m.to > m.from) inline.push({ type: "hide", from: m.from, to: m.to });
+          for (const info of n.node.getChildren("CodeInfo"))
+            if (info.to > info.from) inline.push({ type: "mark", from: info.from, to: info.to, cls: "cm-md-codeinfo" });
+        }
+        return false;
+      }
+      if (name === "HTMLBlock" || name === "CommentBlock") return false;
       return true;
     },
   });

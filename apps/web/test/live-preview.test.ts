@@ -85,12 +85,43 @@ describe("computeLivePreview", () => {
   it("never decorates inside fences or quote blocks", () => {
     const text = "line 1\n```\n**not bold** # x\n```\n\n```\n*no*\n```";
     const lp = computeLivePreview(text, []);
-    expect(lp.inline).toEqual([]);
+    // No Markdown styling inside fences; the plain fence only gets the code-view decorations.
+    const codeView = (s: (typeof lp.inline)[number]) =>
+      (s.type === "line" && s.cls.startsWith("cm-md-codeblock")) || (s.type === "hide" && text.slice(s.from, s.to) === "```");
+    expect(lp.inline.filter((s) => !codeView(s))).toEqual([]);
+    expect(lp.inline.filter((s) => s.type === "line")).toHaveLength(3);
     expect(lp.cards).toHaveLength(1);
   });
 
   it("closing ATX sequence is hidden with its leading space", () => {
     const lp = computeLivePreview("## Head ##\n", []);
     expect(lp.inline.filter((s) => s.type === "hide").map((s) => "## Head ##".slice((s as { from: number }).from, (s as { to: number }).to))).toEqual(["## ", " ##"]);
+  });
+
+
+  it("plain fenced code renders as a code view; quote fences stay cards", () => {
+    const F = "`".repeat(3);
+    const text = ["Intro", "", F + "ts", "const a = 1;", F, "", "line 3", F, "quoted", F, ""].join("\n");
+    const lp = computeLivePreview(text, []);
+    const lines = lp.inline.filter((s) => s.type === "line").map((s) => (s as { cls: string }).cls);
+    expect(lines).toEqual([
+      "cm-md-codeblock cm-md-codeblock-first",
+      "cm-md-codeblock",
+      "cm-md-codeblock cm-md-codeblock-last",
+    ]);
+    const hidden = lp.inline
+      .filter((s) => s.type === "hide")
+      .map((s) => text.slice((s as { from: number }).from, (s as { to: number }).to));
+    expect(hidden).toEqual([F, F]);
+    expect(lp.inline.some((s) => s.type === "mark" && (s as { cls: string }).cls === "cm-md-codeinfo")).toBe(true);
+    expect(lp.cards).toHaveLength(1);
+  });
+
+  it("fences stay visible while the cursor is inside the code block", () => {
+    const F = "`".repeat(3);
+    const text = [F, "x", F, ""].join("\n");
+    const lp = computeLivePreview(text, [{ from: 5, to: 5 }]);
+    expect(lp.inline.filter((s) => s.type === "hide")).toEqual([]);
+    expect(lp.inline.filter((s) => s.type === "line")).toHaveLength(3);
   });
 });

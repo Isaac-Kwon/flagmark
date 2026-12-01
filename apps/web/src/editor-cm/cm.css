@@ -28,6 +28,14 @@
   font-family: var(--font-mono); font-size: 0.9em; padding: 0.05em 0.35em; border-radius: var(--radius-sm);
   background: var(--surface-3); border: 1px solid var(--border);
 }
+/* Plain fenced / indented code blocks (not quote fences, which render as cards): a code view. */
+.notes-cm .cm-md-codeblock {
+  font-family: var(--font-mono); font-size: 0.9em; background: var(--surface-3);
+  border-left: 1px solid var(--border); border-right: 1px solid var(--border); margin: 0 var(--space-4); padding-inline: var(--space-3);
+}
+.notes-cm .cm-md-codeblock-first { border-top: 1px solid var(--border); border-top-left-radius: var(--radius-sm); border-top-right-radius: var(--radius-sm); }
+.notes-cm .cm-md-codeblock-last { border-bottom: 1px solid var(--border); border-bottom-left-radius: var(--radius-sm); border-bottom-right-radius: var(--radius-sm); }
+.notes-cm .cm-md-codeinfo { font-family: var(--font-ui); font-size: var(--fs-xs, 0.75em); color: var(--text-muted); text-transform: lowercase; }
 .notes-cm .cm-md-bullet { display: inline-block; min-width: 0.9em; color: var(--text-muted); }
 .notes-cm .cm-md-olmark { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
