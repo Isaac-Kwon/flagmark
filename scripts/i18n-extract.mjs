@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const srcDir = join(root, "apps/web/src");
 const i18nDir = join(srcDir, "i18n");
-const LANGS = ["ko", "ja", "de", "fr", "it", "es", "pt"];
+const LANGS = ["ko", "ja", "zh", "de", "fr", "it", "es", "pt"];
 const check = process.argv.includes("--check");
 
 function* walk(dir) {
