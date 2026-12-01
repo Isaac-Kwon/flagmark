@@ -92,6 +92,31 @@
 .menubar-update:focus-visible { outline: 2px solid var(--menubar-focus); outline-offset: 1px; }
 .menubar--phone .menubar-update { height: calc(var(--menubar-h) - 6px); max-width: 50%; }
 
+/* "Recent documents" (a document is open): the rightmost item; the update button, when shown, sits just left of
+   it and takes the auto margin. Same tab order rule as the update button. */
+.menubar-recent {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  max-width: 30%;
+  height: calc(var(--menubar-h) - 8px);
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--menubar-border);
+  border-radius: var(--menu-radius);
+  background: transparent;
+  color: var(--menubar-fg);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.menubar-update + .menubar-recent { margin-left: 0; }
+.menubar-recent > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.menubar-recent:hover { background: var(--menubar-hover-bg); }
+.menubar-recent:focus { outline: none; }
+.menubar-recent:focus-visible { outline: 2px solid var(--menubar-focus); outline-offset: 1px; }
+.menubar--phone .menubar-recent { height: calc(var(--menubar-h) - 6px); }
+
 /* ---- Dropdowns and submenus ----------------------------------------------------------------------------- */
 .menu {
   position: fixed;

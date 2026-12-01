@@ -45,7 +45,10 @@ test("the recent-documents button lists stored documents; picking one replaces t
   await expect(editor(page)).toHaveValue("");
   await editor(page).fill("note on B");
 
-  await page.getByTestId("recent-docs").click();
+  // A text button at the right end of the menubar (not in the PDF toolbar).
+  const recentBtn = page.getByTestId("menubar").getByTestId("recent-docs");
+  await expect(recentBtn).toHaveText("Recent documents");
+  await recentBtn.click();
   const dlg = page.getByRole("dialog", { name: "Recent documents" });
   await expect(dlg).toBeVisible();
   await expect(dlg.getByTestId("recent-item")).toHaveCount(2);

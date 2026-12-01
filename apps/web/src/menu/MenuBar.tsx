@@ -13,6 +13,9 @@ import { isPhone } from "../mobile/device";
 import { isMac } from "../notes/keys";
 import { isEditable } from "../pdf/keys";
 import { MenubarUpdateButton, UpdateModalHost, updateAttention } from "../pwa/UpdateButton";
+import { doc } from "../app/state";
+import { openRecentDialog } from "../recent/RecentList";
+import { isStateOwner } from "../session/role";
 import { MENU, edgeIndex, matchByChar, menuRegistry, stepIndex, type ResolvedEntry } from "./registry";
 import "./core";
 import "./appCommands";
@@ -492,8 +495,30 @@ function DesktopMenuBar({ compact }: { compact: boolean }) {
         </div>
       ))}
       <MenubarUpdateButton />
+      <MenubarRecentButton />
       <UpdateModalHost />
     </header>
+  );
+}
+
+/**
+ * "Recent documents" at the right end of the bar (the update button, when shown, sits just left of it). Only in
+ * the window that owns the session and only while a document is open: the open screen lists them inline.
+ */
+function MenubarRecentButton() {
+  if (!isStateOwner() || !doc.value) return null;
+  const label = t("recent.title", "Recent documents");
+  return (
+    <button
+      type="button"
+      class="menubar-recent"
+      data-testid="recent-docs"
+      title={label}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => void openRecentDialog()}
+    >
+      <span>{label}</span>
+    </button>
   );
 }
 
@@ -604,6 +629,7 @@ function PhoneMenu() {
         <span class="menubar-brand-name">PDF Reviewer</span>
       </span>
       <MenubarUpdateButton short />
+      <MenubarRecentButton />
       {open && (
         <>
           <div class="menu-sheet-backdrop" onClick={close} />
