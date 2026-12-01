@@ -1,0 +1,146 @@
+name: Release shell (Electron)
+
+# Shell release flow (spec §12.6 "셸 릴리스: 태그 v*"). Only tags `v<semver>` create a GitHub Release in this
+# repository: electron-updater reads the latest Release, so web (`web-v*`) and package (`merge-v*`, `sty-v*`)
+# tags must never produce one. The `v*` pattern does not match those prefixed tags.
+#
+# 1. build (windows, macos, ubuntu): web app -> embedded web layer -> `electron-builder --publish never`,
+#    installers uploaded as workflow artifacts. macOS builds arm64 + x64 in ONE job (one latest-mac.yml).
+# 2. release (single job): creates the Release `v…` and uploads installers, blockmaps and latest*.yml.
+#
+# Code signing runs inside the build jobs only when the secrets exist; otherwise the installers are unsigned and
+# the release notes say so (apps/electron/README.md "Signing").
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-shell-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: startsWith(github.ref_name, 'v')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+          - os: ubuntu-latest
+            target: --linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check tag matches apps/electron/package.json
+        shell: bash
+        run: |
+          v=$(node -p "require('./apps/electron/package.json').version")
+          if [ "v$v" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match apps/electron/package.json version $v"
+            exit 1
+          fi
+      - run: npm ci
+      # The embedded web layer: the web app as of this tag, built exactly like the Pages release.
+      - name: Build web app
+        run: npm run build
+        env:
+          BASE_PATH: /pdf-reviewer/
+          WEB_SIGNING_KEY: ${{ secrets.WEB_SIGNING_KEY }}
+      - name: Build shell (main, preload, embedded web layer)
+        run: node apps/electron/scripts/build.mjs
+        env:
+          # Optional override of the web layer host (repository variable); default: the GitHub Pages site.
+          WEB_UPDATE_URL: ${{ vars.WEB_UPDATE_URL }}
+          # electron-updater cannot update an unsigned mac app: tells the shell to offer the download page.
+          PDF_REVIEWER_MAC_SIGNED: ${{ secrets.MAC_CSC_LINK != '' && '1' || '0' }}
+      - name: Package installers
+        working-directory: apps/electron
+        run: npx electron-builder --config electron-builder.config.cjs --publish never ${{ matrix.target }}
+        env:
+          # Each signing path is skipped when its secrets are empty (see electron-builder.config.cjs).
+          # Windows: Azure Trusted Signing (a certificate file in a secret no longer works since 2023, §12.4).
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          AZURE_SIGNING_PUBLISHER: ${{ secrets.AZURE_SIGNING_PUBLISHER }}
+          # macOS: Developer ID certificate (base64 .p12) + notarization.
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.MAC_CSC_LINK != '' && 'true' || 'false' }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # electron-builder must not publish from here (the release job does).
+          GH_TOKEN: ""
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shell-${{ runner.os }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            apps/electron/release/*.exe
+            apps/electron/release/*.dmg
+            apps/electron/release/*.zip
+            apps/electron/release/*.AppImage
+            apps/electron/release/*.blockmap
+            apps/electron/release/latest*.yml
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          pattern: shell-*
+          merge-multiple: true
+      - name: Release notes
+        env:
+          WIN_SIGNED: ${{ secrets.AZURE_CLIENT_ID != '' }}
+          MAC_SIGNED: ${{ secrets.MAC_CSC_LINK != '' }}
+        run: |
+          {
+            echo "PDF Reviewer desktop app ${GITHUB_REF_NAME}."
+            echo
+            echo "Windows: PDF-Reviewer-Setup-*.exe · macOS: *.dmg (Apple silicon: arm64, Intel: x64) · Linux: *.AppImage"
+            echo
+            echo "Notes taken in the web app (PWA) and in the desktop app are separate; use export/import to move them."
+            echo "웹 앱(PWA)과 데스크톱 앱의 메모는 서로 다른 저장소입니다. 옮길 때는 내보내기/가져오기를 쓰세요."
+            if [ "$WIN_SIGNED" != "true" ]; then
+              echo
+              echo "> **Warning:** the Windows installer is not code-signed; SmartScreen may warn before running it."
+              echo "> **경고:** Windows 설치본은 코드 서명되지 않았습니다. SmartScreen 경고가 나올 수 있습니다."
+            fi
+            if [ "$MAC_SIGNED" != "true" ]; then
+              echo
+              echo "> **Warning:** the macOS app is not signed or notarized: open it with right-click > Open, and update it by downloading the new version (automatic updates need a signed app)."
+              echo "> **경고:** macOS 앱은 서명/공증되지 않았습니다. 우클릭 > 열기로 실행하고, 업데이트는 새 버전을 내려받아 설치하세요(자동 업데이트는 서명된 앱에서만 동작)."
+            fi
+          } > notes.md
+          ls -l out
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "PDF Reviewer ${GITHUB_REF_NAME}" \
+            --notes-file notes.md

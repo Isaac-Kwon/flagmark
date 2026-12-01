@@ -7,6 +7,6 @@ import { fileURLToPath } from "node:url";
 export default {
   root: dirname(fileURLToPath(import.meta.url)),
   test: {
-    include: ["packages/*/test/**/*.test.ts", "apps/web/test/**/*.test.ts"],
+    include: ["packages/*/test/**/*.test.ts", "apps/web/test/**/*.test.ts", "apps/electron/test/**/*.test.ts"],
   },
 };

@@ -6,9 +6,18 @@
   "license": "MIT",
   "description": "PDF Reviewer desktop app (Electron shell + embedded web layer)",
   "author": "Minjae Isaac Kwon",
+  "homepage": "https://github.com/Isaac-Kwon/pdf-reviewer",
   "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "electron .",
+    "pack": "electron-builder --config electron-builder.config.cjs --publish never --dir",
+    "dist": "electron-builder --config electron-builder.config.cjs --publish never",
+    "gen-key": "node scripts/gen-web-signing-key.mjs"
+  },
   "devDependencies": {
     "electron": "^45.5.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11"
   }
 }

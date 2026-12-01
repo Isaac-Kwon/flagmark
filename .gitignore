@@ -7,6 +7,8 @@ playwright-report/
 .DS_Store
 .vite/
 apps/web/public/pdfjs/
+# electron-builder output
+apps/electron/release/
 *.aux
 *.synctex.gz
 *.fls

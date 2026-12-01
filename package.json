@@ -16,7 +16,9 @@
     "test": "node scripts/vitest.mjs run",
     "test:watch": "node scripts/vitest.mjs",
     "e2e": "playwright test",
-    "typecheck": "tsc -p packages/core && tsc -p packages/merge && tsc -p apps/web --noEmit",
+    "build:electron": "node apps/electron/scripts/build.mjs",
+    "e2e:electron": "npm run build && node apps/electron/scripts/build.mjs && playwright test -c e2e-electron",
+    "typecheck": "tsc -p packages/core && tsc -p packages/merge && tsc -p apps/web --noEmit && tsc -p apps/electron",
     "lint": "npm run typecheck",
     "i18n:check": "node scripts/i18n-extract.mjs --check"
   },
