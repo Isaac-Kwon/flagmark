@@ -1,0 +1,161 @@
+/* PDF pane styles (§3). pdf.js viewer styles come from public/pdfjs/<ver>/web/pdf_viewer.css. */
+.prPdf {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--pane-bg);
+}
+.prPdf__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.prGroup { display: inline-flex; align-items: center; gap: 2px; }
+.prBtn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--pane-bg);
+  color: var(--fg);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+.prBtn:hover:not(:disabled) { border-color: var(--accent); }
+.prBtn:disabled { opacity: 0.45; cursor: default; }
+.prBtn[aria-pressed="true"], .prBtn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 18%, var(--pane-bg)); border-color: var(--accent); }
+.prBtn--primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.prBtn:focus-visible, .prSelect:focus-visible, .prPageInput:focus-visible, .prFindInput:focus-visible,
+.prQuoteBtn:focus-visible, .prOutline button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.prSelect, .prPageInput, .prFindInput {
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--pane-bg);
+  color: var(--fg);
+  font: inherit;
+  padding: 0 4px;
+}
+.prPageInput { width: 4.5em; text-align: right; }
+.prFindInput { width: 12em; }
+.prMuted { color: var(--muted); }
+.prFindCount { min-width: 4em; }
+.prSr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.prNote { color: var(--muted); font-size: 12px; font-style: italic; }
+
+.prPdf__body { flex: 1; min-height: 0; display: flex; }
+.prOutline {
+  width: 240px;
+  max-width: 45%;
+  flex: none;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  font-size: 13px;
+  padding: 4px 0;
+}
+.prOutline__list { list-style: none; margin: 0; padding: 0 0 0 10px; }
+.prOutline__nav > .prOutline__list { padding-left: 2px; }
+.prOutline__row { display: flex; align-items: flex-start; }
+.prOutline__twisty {
+  flex: none; width: 18px; height: 22px; border: none; background: none; color: var(--muted);
+  cursor: pointer; padding: 0; font-size: 11px;
+}
+.prOutline__title {
+  flex: 1; text-align: left; border: none; background: none; color: var(--fg);
+  cursor: pointer; padding: 3px 4px; font-size: 13px; border-radius: 3px;
+}
+.prOutline__title:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.prOutline__empty { color: var(--muted); padding: 8px; margin: 0; }
+
+.prPdf__wrap { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+/* pdf.js requires an absolutely positioned scroll container. */
+.prPdf__container {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: color-mix(in srgb, var(--fg) 8%, var(--bg));
+}
+.prPdf__container:focus { outline: none; }
+.prPdf__container:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.prPdf__overlay {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  padding: 24px; text-align: center; background: var(--pane-bg); color: var(--fg); z-index: 20;
+}
+.prPdf__overlay--error { color: #b91c1c; }
+.prPassword { display: flex; flex-direction: column; gap: 10px; min-width: 260px; text-align: left; }
+.prPassword label { display: flex; flex-direction: column; gap: 6px; }
+.prPassword input { height: 32px; font: inherit; padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; }
+.prPassword__buttons { display: flex; gap: 8px; }
+
+.prQuoteBtn {
+  position: absolute;
+  z-index: 15;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+}
+/* Touch: bottom-centered so it never overlaps the native (iOS) selection menu (§4.5). */
+.prQuoteBtn--fixed {
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  padding: 10px 24px;
+  font-size: 15px;
+}
+
+/* Line number overlay (§3): left margin of each rendered page, never intercepting selection. */
+.pdfViewer .page .prLineNums {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--total-scale-factor, 1) * 26px);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 3;
+}
+.pdfViewer .page .prLineNums > span {
+  position: absolute;
+  right: calc(var(--total-scale-factor, 1) * 4px);
+  display: flex;
+  align-items: center;
+  font: calc(var(--total-scale-factor, 1) * 6px) / 1 var(--font-ui);
+  min-height: 7px;
+  color: #c2410c;
+  opacity: 0.85;
+}
+
+/* Dot marker on pages with notes (§8). */
+.pdfViewer .page[data-pr-has-notes]::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--pane-bg);
+  z-index: 6;
+  pointer-events: none;
+}

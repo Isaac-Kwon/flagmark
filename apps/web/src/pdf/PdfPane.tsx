@@ -1,4 +1,454 @@
-// OWNER: pdf-pane agent.
+// PDF pane (§3): pdf.js viewer, toolbar (outline, zoom, page, find, line overlay), quote button,
+// page sync with Notes (§5/§6), dot markers for pages with notes (§8).
+import { useEffect, useRef, useState } from "preact/hooks";
+import { registerActions } from "../app/actions";
+import { t } from "../app/i18n";
+import { currentPage, doc, setCurrentPage } from "../app/state";
+import { getPageText } from "./lineCache";
+import { isEditable, isLetterKey } from "./keys";
+import { Outline } from "./Outline";
+import { isCoarsePointer, PdfOpenCancelled } from "./pdfjs";
+import { quoteSelection, textLayerSelectionRange } from "./quote";
+import { lineOverlayEnabled, PdfViewerController } from "./viewer";
+import "./pdf.css";
+
+if (import.meta.env.DEV) void import("./testHooks").then((m) => m.installTestHooks());
+
+const ZOOM_VALUES: { value: string; label: () => string }[] = [
+  { value: "page-width", label: () => t("pdf.zoom.pageWidth", "Fit width") },
+  { value: "page-fit", label: () => t("pdf.zoom.pageFit", "Fit page") },
+  { value: "auto", label: () => t("pdf.zoom.auto", "Automatic") },
+  ...[0.5, 0.75, 1, 1.25, 1.5, 2, 3].map((s) => ({ value: String(s), label: () => `${Math.round(s * 100)}%` })),
+];
+
+function errorMessage(e: unknown): string {
+  const name = (e as { name?: string })?.name;
+  if (name === "InvalidPDFException" || name === "FormatError") {
+    return t("pdf.error.invalid", "This file could not be opened: it is damaged or not a PDF.");
+  }
+  if (name === "PasswordException") return t("pdf.error.password", "Wrong password.");
+  return t("pdf.error.generic", "Could not open the PDF: {msg}", { msg: String((e as Error)?.message ?? e) });
+}
+
+interface QuoteButtonPos {
+  x: number;
+  y: number;
+}
+
 export function PdfPane() {
-  return <div>PDF pane</div>;
+  const d = doc.value;
+  if (!d) return null;
+  // Keyed by session so every opened document gets a fresh viewer DOM.
+  return <PdfPaneInner key={d.sessionId} sessionId={d.sessionId} />;
+}
+
+function PdfPaneInner({ sessionId }: { sessionId: string }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const findRef = useRef<HTMLInputElement>(null);
+  const pageInputRef = useRef<HTMLInputElement>(null);
+  const returnFocusRef = useRef<Element | null>(null);
+
+  const [ctrl, setCtrl] = useState<PdfViewerController | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [pw, setPw] = useState<{ incorrect: boolean; resolve: (v: string | null) => void } | null>(null);
+  const [pwValue, setPwValue] = useState("");
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState("");
+  const [pageDraft, setPageDraft] = useState<string | null>(null);
+  const [quotePos, setQuotePos] = useState<QuoteButtonPos | null>(null);
+  const [pageHasText, setPageHasText] = useState(true);
+  const coarse = isCoarsePointer();
+
+  // ---- load the document -----------------------------------------------------------------------
+  useEffect(() => {
+    const opened = doc.peek();
+    if (!opened) return;
+    const c = new PdfViewerController(containerRef.current!, viewerRef.current!);
+    setCtrl(c);
+    let alive = true;
+    (async () => {
+      try {
+        const data = new Uint8Array(await opened.blob.arrayBuffer());
+        const pdf = await c.open(data, opened.sha256, (incorrect) =>
+          new Promise<string | null>((resolve) => {
+            if (!alive) return resolve(null);
+            setPwValue("");
+            setPw({
+              incorrect,
+              resolve: (v) => {
+                setPw(null);
+                resolve(v);
+              },
+            });
+          }),
+        );
+        if (!pdf || !alive) return;
+        const cur = doc.peek();
+        if (cur && cur.sessionId === sessionId) doc.value = { ...cur, numPages: pdf.numPages };
+        setLoading(false);
+      } catch (e) {
+        if (!alive) return;
+        console.error("[pdf] open failed", e);
+        setError(
+          e instanceof PdfOpenCancelled
+            ? t("pdf.error.passwordCancelled", "This PDF is password protected. Opening was cancelled.")
+            : errorMessage(e),
+        );
+        setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+      c.destroy();
+    };
+  }, [sessionId]);
+
+  // ---- cross-pane actions ----------------------------------------------------------------------
+  useEffect(() => {
+    registerActions({
+      focusFind: () => {
+        findRef.current?.focus();
+        findRef.current?.select();
+      },
+      promptGotoPage: () => {
+        const el = pageInputRef.current;
+        if (!el) return;
+        if (document.activeElement !== el) returnFocusRef.current = document.activeElement;
+        el.focus();
+        el.select();
+      },
+    });
+  }, []);
+
+  // ---- "page has no text" note for the current pdf.js page ------------------------------------
+  const pdfPage = ctrl?.pageNumber.value ?? 1;
+  const ready = ctrl?.ready.value ?? false;
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    getPageText(pdfPage)
+      .then((pt) => live && setPageHasText(pt.hasText))
+      .catch(() => live && setPageHasText(true));
+    return () => {
+      live = false;
+    };
+  }, [pdfPage, ready]);
+
+  // ---- quote button placement & global keys ----------------------------------------------------
+  useEffect(() => {
+    const container = containerRef.current!;
+    let pointerDown = false;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const wrap = wrapRef.current;
+      const range = pointerDown ? null : textLayerSelectionRange(container);
+      if (!range || !wrap) return setQuotePos(null);
+      const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+      const w = wrap.getBoundingClientRect();
+      const last = rects[rects.length - 1] ?? range.getBoundingClientRect();
+      const x = Math.min(Math.max(last.right - w.left, 8), w.width - 90);
+      let y = last.bottom - w.top + 6;
+      if (y > w.height - 40) y = Math.max(last.top - w.top - 40, 8);
+      setQuotePos({ x, y });
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    const onDown = () => {
+      pointerDown = true;
+      setQuotePos(null);
+    };
+    const onUp = () => {
+      pointerDown = false;
+      schedule();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.ctrlKey || e.metaKey) return;
+      const quoteKey = e.altKey ? e.code === "KeyQ" : isLetterKey(e, "q");
+      if (quoteKey && !e.defaultPrevented) {
+        if (!e.altKey && isEditable(document.activeElement)) return;
+        if (!textLayerSelectionRange(container)) return;
+        e.preventDefault();
+        void quoteSelection(container);
+        return;
+      }
+      // Alt+G is bound globally by the app keyboard handler (notes/keyboardShortcuts.tsx), which
+      // calls actions.promptGotoPage registered below.
+    };
+    document.addEventListener("selectionchange", schedule);
+    container.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    container.addEventListener("scroll", schedule, { passive: true });
+    document.addEventListener("keydown", onKey);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      document.removeEventListener("selectionchange", schedule);
+      container.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      container.removeEventListener("scroll", schedule);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  // PageDown / PageUp while focus is inside the PDF pane (§6).
+  const onRootKeyDown = (e: KeyboardEvent) => {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== "PageDown" && e.key !== "PageUp") return;
+    if (e.target instanceof HTMLTextAreaElement) return;
+    e.preventDefault();
+    ctrl?.stepPage(e.key === "PageDown" ? 1 : -1);
+  };
+
+  // ---- toolbar handlers --------------------------------------------------------------------------
+  const commitPage = () => {
+    if (pageDraft === null) return;
+    const n = Number.parseInt(pageDraft, 10);
+    setPageDraft(null);
+    if (Number.isFinite(n) && ctrl) {
+      setCurrentPage(Math.max(1, Math.min(n, ctrl.numPages.value || n)), "pdf-nav");
+      // Already the shared page but scrolled elsewhere: still bring it into view.
+      if (ctrl.centerPage() !== currentPage.peek().page) ctrl.scrollToPage(currentPage.peek().page);
+    }
+  };
+  const restoreFocus = () => {
+    const el = returnFocusRef.current as HTMLElement | null;
+    returnFocusRef.current = null;
+    if (el && el.isConnected && typeof el.focus === "function") el.focus();
+  };
+
+  const numPages = ctrl?.numPages.value ?? 0;
+  const scale = ctrl?.scale.value ?? 1;
+  const preset = ctrl?.scalePreset.value ?? "page-width";
+  const zoomValue = preset || String(scale);
+  const zoomListed = ZOOM_VALUES.some((z) => z.value === zoomValue);
+  const outline = ctrl?.outline.value ?? null;
+  const findStatus = ctrl?.findStatus.value ?? "idle";
+  const findCount = ctrl?.findCount.value ?? { current: 0, total: 0 };
+  const overlayOn = lineOverlayEnabled.value;
+
+  let findLabel = "";
+  if (findQuery && findStatus === "notfound") findLabel = t("pdf.find.notFound", "Not found");
+  else if (findQuery && findCount.total > 0) findLabel = `${findCount.current} / ${findCount.total}`;
+
+  return (
+    <div class="prPdf" ref={rootRef} onKeyDown={onRootKeyDown}>
+      <div class="prPdf__toolbar" role="toolbar" aria-label={t("pdf.toolbar", "PDF tools")}>
+        <button
+          type="button"
+          class="prBtn"
+          aria-expanded={outlineOpen}
+          aria-controls="prOutlinePanel"
+          title={t("pdf.outline.toggle", "Outline")}
+          onClick={() => setOutlineOpen((o) => !o)}
+        >
+          ☰<span class="prSr">{t("pdf.outline.toggle", "Outline")}</span>
+        </button>
+
+        <span class="prGroup">
+          <button type="button" class="prBtn" title={t("pdf.zoom.out", "Zoom out")} aria-label={t("pdf.zoom.out", "Zoom out")} onClick={() => ctrl?.zoomOut()}>
+            −
+          </button>
+          <select
+            class="prSelect"
+            aria-label={t("pdf.zoom", "Zoom")}
+            value={zoomValue}
+            onChange={(e) => ctrl?.setScaleValue((e.currentTarget as HTMLSelectElement).value)}
+          >
+            {ZOOM_VALUES.map((z) => (
+              <option key={z.value} value={z.value}>
+                {z.label()}
+              </option>
+            ))}
+            {!zoomListed && <option value={zoomValue}>{`${Math.round(scale * 100)}%`}</option>}
+          </select>
+          <button type="button" class="prBtn" title={t("pdf.zoom.in", "Zoom in")} aria-label={t("pdf.zoom.in", "Zoom in")} onClick={() => ctrl?.zoomIn()}>
+            +
+          </button>
+        </span>
+
+        <span class="prGroup">
+          <input
+            ref={pageInputRef}
+            class="prPageInput"
+            type="text"
+            inputMode="numeric"
+            aria-label={t("pdf.page", "Page number")}
+            title={t("pdf.page.goto", "Go to page (Alt+G)")}
+            value={pageDraft ?? String(ctrl?.pageNumber.value ?? 1)}
+            onFocus={() => setPageDraft(String(ctrl?.pageNumber.value ?? 1))}
+            onInput={(e) => setPageDraft((e.currentTarget as HTMLInputElement).value)}
+            onBlur={() => setPageDraft(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitPage();
+                restoreFocus();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setPageDraft(null);
+                restoreFocus();
+              }
+            }}
+          />
+          <span class="prMuted">/ {numPages || "–"}</span>
+        </span>
+
+        <span class="prGroup prFind" role="search">
+          <input
+            ref={findRef}
+            class="prFindInput"
+            type="search"
+            placeholder={t("pdf.find.placeholder", "Find in PDF")}
+            aria-label={t("pdf.find", "Find in PDF")}
+            value={findQuery}
+            onInput={(e) => {
+              const q = (e.currentTarget as HTMLInputElement).value;
+              setFindQuery(q);
+              ctrl?.find(q);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                ctrl?.find(findQuery, { again: true, previous: e.shiftKey });
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setFindQuery("");
+                ctrl?.closeFind();
+              }
+            }}
+          />
+          <button
+            type="button"
+            class="prBtn"
+            aria-label={t("pdf.find.prev", "Previous match")}
+            title={t("pdf.find.prev", "Previous match")}
+            disabled={!findQuery}
+            onClick={() => ctrl?.find(findQuery, { again: true, previous: true })}
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            class="prBtn"
+            aria-label={t("pdf.find.next", "Next match")}
+            title={t("pdf.find.next", "Next match")}
+            disabled={!findQuery}
+            onClick={() => ctrl?.find(findQuery, { again: true })}
+          >
+            ▼
+          </button>
+          <span class="prMuted prFindCount" aria-live="polite">
+            {findLabel}
+          </span>
+        </span>
+
+        <button
+          type="button"
+          class="prBtn"
+          aria-pressed={overlayOn}
+          title={t("pdf.lineNumbers", "Line numbers")}
+          onClick={() => (lineOverlayEnabled.value = !overlayOn)}
+        >
+          #<span class="prSr">{t("pdf.lineNumbers", "Line numbers")}</span>
+        </button>
+
+        {/* The "PDF is viewing Np" badge (pdfViewingPage) is rendered by the Notes pane. */}
+        {ready && !pageHasText && (
+          <span class="prNote" role="note">
+            {t("pdf.noText", "This page has no text: page notes only")}
+          </span>
+        )}
+      </div>
+
+      <div class="prPdf__body">
+        {outlineOpen && (
+          <aside id="prOutlinePanel" class="prOutline" aria-label={t("pdf.outline", "Outline")}>
+            {outline === null ? (
+              <p class="prOutline__empty">{t("pdf.loading", "Loading…")}</p>
+            ) : (
+              <Outline nodes={outline} onSelect={(n) => ctrl?.goToOutline(n)} />
+            )}
+          </aside>
+        )}
+        <div class="prPdf__wrap" ref={wrapRef}>
+          <div
+            class="prPdf__container"
+            ref={containerRef}
+            tabIndex={0}
+            aria-label={t("pdf.document", "PDF document")}
+          >
+            <div class="pdfViewer" ref={viewerRef} />
+          </div>
+
+          {quotePos && (
+            <button
+              type="button"
+              class={coarse ? "prQuoteBtn prQuoteBtn--fixed" : "prQuoteBtn"}
+              style={coarse ? undefined : { left: `${quotePos.x}px`, top: `${quotePos.y}px` }}
+              title={t("pdf.quote.title", "Quote selection (Q)")}
+              // Keep the text selection when pressing the button.
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setQuotePos(null);
+                void quoteSelection(containerRef.current!);
+              }}
+            >
+              {t("pdf.quote", "Quote")}
+            </button>
+          )}
+
+          {loading && !error && !pw && (
+            <div class="prPdf__overlay" role="status">
+              {t("pdf.loading", "Loading…")}
+            </div>
+          )}
+          {error && (
+            <div class="prPdf__overlay prPdf__overlay--error" role="alert">
+              {error}
+            </div>
+          )}
+          {pw && (
+            <div class="prPdf__overlay">
+              <form
+                class="prPassword"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  pw.resolve(pwValue);
+                }}
+              >
+                <label>
+                  {pw.incorrect
+                    ? t("pdf.password.incorrect", "Incorrect password. Try again:")
+                    : t("pdf.password.prompt", "This PDF is password protected. Enter the password:")}
+                  <input
+                    type="password"
+                    autoFocus
+                    autoComplete="off"
+                    value={pwValue}
+                    onInput={(e) => setPwValue((e.currentTarget as HTMLInputElement).value)}
+                  />
+                </label>
+                <div class="prPassword__buttons">
+                  <button type="submit" class="prBtn prBtn--primary">
+                    {t("pdf.password.open", "Open")}
+                  </button>
+                  <button type="button" class="prBtn" onClick={() => pw.resolve(null)}>
+                    {t("pdf.password.cancel", "Cancel")}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
