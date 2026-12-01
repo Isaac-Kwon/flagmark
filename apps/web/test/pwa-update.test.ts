@@ -127,6 +127,11 @@ describe("provider summary", () => {
     expect(summarize([layer({ phase: "downloading", progress: { bytes: 50, total: 200, files: 0, filesTotal: 2 } })]).percent).toBe(25);
     expect(summarize([layer({ next: null, phase: "uptodate" })]).phase).toBe("idle");
   });
+  it("flags a shell that can only open its download page", () => {
+    const shell = layer({ id: "shell", phase: "ready", finalAction: "open-download-page" });
+    expect(summarize([shell]).downloadPage).toBe(true);
+    expect(summarize([layer({ phase: "ready" })]).downloadPage).toBe(false);
+  });
 });
 
 describe("release build helpers", () => {

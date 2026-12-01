@@ -54,16 +54,24 @@ export interface UpdateProvider {
 }
 
 /** Summary state for the header button. */
-export function summarize(layers: UpdateLayer[]): { phase: UpdatePhase; percent: number | null; readyElsewhere: boolean } {
+export function summarize(layers: UpdateLayer[]): {
+  phase: UpdatePhase;
+  percent: number | null;
+  readyElsewhere: boolean;
+  /** The leading layer's next step only opens a download page (nothing to reload or restart here). */
+  downloadPage: boolean;
+} {
   const rank: UpdatePhase[] = ["applying", "ready", "downloading", "error", "available", "checking", "uptodate", "idle"];
   const withUpdate = layers.filter((l) => l.next);
   let best: UpdateLayer | undefined;
   for (const l of withUpdate) if (!best || rank.indexOf(l.phase) < rank.indexOf(best.phase)) best = l;
-  if (!best) return { phase: layers.some((l) => l.phase === "checking") ? "checking" : "idle", percent: null, readyElsewhere: false };
+  if (!best)
+    return { phase: layers.some((l) => l.phase === "checking") ? "checking" : "idle", percent: null, readyElsewhere: false, downloadPage: false };
   const p = best.progress;
   return {
     phase: best.phase,
     percent: best.phase === "downloading" && p ? (p.total ? Math.floor((100 * p.bytes) / p.total) : 0) : null,
     readyElsewhere: best.readyElsewhere,
+    downloadPage: best.finalAction === "open-download-page",
   };
 }

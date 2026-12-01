@@ -1,10 +1,13 @@
 // E1: shell (installer) update with electron-updater's GitHub provider (spec §12.4 "셸 업데이트").
 // autoDownload is off: the update modal starts the download ([Update] -> progress -> [Restart]). Where the
-// platform cannot update itself (unsigned macOS, deb/rpm) the modal offers [Open download page] instead.
+// platform cannot update itself (unsigned macOS, deb/rpm, Windows run from an unzipped folder instead of the NSIS
+// installer) the modal offers [Open download page] (the GitHub Release of the new version) instead.
 //
 // electron-updater is loaded lazily: an unpackaged run (or a build without the module) reports "unavailable"
 // instead of failing to start. GitHub Releases of this repository hold only shell releases (`v*` tags, §12.6).
 import { app, shell } from "electron";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { compareVersions } from "../../web/src/pwa/manifest";
 import { GITHUB_OWNER, GITHUB_REPO, RELEASES_URL, macSigned } from "./config";
 import type { ActionResult, ShellProgress, ShellUpdateCheck } from "./shellApi";
@@ -38,11 +41,20 @@ function loadUpdaterModule(): UpdaterModule | null {
   }
 }
 
-/** Whether this installation can replace itself. */
+/**
+ * Windows: only an NSIS installation can update itself. An unzipped `win-unpacked` folder (or a portable exe)
+ * carries the same app-update.yml, so the marker is the uninstaller NSIS writes next to the executable
+ * (electron-builder's default name `Uninstall ${productName}.exe`).
+ */
+function nsisInstalled(): boolean {
+  return existsSync(join(dirname(process.execPath), `Uninstall ${app.getName()}.exe`));
+}
+
+/** Whether this installation can replace itself; otherwise the modal opens the GitHub Release page. */
 function canSelfUpdate(): boolean {
   if (process.platform === "darwin") return macSigned(); // Squirrel.Mac refuses unsigned apps
   if (process.platform === "linux") return !!process.env.APPIMAGE; // deb/rpm: no auto-update (§12.4)
-  return true; // Windows NSIS (unsigned installers still update; SmartScreen may warn)
+  return nsisInstalled(); // unsigned NSIS installers still update (SmartScreen may warn)
 }
 
 export class ShellUpdater {

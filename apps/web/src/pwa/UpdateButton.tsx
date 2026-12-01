@@ -33,7 +33,8 @@ export const updateAttention = computed(() => {
 export function updateActionText(layers: UpdateLayer[]): string {
   const s = summarize(layers);
   if (s.phase === "downloading") return t("update.badgeProgress", "Updating {percent}%", { percent: s.percent ?? 0 });
-  if (s.phase === "ready" || s.phase === "applying")
+  // A shell that cannot update itself only opens the GitHub Release page: nothing to reload.
+  if ((s.phase === "ready" || s.phase === "applying") && !s.downloadPage)
     return s.readyElsewhere ? t("update.badgeReadyElsewhere", "New version ready") : t("update.badgeReady", "Reload to update");
   return t("update.badge", "Update");
 }
