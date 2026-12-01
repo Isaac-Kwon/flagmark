@@ -1,6 +1,7 @@
 // Full view (§8): Formatted / Markdown modes and their default setting, the split beside the per-page editor in a
-// detached Notes window, the full-view window (?view=full) with page navigation in both directions, and the offline
-// badge never covering the Notes footer in a Notes-only window.
+// detached Notes window, the three-pane main window (PDF | page notes | full view), the full-view window
+// (?view=full) with page navigation in both directions, and the offline badge never covering the Notes footer in a
+// Notes-only window.
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { fullViewText, notesPageLabel, openFixture, openSettingsDialog, pdfPageInput, runMenu } from "./c1-helpers";
@@ -84,6 +85,58 @@ test("full view dialog: Formatted by default, Markdown switch, default from Sett
 
   // Stored in the shared settings (survives reloads, read by every window).
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pdf-reviewer:settings") ?? "{}").fullViewFormatted)).toBe(false);
+});
+
+test("three panes in one window: PDF | page notes | full view, resizable, go to page, hide / show", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await openFixture(page, PDF);
+  await writeNotes(page, [long(1), long(2)]);
+  const fv = page.locator('[data-testid="fullview"][data-variant="split"]');
+  // Off by default: the usual two panes.
+  await expect(page.locator(".app.app--three")).toHaveCount(0);
+  await expect(fv).toHaveCount(0);
+
+  // View ▸ Full view beside notes turns the third pane on (remembered in settings).
+  await runMenu(page, "view", "view.fullViewSplit");
+  await expect(page.locator(".app.app--three")).toBeVisible();
+  await expect(fv).toBeVisible();
+  await expect(page.getByTestId("notes-split-toggle")).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pdf-reviewer:settings") ?? "{}").threePane)).toBe(true);
+  const boxes = async () => {
+    const [pdf, notesPane, full] = await Promise.all([".pane--pdf", ".pane--notes", ".pane--full"].map((s) => page.locator(s).boundingBox()));
+    return { pdf: pdf!, notes: notesPane!, full: full! };
+  };
+  const b = await boxes();
+  expect(b.pdf.x + b.pdf.width).toBeLessThanOrEqual(b.notes.x + 1);
+  expect(b.notes.x + b.notes.width).toBeLessThanOrEqual(b.full.x + 1);
+  expect(b.full.width).toBeGreaterThan(250);
+  // Follows the current page.
+  await expect(fv.locator('.cm-fv-page.is-current[data-page="2"]')).toBeVisible({ timeout: 10_000 });
+
+  // The divider between notes and full view drags.
+  const div = page.locator('.resizer[data-divider="notes"]');
+  const d = (await div.boundingBox())!;
+  await page.mouse.move(d.x + 2, d.y + d.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(d.x - 150, d.y + d.height / 2, { steps: 5 });
+  await page.mouse.up();
+  const b2 = await boxes();
+  expect(b2.full.width).toBeGreaterThan(b.full.width + 100);
+  expect(Math.abs(b2.pdf.width - b.pdf.width)).toBeLessThan(3);
+
+  // Go to page from the full view: notes and PDF switch.
+  await (await revealHead(fv, 1)).getByTestId("fv-goto").click();
+  await expect(notesPageLabel(page)).toHaveText(/^1p/);
+  await expect(pdfPageInput(page)).toHaveValue("1");
+
+  // Hide from the full view's own bar, show again from the Notes toolbar.
+  await page.getByTestId("fullview-hide").click();
+  await expect(fv).toHaveCount(0);
+  await expect(page.locator(".app.app--three")).toHaveCount(0);
+  await page.getByTestId("notes-split-toggle").click();
+  await expect(fv).toBeVisible();
+  // The detached-Notes split setting is separate.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pdf-reviewer:settings") ?? "{}").notesFullViewSplit)).not.toBe(false);
 });
 
 test.describe("multi-window", () => {

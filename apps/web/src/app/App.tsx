@@ -1,4 +1,5 @@
-// Top-level layout (§2.1): the menubar across the top, below it PDF pane (left) | resizer | Notes pane (right).
+// Top-level layout (§2.1): the menubar across the top, below it PDF pane (left) | resizer | Notes pane (right),
+// or optionally three panes: PDF | page notes | full view.
 // Feature agents fill in PdfPane (src/pdf) and NotesPane (src/notes) and OpenScreen (src/notes/lifecycle).
 import { useRef, useState } from "preact/hooks";
 import { doc, statusMessage } from "./state";
@@ -10,7 +11,8 @@ import { t } from "./i18n";
 import { OfflineBadge } from "../pwa/OfflineBadge";
 import { DialogHost } from "../notes/dialog";
 import { detachedPane, requestMainPage, windowRole } from "../session";
-import { FullView } from "../notes/FullView";
+import { FullView, threePaneShown } from "../notes/FullView";
+import { goToPage } from "../notes/controller";
 import { DetachedWaiting } from "../session/DetachButton";
 import { isPhone, isPortrait, isTablet } from "../mobile/device";
 import { MobileSheet } from "../mobile/MobileSheet";
@@ -36,21 +38,34 @@ export function App() {
   );
 }
 
+/** Where a resizer drag / arrow key puts its divider: percent of the root along the split axis. */
+type Divider = "pdf" | "notes";
+
 function AppBody() {
   // Share of the first pane (PDF) along the split axis: width (side by side) or height (iPad portrait).
   const [leftPct, setLeftPct] = useState(55);
+  // Three panes (PDF | page notes | full view): the two dividers as percent of the width, kept apart from the
+  // two-pane share so switching back restores the earlier split.
+  const [three, setThree] = useState({ a: 46, b: 73 });
   const rootRef = useRef<HTMLDivElement>(null);
   // iPad in portrait stacks the panes: PDF on top, Notes below (§2.2).
   const stacked = isTablet.value && isPortrait.value;
+  const threePane = threePaneShown();
 
-  const onResizerPointerDown = (e: PointerEvent) => {
+  /** Move a divider to `pct`, keeping every pane at least ~12% (two panes: 15–85%). */
+  const moveDivider = (which: Divider, pct: number) => {
+    if (!threePane) return setLeftPct(Math.min(85, Math.max(15, pct)));
+    setThree((t3) => (which === "pdf" ? { ...t3, a: Math.min(t3.b - 12, Math.max(15, pct)) } : { ...t3, b: Math.min(88, Math.max(t3.a + 12, pct)) }));
+  };
+  const dividerPct = (which: Divider) => (!threePane ? leftPct : which === "pdf" ? three.a : three.b);
+
+  const onResizerPointerDown = (which: Divider) => (e: PointerEvent) => {
     const root = rootRef.current;
     if (!root) return;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
       const r = root.getBoundingClientRect();
-      const pct = stacked ? ((ev.clientY - r.top) / r.height) * 100 : ((ev.clientX - r.left) / r.width) * 100;
-      setLeftPct(Math.min(85, Math.max(15, pct)));
+      moveDivider(which, stacked ? ((ev.clientY - r.top) / r.height) * 100 : ((ev.clientX - r.left) / r.width) * 100);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -60,12 +75,26 @@ function AppBody() {
     window.addEventListener("pointerup", up);
   };
 
-  const onResizerKey = (e: KeyboardEvent) => {
+  const onResizerKey = (which: Divider) => (e: KeyboardEvent) => {
     const less = stacked ? "ArrowUp" : "ArrowLeft";
     const more = stacked ? "ArrowDown" : "ArrowRight";
-    if (e.key === less) setLeftPct((p) => Math.max(15, p - 2));
-    if (e.key === more) setLeftPct((p) => Math.min(85, p + 2));
+    if (e.key === less) moveDivider(which, dividerPct(which) - 2);
+    if (e.key === more) moveDivider(which, dividerPct(which) + 2);
   };
+
+  const resizer = (which: Divider, label?: string) => (
+    <div
+      class="resizer"
+      role="separator"
+      aria-orientation={stacked ? "horizontal" : "vertical"}
+      aria-valuenow={Math.round(dividerPct(which))}
+      aria-label={label}
+      data-divider={which}
+      tabIndex={0}
+      onPointerDown={onResizerPointerDown(which)}
+      onKeyDown={onResizerKey(which)}
+    />
+  );
 
   const status = statusMessage.value;
   const statusEl = status && <div class={`status status--${status.kind}`} role="status">{status.text}</div>;
@@ -122,20 +151,33 @@ function AppBody() {
     );
   }
 
+  // Three panes (View ▸ Full view beside notes, or the Notes toolbar toggle): PDF | page notes | full view.
+  if (threePane) {
+    return (
+      <div class="app app--three" ref={rootRef} style={{ "--left": `${three.a}%`, "--mid": `${three.b - three.a}%` }}>
+        <section class="pane pane--pdf" aria-label="PDF">
+          <PdfPane />
+        </section>
+        {resizer("pdf")}
+        <section class="pane pane--notes" aria-label="Notes">
+          <NotesPane />
+        </section>
+        {resizer("notes")}
+        <section class="pane pane--full" aria-label={t("full.title", "Full view")}>
+          <FullView variant="split" onGoTo={(p) => void goToPage(p)} />
+        </section>
+        {statusEl}
+        <OfflineBadge />
+      </div>
+    );
+  }
+
   return (
     <div class={stacked ? "app app--stacked" : "app"} ref={rootRef} style={{ "--left": `${leftPct}%` }}>
       <section class={hasDoc ? "pane pane--pdf" : "pane pane--pdf pane--empty"} aria-label="PDF">
         {hasDoc ? <PdfPane /> : <EmptyPdfPane />}
       </section>
-      <div
-        class="resizer"
-        role="separator"
-        aria-orientation={stacked ? "horizontal" : "vertical"}
-        aria-valuenow={Math.round(leftPct)}
-        tabIndex={0}
-        onPointerDown={onResizerPointerDown}
-        onKeyDown={onResizerKey}
-      />
+      {resizer("pdf")}
       <section class={hasDoc ? "pane pane--notes" : "pane pane--notes pane--empty"} aria-label="Notes">
         {hasDoc ? <NotesPane /> : <EmptyNotesPane />}
       </section>

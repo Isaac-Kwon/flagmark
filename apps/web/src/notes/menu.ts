@@ -14,7 +14,7 @@ import { prettyEditorOn, prettySupported, setPrettyEditor } from "../editor-cm/p
 import { getEditor, goPageDelta, goPageWithNotes } from "./controller";
 import { openShortcutsDialog } from "./keyboardShortcuts";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
-import { fullViewJumpRequest, fullViewSplitShown, notesOnlyWindow } from "./FullView";
+import { fullViewJumpRequest, fullViewSplitShown, fullViewSplitToggleAvailable, setFullViewSplit } from "./FullView";
 import { outOfRangePages } from "./pure";
 
 const hasDoc = () => !!doc.value;
@@ -82,13 +82,14 @@ export function registerNotesMenu(): void {
     run: () => updateSettings({ monospace: !settings.peek().monospace }),
   });
   registerMenuItems(MENU.view, ["view.markdown", "view.formatted", "-", "view.monospace"], { group: "editor", order: 10 });
-  // Notes-only windows (detached Notes, or main while the PDF is detached): full view beside the editor.
+  // Full view beside the editor: inside Notes-only windows (detached Notes, or main while the PDF is detached),
+  // or as the third pane of a window with both panes (PDF | page notes | full view).
   registerCommand({
     id: "view.fullViewSplit",
     label: () => t("menu.fullViewSplit", "Full view beside notes"),
-    checked: () => settings.value.notesFullViewSplit,
-    visible: () => notesOnlyWindow() && hasDoc(),
-    run: () => updateSettings({ notesFullViewSplit: !settings.peek().notesFullViewSplit }),
+    checked: fullViewSplitShown,
+    visible: fullViewSplitToggleAvailable,
+    run: () => setFullViewSplit(!fullViewSplitShown()),
   });
   registerMenuItems(MENU.view, ["view.fullViewSplit"], { group: "window", order: 51 });
 

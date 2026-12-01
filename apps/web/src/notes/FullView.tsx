@@ -1,7 +1,8 @@
 // Full view (§8 "전체 보기"): the whole review exactly as copy/save would output it (§4.1), read-only.
 // One component, three places:
 //   dialog  File ▸ Full view / the Notes footer button (modal, in any window)
-//   split   beside the per-page editor in a Notes-only window (detached Notes, or main while the PDF is detached)
+//   split   beside the per-page editor in a Notes-only window (detached Notes, or main while the PDF is detached),
+//           or the third pane of the main window's three-pane layout (PDF | page notes | full view, app/App.tsx)
 //   window  the full-view window (?view=full, session/index.ts "viewer")
 // Markdown mode shows the raw text; Formatted mode (desktop / iPad, like §8.1) renders it with the live-preview
 // look in a read-only CodeMirror view (editor-cm/FullViewEditor.ts, lazily loaded). Both show page sections with
@@ -21,7 +22,7 @@ import { IconButton } from "../app/IconButton";
 import { ThemeToggle } from "../app/ThemeToggle";
 import { prettySupported } from "../editor-cm/prefs";
 import type { FullViewEditor } from "../editor-cm/FullViewEditor";
-import { coarsePointer, isMobile } from "../mobile/device";
+import { coarsePointer, isMobile, isPhone, isPortrait, isTablet } from "../mobile/device";
 import { recallCard, recallRevision } from "../recall/notesRecall";
 import { detachedPane, openFullViewWindow, windowRole } from "../session";
 import { settings, updateSettings } from "../settings/store";
@@ -41,9 +42,32 @@ export function notesOnlyWindow(): boolean {
   return (windowRole.kind === "main" || windowRole.kind === "incoming") && detachedPane.value === "pdf";
 }
 
-/** The full view is shown beside the per-page editor in this window (reactive). */
+/** This window can show three panes, PDF | page notes | full view: a window with both panes, wide enough
+ *  (not a phone, not an iPad in portrait, which stacks its two panes). */
+export function threePaneAvailable(): boolean {
+  if (windowRole.kind !== "main" && windowRole.kind !== "incoming") return false;
+  if (detachedPane.value !== null || !doc.value) return false;
+  return !isPhone.value && !(isTablet.value && isPortrait.value);
+}
+
+/** The main window shows the three-pane layout now (reactive). */
+export function threePaneShown(): boolean {
+  return threePaneAvailable() && settings.value.threePane;
+}
+
+/** The full view is shown beside the per-page editor in this window (reactive): split or third pane. */
 export function fullViewSplitShown(): boolean {
-  return notesOnlyWindow() && settings.value.notesFullViewSplit && !!doc.value;
+  return (notesOnlyWindow() && settings.value.notesFullViewSplit && !!doc.value) || threePaneShown();
+}
+
+/** "Full view beside notes" can be toggled in this window (Notes-only split, or the main window's third pane). */
+export function fullViewSplitToggleAvailable(): boolean {
+  return (notesOnlyWindow() && !!doc.value) || threePaneAvailable();
+}
+
+/** Show / hide the full view beside the notes; the setting depends on the window (see the two above). */
+export function setFullViewSplit(on: boolean): void {
+  updateSettings(notesOnlyWindow() ? { notesFullViewSplit: on } : { threePane: on });
 }
 
 /** "Full view in a new window" is offered here: a desktop window that owns the document. */
@@ -334,7 +358,7 @@ export function FullView(props: FullViewProps) {
               icon="x"
               data-testid="fullview-hide"
               label={t("fullView.hide", "Hide the full view")}
-              onClick={() => updateSettings({ notesFullViewSplit: false })}
+              onClick={() => setFullViewSplit(false)}
             />
           )}
         </div>

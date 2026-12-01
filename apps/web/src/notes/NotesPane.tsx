@@ -26,7 +26,7 @@ import "./lifecycle";
 import "./menu";
 import { updateAttention } from "../pwa/UpdateButton";
 import { OfflineBadge } from "../pwa/OfflineBadge";
-import { FullView, fullViewSplitShown, notesOnlyWindow } from "./FullView";
+import { FullView, fullViewSplitShown, fullViewSplitToggleAvailable, notesOnlyWindow, setFullViewSplit } from "./FullView";
 import "./notes.css";
 
 // Monospace toggle lives in the settings store (migrated from the legacy notes-monospace key).
@@ -124,8 +124,10 @@ export function NotesPane() {
   // The theme toggle sits in the PDF toolbar; show it here when this window has no PDF pane.
   const pdfHere = windowRole.kind === "detached" ? windowRole.pane === "pdf" : detachedPane.value !== "pdf";
   // Notes-only window (desktop): the full view can sit beside the editor (split, Settings / View menu toggle).
+  // In a window with both panes the same toggle shows it as a third pane (app/App.tsx).
   const notesOnly = notesOnlyWindow();
   const split = fullViewSplitShown();
+  const splitToggle = fullViewSplitToggleAvailable();
 
   const pane = (
     <div class="notes">
@@ -159,14 +161,14 @@ export function NotesPane() {
             <span class="btn-text">{t("notes.monoShort", "Mono")}</span>
           </button>
         </span>
-        {notesOnly && (
+        {splitToggle && (
           <IconButton
             icon="columns"
             class="btn--toggle"
             data-testid="notes-split-toggle"
             aria-pressed={split}
             label={split ? t("fullView.splitHide", "Hide the full view beside the notes") : t("fullView.splitShow", "Show the full view beside the notes")}
-            onClick={() => updateSettings({ notesFullViewSplit: !split })}
+            onClick={() => setFullViewSplit(!split)}
           />
         )}
         {!pdfHere && <ThemeToggle />}

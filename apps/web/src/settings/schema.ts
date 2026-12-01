@@ -39,6 +39,8 @@ export interface Settings {
   fullViewFollow: boolean;
   /** A Notes-only window (detached Notes, or main while the PDF is detached) shows the full view beside the editor. */
   notesFullViewSplit: boolean;
+  /** The main window (desktop / iPad landscape, both panes here) shows three panes: PDF | page notes | full view. */
+  threePane: boolean;
   /** null = device default (on, except small touch devices). */
   lineOverlay: boolean | null;
   monospace: boolean;
@@ -63,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fullViewFormatted: true,
   fullViewFollow: true,
   notesFullViewSplit: true,
+  threePane: false,
   lineOverlay: null,
   monospace: false,
   fontScale: 1,
@@ -108,6 +111,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     fullViewFormatted: bool(raw.fullViewFormatted, d.fullViewFormatted),
     fullViewFollow: bool(raw.fullViewFollow, d.fullViewFollow),
     notesFullViewSplit: bool(raw.notesFullViewSplit, d.notesFullViewSplit),
+    threePane: bool(raw.threePane, d.threePane),
     lineOverlay: typeof raw.lineOverlay === "boolean" ? raw.lineOverlay : null,
     monospace: bool(raw.monospace, d.monospace),
     fontScale: scale,

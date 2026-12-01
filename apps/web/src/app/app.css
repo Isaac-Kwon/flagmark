@@ -12,6 +12,9 @@
 /* One pane left in the window (the other one is detached, §5) or a detached pane window: the pane takes the
    full width. Two classes so it beats the base .app grid regardless of stylesheet order. */
 .app.app--single { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+/* Three panes: PDF | page notes | full view (--left, --mid: shares of the first two). */
+.app.app--three { grid-template-columns: var(--left, 46%) 5px var(--mid, 27%) 5px minmax(0, 1fr); }
+.pane--full { display: flex; }
 .app--empty { display: flex; align-items: center; justify-content: center; }
 .pane { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--surface); }
 
