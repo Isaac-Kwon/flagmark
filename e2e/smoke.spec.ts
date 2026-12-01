@@ -6,6 +6,35 @@ test("app loads", async ({ page }) => {
   await expect(page.locator("#app")).not.toBeEmpty();
 });
 
+test("iOS top-edge band: one empty element, hidden in a browser tab, fixed see-through 12 px box when installed", async ({ page }) => {
+  await page.goto("./");
+  const band = page.locator(".ios-top-edge-band");
+  await expect(band).toHaveCount(1);
+  await expect(band).toBeHidden();
+  // The installed-app rule (display-mode: standalone + iOS) cannot be emulated here: check the rule itself.
+  const rule = await page.evaluate(() => {
+    const walk = (rules: CSSRuleList, ctx: string[]): string | null => {
+      for (const r of Array.from(rules)) {
+        if (r instanceof CSSStyleRule && r.selectorText === ".ios-top-edge-band" && ctx.length) return `${ctx.join(" ")} ${r.cssText}`;
+        if ("cssRules" in r) {
+          const cond = r instanceof CSSMediaRule ? r.conditionText : r instanceof CSSSupportsRule ? r.conditionText : "";
+          const hit = walk((r as CSSGroupingRule).cssRules, [...ctx, cond]);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    };
+    for (const s of Array.from(document.styleSheets)) {
+      const hit = walk(s.cssRules, []);
+      if (hit) return hit;
+    }
+    return null;
+  });
+  expect(rule).toMatch(/display-mode:\s*standalone/);
+  expect(rule).toMatch(/-webkit-touch-callout:\s*none/);
+  for (const decl of [/position: fixed/, /height: 12px/, /pointer-events: none/, /background-clip: text/, /z-index: 2147483647/]) expect(rule).toMatch(decl);
+});
+
 test("manifest is valid and scoped", async ({ page, request }) => {
   await page.goto("./");
   const href = await page.locator('link[rel="manifest"]').getAttribute("href");

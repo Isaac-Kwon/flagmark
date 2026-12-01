@@ -6,9 +6,32 @@
 html, body, #app { height: 100%; margin: 0; }
 /* An app, not a page: no double-tap zoom on iPhone / iPad (a quick second tap on the UI zoomed the whole page).
    WebKit intersects touch-action with the ancestors', so the root covers every element; pinch zoom and panning
-   stay, and elements that need "none" (sheet grip, resizer, area tool) still set it. Not on every element ("*"):
-   that made typing into the notes on the phone drop keystrokes in WebKit. */
+   stay, and elements that need "none" (sheet grip, resizer, area tool) still set it. */
 html, body { touch-action: manipulation; }
+
+/* iOS / iPadOS 26 Home Screen app: the system blurs the top edge of the page (status bar + ~30-40 pt: our menubar)
+   unless WebKit finds a fixed box there to take a solid colour from (fixedContainerEdges: a fixed element
+   spanning >= 90% of the width, taller than 10 px, sampled ~4 px below the top edge's midpoint). The iPhone
+   menubar is fixed and opaque; the iPad one is in the normal flow, so it stayed blurred. This empty band in
+   index.html (present from the first frame) gives WebKit the bar colour: background-clip: text with no text
+   paints nothing, pointer-events: none lets taps through, topmost so no menu or overlay covers the sample point.
+   Same technique as coder/coder#31027 (confirmed there on an iPad). Browser tabs and other platforms: hidden. */
+.ios-top-edge-band { display: none; }
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    .ios-top-edge-band {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto;
+      height: 12px;
+      background-color: var(--menubar-bg-solid, var(--menubar-bg));
+      -webkit-background-clip: text;
+      background-clip: text;
+      pointer-events: none;
+      z-index: 2147483647;
+    }
+  }
+}
 body {
   font-family: var(--font-ui);
   font-size: var(--fs-md);
