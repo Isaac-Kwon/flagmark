@@ -29,6 +29,7 @@ run pdflatex en-twocol      2
 run pdflatex slides-169     2
 run pdflatex link           2
 run pdflatex long-60p       2
+run pdflatex en-lineno      2
 
 # scan-notext.pdf: rasterize scan-src (110 dpi, grayscale PNG), then embed only the images.
 run xelatex scan-src 1 skip

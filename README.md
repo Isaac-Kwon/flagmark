@@ -14,6 +14,7 @@ PDF Reviewer lets you review any PDF in a browser. The PDF is on the left and a 
 - Right pane: Notes, a Markdown editor with one note per PDF page.
 - Drag-select text, then press **Quote** to insert `line N` and the selected text into the current page's note.
 - Export as one `.md` file with **Copy** (paste into an LLM chat) or **Save**.
+- **File ▸ Email version…** gives the same review as plain text for an email to the author: `1. p. 3, ll. 12–14: "quote"` followed by the comment. When the PDF was typeset with LaTeX `lineno`, the line numbers printed in its margin are used; otherwise the quote alone locates the comment. Copying it is not an export (no history entry).
 - Reopen the same PDF later and your notes are restored. The notes are keyed by the PDF's SHA-256 hash.
 
 The position information is only the page number, line number and quoted text. The app does not guess section names or captions.

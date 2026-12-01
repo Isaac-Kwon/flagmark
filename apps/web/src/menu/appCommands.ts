@@ -1,5 +1,5 @@
 // App-level menubar commands (§2.1): File (open, open recent, SyncTeX, settings), View (theme, UI style, pane
-// windows), Help (guide, updates, about). Pane-specific commands live next to their features (notes/menu.ts,
+// windows), Help (guide, LaTeX add-on, updates, about). Pane-specific commands live next to their features (notes/menu.ts,
 // pdf/menu.ts).
 //
 // Groups used by the built-in menus (order): File open 10, import 20, export 30, app 90 · Edit history 10, quote 20,
@@ -12,6 +12,7 @@ import { themeModeLabel } from "../app/ThemeToggle";
 import { UI_STYLES, currentUiStyle, setUiStyle, uiStyleLabel } from "../app/uiStyle";
 import { openAbout } from "../about/About";
 import { openGuide } from "../onboarding/Guide";
+import { openLatexAddon } from "../about/LatexAddon";
 import { closeDocument, openPdfFromMenu, pickFileInNewWindow } from "../notes/lifecycle";
 import { updateAttention } from "../pwa/UpdateButton";
 import { checkForUpdates } from "../pwa/updates";
@@ -183,7 +184,9 @@ export function registerAppCommands(): void {
     run: () => void checkForUpdates(),
   });
   registerCommand({ id: "help.about", label: () => t("menu.about", "About PDF Reviewer"), run: () => openAbout() });
+  registerCommand({ id: "help.latex", label: () => t("menu.latexAddon", "LaTeX add-on…"), run: () => openLatexAddon() });
   registerMenuItems(MENU.help, ["help.guide"], { group: "help", order: 11 });
+  registerMenuItems(MENU.help, ["help.latex"], { group: "help", order: 12 });
   registerMenuItems(MENU.help, ["help.updates"], { group: "updates", order: 20 });
   registerMenuItems(MENU.help, ["help.about"], { group: "about", order: 30 });
 }

@@ -1,4 +1,4 @@
-// Notes commands in the menubar (§2.1): File (import, save, copy, full view), Edit (undo / redo, formatting), View
+// Notes commands in the menubar (§2.1): File (import, save, copy, full view, email version), Edit (undo / redo, formatting), View
 // (editor mode, monospace, formatting toolbar), Go (page navigation, out-of-range pages), Help (shortcut table). Key handling stays where it was
 // (keyboardShortcuts.tsx, NotesPane); the menu only shows the same shortcuts (menu/shortcuts.ts).
 import { actions } from "../app/actions";
@@ -15,6 +15,7 @@ import { getEditor, goPageDelta, goPageWithNotes } from "./controller";
 import { FORMATS, runFormat } from "./FormatToolbar";
 import { openShortcutsDialog } from "./keyboardShortcuts";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
+import { openEmailView } from "./emailView";
 import { fullViewJumpRequest, fullViewSplitShown, fullViewSplitToggleAvailable, setFullViewSplit } from "./FullView";
 import { outOfRangePages } from "./pure";
 
@@ -50,7 +51,8 @@ export function registerNotesMenu(): void {
   registerCommand({ id: "file.copy", label: () => t("menu.copy", "Copy review"), shortcut: SHORTCUTS.copy, enabled: hasDoc, run: () => actions.copyOutput() });
   registerCommand({ id: "file.fullView", label: () => t("notes.fullView", "Full view"), enabled: hasDoc, run: openFullView });
   registerMenuItems(MENU.file, ["file.importReview"], { group: "import", order: 20 });
-  registerMenuItems(MENU.file, ["file.save", "file.copy", "file.fullView"], { group: "export", order: 30 });
+  registerCommand({ id: "file.emailView", label: () => t("menu.emailView", "Email version…"), enabled: hasDoc, run: openEmailView });
+  registerMenuItems(MENU.file, ["file.save", "file.copy", "file.fullView", "file.emailView"], { group: "export", order: 30 });
 
   // ---- Edit ----------------------------------------------------------------------------------------
   const canEdit = () => hasDoc() && !notesReadOnly.value;

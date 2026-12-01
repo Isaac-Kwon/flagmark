@@ -165,6 +165,18 @@ test.describe("desktop menubar", () => {
     await expect(modal).toHaveCount(0);
   });
 
+  test("Help ▸ LaTeX add-on… explains reviewable.sty and reviewable-merge", async ({ page }) => {
+    await page.goto("./");
+    await runMenu(page, "help", "help.latex");
+    const dlg = page.getByRole("dialog", { name: "LaTeX add-on" });
+    await expect(dlg).toBeVisible();
+    await expect(dlg).toContainText("\\usepackage{reviewable}");
+    await expect(dlg).toContainText("npx reviewable-merge");
+    await expect(dlg.getByTestId("latex-sty-zip")).toHaveAttribute("href", /\/latex\/latest\.zip$/);
+    await page.keyboard.press("Escape");
+    await expect(dlg).toHaveCount(0);
+  });
+
   test("Edit ▸ Quote selection quotes the PDF text selection", async ({ page }) => {
     await openFixture(page, "ko-xelatex.pdf");
     await page.evaluate(() => {

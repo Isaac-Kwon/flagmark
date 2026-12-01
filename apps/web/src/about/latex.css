@@ -1,0 +1,18 @@
+/* Help ▸ LaTeX add-on dialog (about/LatexAddon.tsx). */
+.latex-addon p { margin: 0 0 var(--space-2); }
+.latex-addon .about-h:first-of-type { margin-top: var(--space-2); }
+.latex-code {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md, 6px);
+  background: var(--surface-2, var(--hover));
+  border: var(--border-w) solid var(--border);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  overflow-x: auto;
+  user-select: all;
+}
+/* The UA sheet gives <code> the generic `monospace`, which in a Korean/Japanese locale on Windows is a font that
+   draws "\" as ₩ / ¥. Keep the token stack (Consolas first) instead. */
+.latex-code code { font: inherit; }
+.latex-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }

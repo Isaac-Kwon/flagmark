@@ -6,6 +6,7 @@ import { actions } from "../app/actions";
 import { goToPage, setNotesExternal } from "./controller";
 import { openDialog } from "./dialog";
 import { FullView } from "./FullView";
+import { openEmailView } from "./emailView";
 import { openFullViewWindow } from "../session";
 import { joinNotes, outOfRangePages } from "./pure";
 
@@ -31,6 +32,17 @@ export function openFullView(): void {
           }}
         />
         <div class="dlg-actions">
+          <button
+            type="button"
+            class="btn"
+            data-testid="full-email"
+            onClick={() => {
+              close(null);
+              openEmailView();
+            }}
+          >
+            {t("menu.emailView", "Email version…")}
+          </button>
           <button
             type="button"
             class="btn"

@@ -165,3 +165,8 @@
 .notes-fmt .btn--icon:hover:not(:disabled) { color: var(--text); }
 .notes-fmt .btn--toggle[aria-pressed="true"] { color: var(--accent-text); }
 .notes-fmt__sep { flex: none; width: 1px; height: 16px; margin: 0 var(--space-1); background: var(--border-strong); }
+
+/* Email version dialog (emailView.tsx) */
+.email-options { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-2); }
+.email-options label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.email-text { width: 100%; height: min(55vh, 520px); resize: vertical; font: 13px/1.5 var(--font-mono); background: var(--surface-2); color: var(--text); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); padding: var(--space-2); white-space: pre-wrap; }

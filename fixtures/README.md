@@ -15,6 +15,7 @@ Quote targets below are the text as **extracted** from the PDF (pdf.js / pdftote
 | `link.pdf` | 1 (A4) | pdfLaTeX + hyperref | Computer Modern (default); one external link annotation |
 | `scan-notext.pdf` | 3 (A4) | pdfLaTeX wrapping 110 dpi grayscale PNGs (rasterized from `src/scan-src.tex` by `pdftoppm`) | none; zero text items (verified with pdf.js `getTextContent`) |
 | `long-60p.pdf` | 60 (A4) | pdfLaTeX (article, `lipsum`, `pgffor`) | Computer Modern, embedded; ~125 KB |
+| `en-lineno.pdf` | 4 (A4) | pdfLaTeX (article, `lineno`) | Latin Modern Type 1, embedded |
 
 ## ko-xelatex.pdf
 
@@ -93,6 +94,16 @@ Sample review files in the §4.1 format (LF, UTF-8, no BOM):
 ## long-60p.pdf
 
 Purpose: memory / scrolling test on mobile (spec 11 C3 item 17, `e2e/c3-mobile.spec.ts`). Sixty pages, each with the heading `Long fixture, page N`, the marker sentence `Marker sentence for page N: the quick brown fox jumps over the lazy dog.`, two lorem-ipsum paragraphs and a black rule. Build: `SOURCE_DATE_EPOCH=0 FORCE_SOURCE_DATE=1 pdflatex long-60p.tex` (`src/long-60p.tex`; needs the `lipsum` and `pgffor` packages of TeX Live).
+
+## en-lineno.pdf
+
+Purpose: printed line numbers (LaTeX `lineno`) for the email version (`packages/core/test/email.test.ts`, `e2e/email.spec.ts`). Build: `SOURCE_DATE_EPOCH=0 FORCE_SOURCE_DATE=1 pdflatex en-lineno.tex` (twice; `src/en-lineno.tex`).
+
+Page layout and targets (printed line numbers as typeset):
+1. p1, one column, every line numbered: `Alpha target sentence` (l. 2); `fixed at exactly one point two` / `volts for every measurement` spans ll. 9–10.
+2. p2, `\modulolinenumbers[5]` (only 20, 25, 30, … printed): `Gamma target sentence` (l. 25, printed); `number 22 keeps the paragraph` (l. 28, not printed).
+3. p3, two columns, numbers left of each column (one strip in the gutter): `Delta target sentence` (l. 70, left), `Epsilon target sentence` (l. 123, right). The centred page number falls into the gutter strip.
+4. p4, two columns, `\switchlinenumbers` (outer margins): `Zeta target sentence` (l. 152, left), `Eta target sentence` (l. 206, right).
 
 ## Notes
 

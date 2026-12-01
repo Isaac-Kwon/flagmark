@@ -69,6 +69,16 @@ function legacyCopy(text: string): boolean {
   return ok;
 }
 
+/** Put plain text on the clipboard (async Clipboard API, else the execCommand fallback). */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return legacyCopy(text);
+  }
+}
+
 export async function copyOutput(): Promise<void> {
   let res: ExportResult | null;
   try {

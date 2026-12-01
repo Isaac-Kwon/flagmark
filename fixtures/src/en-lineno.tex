@@ -1,0 +1,57 @@
+% English fixture with LaTeX lineno margin numbers (pdfLaTeX), for the email version's printed line numbers.
+% Page 1: one column, every line numbered. Page 2: one column, \modulolinenumbers[5].
+% Page 3: two columns, numbers left of each column (lineno default). Page 4: two columns, \switchlinenumbers
+% (numbers in the outer margins).
+% Build: SOURCE_DATE_EPOCH=0 FORCE_SOURCE_DATE=1 pdflatex en-lineno.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=25mm,columnsep=10mm]{geometry}
+\usepackage{lineno}
+\pagestyle{plain}
+\newcommand{\filler}[1]{Filler sentence number #1 keeps the paragraph long enough to wrap across several lines of text. }
+\begin{document}
+\linenumbers
+
+\section*{Page one}
+Alpha target sentence: the comparator offset is calibrated once at power-up.
+\filler{1}\filler{2}\filler{3}\filler{4}\filler{5}\filler{6}
+
+Beta target sentence spans the break: the reference voltage is fixed at exactly
+one point two volts for every measurement reported in this fixture document, and the remaining text continues.
+\filler{7}\filler{8}\filler{9}\filler{10}\filler{11}\filler{12}\filler{13}\filler{14}\filler{15}
+
+\newpage
+\modulolinenumbers[5]
+\section*{Page two}
+\filler{16}\filler{17}\filler{18}\filler{19}
+Gamma target sentence: the modulo numbering prints every fifth line only.
+\filler{20}\filler{21}\filler{22}\filler{23}\filler{24}\filler{25}\filler{26}\filler{27}
+\filler{200}\filler{201}\filler{202}\filler{203}\filler{204}\filler{205}\filler{206}\filler{207}\filler{208}\filler{209}\filler{210}\filler{211}\filler{212}\filler{213}\filler{214}
+
+\filler{215}\filler{216}\filler{217}\filler{218}\filler{219}\filler{220}\filler{221}\filler{222}\filler{223}\filler{224}\filler{225}\filler{226}\filler{227}\filler{228}\filler{229}
+
+\newpage
+\modulolinenumbers[1]
+\twocolumn
+\section*{Page three}
+\filler{28}\filler{29}
+Delta target sentence sits in the left column.
+\filler{30}\filler{31}\filler{32}\filler{33}\filler{34}\filler{35}\filler{36}\filler{37}\filler{38}\filler{39}
+\filler{40}\filler{41}\filler{42}\filler{43}\filler{44}\filler{45}\filler{46}\filler{47}\filler{48}\filler{49}
+\filler{60}\filler{61}\filler{62}\filler{63}
+Epsilon target sentence sits in the right column.
+\filler{64}\filler{65}\filler{66}\filler{67}\filler{68}\filler{69}\filler{70}\filler{71}\filler{72}\filler{73}
+
+\newpage
+\switchlinenumbers
+\section*{Page four}
+\filler{84}\filler{85}
+Zeta target sentence sits in the left column.
+\filler{86}\filler{87}\filler{88}\filler{89}\filler{90}\filler{91}\filler{92}\filler{93}\filler{94}\filler{95}
+\filler{96}\filler{97}\filler{98}\filler{99}\filler{100}\filler{101}\filler{102}\filler{103}\filler{104}\filler{105}
+\filler{116}\filler{117}\filler{118}\filler{119}
+Eta target sentence sits in the right column.
+\filler{120}\filler{121}\filler{122}\filler{123}\filler{124}\filler{125}\filler{126}\filler{127}\filler{128}\filler{129}
+\end{document}
