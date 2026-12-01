@@ -5,6 +5,7 @@ import { openAbout } from "../about/About";
 import { DialogHost } from "./dialog";
 import { openShortcutsDialog } from "./keyboardShortcuts";
 import { pickAndOpen } from "./lifecycle";
+import { UpdateButton } from "../pwa/UpdateButton";
 import "./notes.css";
 
 export function OpenScreen() {
@@ -30,6 +31,7 @@ export function OpenScreen() {
       <button type="button" class="open-link" onClick={() => void openAbout()}>
         {t("about.button", "About")}
       </button>
+      <UpdateButton />
       <DialogHost />
     </main>
   );

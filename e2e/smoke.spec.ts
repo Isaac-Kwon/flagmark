@@ -22,15 +22,21 @@ test("manifest is valid and scoped", async ({ page, request }) => {
   for (const icon of m.icons) expect((await request.get(icon.src)).ok(), icon.src).toBe(true);
 });
 
-test("precache manifest lists pdfjs and the app shell", async ({ request }) => {
-  const res = await request.get("precache-manifest.json");
-  const { files } = await res.json();
+test("release manifest lists pdfjs, the app shell and sw.js", async ({ request }) => {
+  const res = await request.get("release-manifest.json");
+  const m = await res.json();
+  expect(m).toMatchObject({ app: "pdf-reviewer", channel: "web" });
+  expect(m.build).toMatch(/^[0-9a-f]{12}$/);
+  const { files } = m;
   const paths: string[] = files.map((f: { path: string }) => f.path);
   expect(paths).toContain("index.html");
   expect(paths.some((p) => /^assets\/app-core\..+\.js$/.test(p))).toBe(true);
   for (const dir of ["cmaps", "standard_fonts", "wasm", "build", "web"])
     expect(paths.some((p) => new RegExp(`^pdfjs/[^/]+/${dir}/`).test(p)), dir).toBe(true);
-  expect(paths).not.toContain("sw.js");
+  expect(paths).toContain("sw.js");
+  expect(paths).toContain("manifest.webmanifest");
+  expect(paths.some((p) => /^assets\/vendor-preact\..+\.js$/.test(p))).toBe(true);
+  for (const f of files) expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
 });
 
 test("service worker registers and the app works offline", async ({ page, context, browserName }) => {
@@ -53,13 +59,13 @@ test("service worker registers and the app works offline", async ({ page, contex
     await page.reload();
     expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   }).toPass({ timeout: 20_000 });
-  const { files } = await (await page.request.get("precache-manifest.json")).json();
+  const { files } = await (await page.request.get("release-manifest.json")).json();
   const worker: string = files.find((f: { path: string }) => /^pdfjs\/[^/]+\/build\/pdf\.worker/.test(f.path)).path;
   await context.setOffline(true);
   await page.reload();
   await expect(page).toHaveTitle("PDF Reviewer");
   await expect(page.locator("#app")).not.toBeEmpty();
-  // pdf.js files are served from the precache while offline.
+  // pdf.js files are served from the content-addressed cache while offline.
   expect(await page.evaluate(async (p) => (await fetch(p)).ok, worker)).toBe(true);
   await context.setOffline(false);
 });

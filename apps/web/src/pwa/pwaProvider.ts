@@ -1,0 +1,267 @@
+// PWA implementation of UpdateProvider (§12.3): checks release-manifest.json, downloads missing blobs into
+// the content-addressed cache, switches the active pointer and reloads this session's windows.
+import { signal } from "@preact/signals";
+import { t } from "../app/i18n";
+import { getMeta, getRecord, switchPointer } from "./appdb";
+import { DownloadError, cachedHashes, downloadRelease } from "./download";
+import {
+  computeSizes,
+  isReleaseManifest,
+  isUpdate,
+  notesBetween,
+  releaseId,
+  type ReleaseManifest,
+  type ReleaseRef,
+  type VersionRecord,
+} from "./manifest";
+import type { UpdateLayer, UpdateProvider } from "./provider";
+import { announceSwitched, prepareSession, reloadSessionPeers } from "./reloadSync";
+
+const BASE = import.meta.env.BASE_URL;
+const MSG = "pdf-reviewer:";
+
+function meta(name: string): string | null {
+  return document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content ?? null;
+}
+
+/** Release this page runs (from index.html meta). Null in the dev server (no build id). */
+export function runningRelease(): ReleaseRef | null {
+  const version = meta("app-version");
+  const build = meta("app-build");
+  if (!version || !build || build.startsWith("__")) return null;
+  return { version, build };
+}
+
+function label(r: ReleaseRef, other: ReleaseRef | null): string {
+  // Same version number, different build (a redeploy): show the build so the two can be told apart.
+  return other && other.version === r.version && other.build !== r.build ? `${r.version} (${r.build.slice(0, 7)})` : r.version;
+}
+
+export async function swRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (!("serviceWorker" in navigator)) return null;
+  try {
+    return (await navigator.serviceWorker.getRegistration(BASE)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Ask a worker something and wait for its answer (MessageChannel), with a timeout. */
+export function askWorker(worker: ServiceWorker | null | undefined, msg: Record<string, unknown>, timeoutMs = 2000): Promise<boolean> {
+  if (!worker) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const ch = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), timeoutMs);
+    ch.port1.onmessage = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    try {
+      worker.postMessage(msg, [ch.port2]);
+    } catch {
+      clearTimeout(timer);
+      resolve(false);
+    }
+  });
+}
+
+function waitFor(cond: () => boolean, timeoutMs: number, subscribe: (fn: () => void) => () => void): Promise<boolean> {
+  if (cond()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const off = subscribe(() => {
+      if (cond()) done(true);
+    });
+    const timer = setTimeout(() => done(cond()), timeoutMs);
+    function done(v: boolean) {
+      clearTimeout(timer);
+      off();
+      resolve(v);
+    }
+  });
+}
+
+export class PwaUpdateProvider implements UpdateProvider {
+  readonly running = runningRelease();
+  readonly layers = signal<UpdateLayer[]>([]);
+  private latest: ReleaseManifest | null = null;
+  private abort: AbortController | null = null;
+  lastCheck = 0;
+
+  constructor() {
+    if (this.running) this.layers.value = [this.blank()];
+  }
+
+  private blank(): UpdateLayer {
+    return {
+      id: "web",
+      current: this.running ? this.running.version : "dev",
+      next: null,
+      phase: "idle",
+      notes: [],
+      sizes: null,
+      progress: null,
+      error: null,
+      readyElsewhere: false,
+      finalAction: "reload",
+    };
+  }
+
+  private get web(): UpdateLayer {
+    return this.layers.peek()[0] ?? this.blank();
+  }
+
+  private patch(p: Partial<UpdateLayer>): void {
+    this.layers.value = [{ ...this.web, ...p }];
+  }
+
+  private busy(): boolean {
+    const ph = this.web.phase;
+    return ph === "downloading" || ph === "applying";
+  }
+
+  async check(opts: { manual?: boolean } = {}): Promise<void> {
+    const running = this.running;
+    if (!running || this.busy()) return;
+    this.lastCheck = Date.now();
+    const before = this.web;
+    if (opts.manual) this.patch({ phase: "checking", error: null });
+    const reg = await swRegistration();
+    reg?.update().catch(() => {}); // a changed sw.js is installed and then waits (§12.3 step 1)
+    try {
+      const res = await fetch(`${BASE}release-manifest.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const m: unknown = await res.json();
+      if (!isReleaseManifest(m)) throw new Error("invalid release manifest");
+      if (this.busy()) return;
+      this.latest = m;
+      if (!isUpdate(m, running)) {
+        this.patch({ ...this.blank(), phase: "uptodate" });
+        return;
+      }
+      const id = releaseId(m);
+      const [rec, active] = await Promise.all([getRecord(id).catch(() => undefined), getMeta<string>("active").catch(() => undefined)]);
+      const readyElsewhere = active === id;
+      this.patch({
+        next: label(m, running),
+        current: label(running, m),
+        phase: readyElsewhere || rec?.complete ? "ready" : "available",
+        readyElsewhere,
+        error: null,
+        progress: null,
+        notes: notesBetween(m.notes ?? [], running.version, m.version),
+      });
+    } catch (err) {
+      if (opts.manual) this.patch({ phase: "error", error: t("update.checkFailed", "Could not check for updates: {msg}", { msg: String((err as Error)?.message ?? err) }) });
+      else if (before.phase === "checking") this.patch({ phase: "idle" });
+    }
+  }
+
+  /** Another window switched the pointer to `id`: this window only needs a reload (§12.3 step 5). */
+  noteSwitched(id: string): void {
+    if (!this.running || releaseId(this.running) === id) return;
+    void this.check();
+  }
+
+  private async currentRecord(): Promise<VersionRecord | null> {
+    if (!this.running) return null;
+    const own = await getRecord(releaseId(this.running)).catch(() => undefined);
+    if (own) return own;
+    const active = await getMeta<string>("active").catch(() => undefined);
+    return (active && (await getRecord(active).catch(() => undefined))) || null;
+  }
+
+  async refreshDetails(): Promise<void> {
+    const m = this.latest;
+    if (!m || !this.web.next) return;
+    try {
+      const [cur, have] = await Promise.all([this.currentRecord(), cachedHashes(m)]);
+      this.patch({ sizes: computeSizes(m, cur, have) });
+    } catch {
+      /* sizes stay unknown */
+    }
+  }
+
+  async download(): Promise<void> {
+    const m = this.latest;
+    if (!m || this.busy()) return;
+    const reg = await swRegistration();
+    if (!reg?.active || typeof caches === "undefined") {
+      // No service worker (unsupported browser / first visit still installing): a reload loads the new version.
+      this.patch({ phase: "ready" });
+      return;
+    }
+    const abort = new AbortController();
+    this.abort = abort;
+    this.patch({ phase: "downloading", error: null, progress: { bytes: 0, total: this.web.sizes?.download ?? 0, files: 0, filesTotal: 0 } });
+    try {
+      await downloadRelease(m, { signal: abort.signal, onProgress: (progress) => this.patch({ progress }) });
+      await this.prepareWorker(reg, m);
+      this.patch({ phase: "ready", progress: null });
+    } catch (err) {
+      const cancelled = abort.signal.aborted || (err as Error)?.name === "AbortError";
+      this.patch({
+        phase: cancelled ? "available" : "error",
+        progress: null,
+        error: cancelled
+          ? null
+          : t("update.downloadFailed", "Download failed ({path}: {msg}). The current version keeps working; try again later.", {
+              path: err instanceof DownloadError ? err.path : "-",
+              msg: String((err as Error)?.message ?? err),
+            }),
+      });
+    } finally {
+      this.abort = null;
+      await this.refreshDetails();
+    }
+  }
+
+  /** sw.js changed in the new release: let the browser install the new worker now; it waits (§12.3 step 4). */
+  private async prepareWorker(reg: ServiceWorkerRegistration, m: ReleaseManifest): Promise<void> {
+    const cur = await this.currentRecord();
+    const next = m.files.find((f) => f.path === "sw.js")?.sha256;
+    if (!cur || !next || cur.files["sw.js"]?.sha256 === next) return;
+    await reg.update().catch(() => {});
+    const settled = () => !reg.installing && !!reg.waiting;
+    await waitFor(settled, 15000, (fn) => {
+      const iv = setInterval(fn, 250);
+      return () => clearInterval(iv);
+    });
+  }
+
+  cancel(): void {
+    this.abort?.abort();
+  }
+
+  async apply(): Promise<void> {
+    const m = this.latest;
+    if (this.web.phase !== "ready" || !m) return;
+    this.patch({ phase: "applying" });
+    try {
+      // 1. Same-session windows flush notes and stash the PDF (§7.1).
+      await prepareSession();
+      const reg = await swRegistration();
+      if (reg?.active && !this.web.readyElsewhere) {
+        // 2. Switch the pointer (previous release kept for rollback), let the worker drop its cached view.
+        const id = releaseId(m);
+        await switchPointer(id);
+        await askWorker(reg.active, { type: `${MSG}invalidate` });
+        // 3. A new sw.js waits: activate it now.
+        if (reg.waiting) {
+          const waiting = reg.waiting;
+          await askWorker(waiting, { type: `${MSG}skip-waiting` }, 3000);
+          await waitFor(() => waiting.state === "activated" || waiting.state === "redundant", 3000, (fn) => {
+            waiting.addEventListener("statechange", fn);
+            return () => waiting.removeEventListener("statechange", fn);
+          });
+          await askWorker(reg.active, { type: `${MSG}invalidate` });
+        }
+        announceSwitched(id);
+      }
+      // 4. Reload this session's windows (§12.3 step 5). Other sessions only get the "ready" badge.
+      reloadSessionPeers();
+      location.reload();
+    } catch (err) {
+      this.patch({ phase: "error", error: t("update.applyFailed", "Could not switch to the new version: {msg}", { msg: String((err as Error)?.message ?? err) }) });
+    }
+  }
+}

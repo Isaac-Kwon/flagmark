@@ -13,6 +13,8 @@ import { keyName } from "./keys";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
 import { openAbout } from "../about/About";
 import { outOfRangePages } from "./pure";
+import { DetachButton } from "../session/DetachButton";
+import { UpdateButton } from "../pwa/UpdateButton";
 import "./lifecycle";
 import "./notes.css";
 
@@ -103,9 +105,11 @@ export function NotesPane() {
           »
         </button>
         <span class="notes-spacer" />
+        <UpdateButton compact />
         <button type="button" class="btn btn--toggle" aria-pressed={monospace.value} onClick={toggleMono} title={t("notes.mono", "Monospace font")}>
           {t("notes.monoShort", "Mono")}
         </button>
+        <DetachButton pane="notes" />
       </div>
 
       {readOnly && (

@@ -1,0 +1,14 @@
+[
+  {
+    "version": "0.2.0",
+    "date": "2026-12-01",
+    "en": "App updates: a new version is announced with an Update button (Alt+U) that shows the release notes and how much will be downloaded. Only changed files are downloaded, and your open PDF, page and notes are restored after the reload.",
+    "ko": "앱 업데이트: 새 버전이 나오면 \"업데이트\" 버튼(Alt+U)이 나타나 릴리스 노트와 내려받을 용량을 보여 줍니다. 바뀐 파일만 내려받고, 새로고침 뒤 열려 있던 PDF와 페이지, 메모를 그대로 복원합니다."
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-12-01",
+    "en": "First release: PDF pane and per-page notes, quoting with line numbers, export and import, offline use.",
+    "ko": "첫 릴리스: PDF pane과 페이지별 메모, 줄 번호 인용, 내보내기와 가져오기, 오프라인 사용."
+  }
+]

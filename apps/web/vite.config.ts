@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { manifestPlugin } from "./build/manifest-plugin.ts";
-import { precachePlugin } from "./build/precache-plugin.ts";
+import { BUILD_PLACEHOLDER, releasePlugin } from "./build/release-plugin.ts";
 import { noticesPlugin } from "./build/notices-plugin.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,6 +40,23 @@ function copyPdfjs(): Plugin {
   };
 }
 
+/**
+ * scripts/check-hash-stability.mjs sets PDF_REVIEWER_HASH_PROBE to inject a one-line app-code change
+ * into the entry module; vendor-* chunks and pdfjs/ must keep their hashes (§12.3).
+ */
+function hashProbe(): Plugin | null {
+  const probe = process.env.PDF_REVIEWER_HASH_PROBE;
+  if (!probe) return null;
+  return {
+    name: "pdf-reviewer:hash-probe",
+    enforce: "pre",
+    transform(code, id) {
+      if (!/[\\/]src[\\/]main\.tsx$/.test(id)) return null;
+      return { code: `${code}\n(globalThis as Record<string, unknown>).__prHashProbe = ${JSON.stringify(probe)};\n`, map: null };
+    },
+  };
+}
+
 function htmlMeta(): Plugin {
   return {
     name: "pdf-reviewer:html-meta",
@@ -51,6 +68,8 @@ function htmlMeta(): Plugin {
           { tag: "meta", attrs: { name: "app-version", content: APP_VERSION }, injectTo: "head-prepend" as const },
         ];
         if (!ctx.server) {
+          // Build id (content hash of the other files) is stamped in by releasePlugin after bundling.
+          tags.push({ tag: "meta", attrs: { name: "app-build", content: BUILD_PLACEHOLDER }, injectTo: "head-prepend" as const });
           tags.unshift({
             tag: "meta",
             attrs: { "http-equiv": "Content-Security-Policy", content: CSP } as never,
@@ -65,7 +84,15 @@ function htmlMeta(): Plugin {
 
 export default defineConfig({
   base: BASE_PATH,
-  plugins: [copyPdfjs(), noticesPlugin(), htmlMeta(), manifestPlugin(BASE_PATH), preact(), precachePlugin()],
+  plugins: [
+    copyPdfjs(),
+    noticesPlugin(),
+    htmlMeta(),
+    manifestPlugin(BASE_PATH),
+    preact(),
+    hashProbe(),
+    releasePlugin({ version: APP_VERSION, notesFile: resolve(here, "release-notes.json") }),
+  ],
   define: {
     __PDFJS_VERSION__: JSON.stringify(PDFJS_VERSION),
   },
@@ -79,6 +106,14 @@ export default defineConfig({
         entryFileNames: "assets/app-core.[hash].js",
         chunkFileNames: "assets/[name].[hash].js",
         assetFileNames: "assets/[name].[hash][extname]",
+        // Deterministic vendor chunks that never import app code, so an app-only change keeps their
+        // hashes (and their cached blobs) stable across releases (§12.3).
+        codeSplitting: {
+          groups: [
+            { name: "vendor-preact", test: /node_modules[\\/](preact|@preact[\\/]signals(-core)?)[\\/]/, priority: 2 },
+            { name: "vendor", test: /node_modules[\\/]/, priority: 1 },
+          ],
+        },
       },
     },
   },
