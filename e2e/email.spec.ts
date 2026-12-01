@@ -84,9 +84,38 @@ test("email version uses printed lineno numbers, and copying it is not an export
     ].join("\n"),
   );
 
-  // Without printed numbers: quote-only locations.
-  await dlg.getByTestId("email-printed").uncheck();
+  // PDF Reviewer's own line numbers: the "line N" of each quote head.
+  const own = (needle: string) => {
+    const m = /^line (\d+)(?:-(\d+))?/.exec(quoteBlock(needle))!;
+    return m[2] && m[2] !== m[1] ? `ll\\. ${m[1]}–${m[2]}` : `l\\. ${m[1]}`;
+  };
+  await dlg.getByTestId("email-lines").selectOption("app");
+  await expect(dlg.getByTestId("email-status")).toHaveText(/as PDF Reviewer counts them/);
+  await expect(dlg.getByTestId("email-text")).toHaveValue(new RegExp(`^2\\. p\\. 1, ${own("comparator")}: "the comparator`, "m"));
+  await expect(dlg.getByTestId("email-text")).toHaveValue(new RegExp(`^3\\. p\\. 1, ${own("one point two")}: "fixed at`, "m"));
+
+  // Without line numbers: quote-only locations.
+  await dlg.getByTestId("email-lines").selectOption("none");
   await expect(dlg.getByTestId("email-text")).toHaveValue(/^2\. p\. 1: "the comparator offset is calibrated once"$/m);
+
+  // Grouped by page: a page heading, and the page drops out of each comment's location.
+  await dlg.getByTestId("email-lines").selectOption("printed");
+  await dlg.getByTestId("email-group").check();
+  await expect(dlg.getByTestId("email-text")).toHaveValue(
+    [
+      "Page 1",
+      "",
+      "1. General: the abstract is missing.",
+      "",
+      '2. l. 2: "the comparator offset is calibrated once"',
+      "   Say how often.",
+      "",
+      '3. ll. 9–10: "fixed at exactly one point two volts"',
+      "   Give the tolerance.",
+      "",
+    ].join("\n"),
+  );
+  await dlg.getByTestId("email-group").uncheck();
 
   await dlg.getByTestId("email-copy").click();
   await expect(dlg).toBeHidden();
@@ -103,8 +132,10 @@ test("email version of a PDF without line numbers locates comments by quote", as
   await page.getByTestId("full-email").click();
   const dlg = page.getByTestId("email-view");
   await expect(dlg.getByTestId("email-status")).toHaveText(/No printed line numbers/);
-  await expect(dlg.getByTestId("email-printed")).toBeDisabled();
   await expect(dlg.getByTestId("email-text")).toHaveValue('1. p. 1: "We present a fixture paper"\n   Too vague.\n');
+  // PDF Reviewer's own line numbers work without printed ones.
+  await dlg.getByTestId("email-lines").selectOption("app");
+  await expect(dlg.getByTestId("email-text")).toHaveValue(/^1\. p\. 1, ll?\. \d+(–\d+)?: "We present a fixture paper"\n {3}Too vague\.\n$/);
 });
 
 test("email format: presets, a template per case, blocks (click, drag, text around a field), JSON, kept after reload", async ({ page, browserName }) => {
@@ -126,13 +157,13 @@ test("email format: presets, a template per case, blocks (click, drag, text arou
   // Cases: the comment has a quote and printed line numbers; without line numbers it moves to the other case.
   await expect(dlg.getByTestId("email-case-quoteLines")).toContainText("1");
   await expect(dlg.getByTestId("email-case-quoteNoLines")).toContainText("0");
-  await dlg.getByTestId("email-printed").uncheck();
+  await dlg.getByTestId("email-lines").selectOption("none");
   await expect(dlg.getByTestId("email-case-quoteNoLines")).toContainText("1");
   await dlg.getByTestId("email-case-quoteNoLines").click();
   await dlg.getByTestId("email-mode-text").click();
   await dlg.getByTestId("email-template").fill("p{page} «{quote}» {comment}");
   await expect(out).toHaveValue("1. p1 «the comparator offset is calibrated once» Say how often.\n");
-  await dlg.getByTestId("email-printed").check();
+  await dlg.getByTestId("email-lines").selectOption("printed");
   await expect(out).toHaveValue(/^1\. p\. 1, l\. 2: "the comparator/); // the other case's template is untouched
 
   // Blocks: select the Quote block of the "quote + line numbers" case, add text around it.
@@ -162,7 +193,7 @@ test("email format: presets, a template per case, blocks (click, drag, text arou
   const file = await download;
   expect(file.suggestedFilename()).toBe("email-format.json");
   const json = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString("utf8")));
-  expect(json).toMatchObject({ kind: "pdf-reviewer/email-format", version: 3, format: { header: "{file} comments:", quoteNoLines: "p{page} «{quote}» {comment}", marker: "number" } });
+  expect(json).toMatchObject({ kind: "pdf-reviewer/email-format", version: 4, format: { header: "{file} comments:", quoteNoLines: "p{page} «{quote}» {comment}", marker: "number" } });
   await dlg.getByTestId("email-json-open").click();
   await dlg.getByTestId("email-json-text").fill(JSON.stringify({ format: { ...json.format, header: "Dear authors,\n\nMy {count} comments on {file}:" } }));
   await dlg.getByTestId("email-json-apply").click();

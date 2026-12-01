@@ -1,6 +1,6 @@
 import path from "node:path";
 import { beforeAll, describe, expect, test } from "vitest";
-import { detectPrintedLines, flattenQuote, formatEmailReview, printedRangeForQuote, shortenQuote, stripPrintedNumbers } from "../src/email";
+import { detectPrintedLines, emailCaseCounts, flattenQuote, formatEmailReview, printedRangeForQuote, shortenQuote, stripPrintedNumbers } from "../src/email";
 import { computePageLines } from "../src/lines";
 import type { PageLines, TextItemLike, ViewportLike } from "../src/types";
 import { REPO_ROOT, loadPdfPages, type LoadedPage } from "./helpers/pdf";
@@ -179,5 +179,82 @@ describe("detectPrintedLines (fixtures/en-lineno.pdf)", () => {
         expect(detectPrintedLines(p.items, p.viewport), `${f} p${p.pageNumber}`).toBeNull();
       }
     }
+  });
+});
+
+describe("EmailOptions.lineNumbers", () => {
+  const notes = new Map<number, string>([
+    [2, "Page.\n\nline 4\n```\nalpha\n```\nA.\n\nline 4-5\n```\nbeta\n```\nB.\n\narea 10,10,20,20\n```\ngamma\n```\nG.\n\narea 70,5,95,20\n```\n```\nArea.\n"],
+  ]);
+  // Printed range for alpha only; beta has none; gamma (no `line`) is never asked.
+  const printedLines = (_page: number, _head: unknown, text: string) => (text.includes("alpha") ? { start: 40, end: 40 } : null);
+
+  test("printed (default) uses the callback's range; quotes without one fall to quoteNoLines", () => {
+    expect(emailCaseCounts(notes, { printedLines })).toEqual({ quoteLines: 1, quoteNoLines: 2, areaItem: 1, pageItem: 1 });
+    expect(emailCaseCounts(notes, { printedLines, lineNumbers: "printed" })).toEqual({ quoteLines: 1, quoteNoLines: 2, areaItem: 1, pageItem: 1 });
+    expect(formatEmailReview(notes, { printedLines })).toBe(
+      [
+        "1. p. 2: Page.",
+        "",
+        '2. p. 2, l. 40: "alpha"',
+        "   A.",
+        "",
+        '3. p. 2: "beta"',
+        "   B.",
+        "",
+        '4. p. 2: "gamma"',
+        "   G.",
+        "",
+        "5. p. 2, marked area (top right)",
+        "   Area.",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("app uses the quote head's own line / range, whatever the callback says", () => {
+    expect(emailCaseCounts(notes, { printedLines, lineNumbers: "app" })).toEqual({ quoteLines: 2, quoteNoLines: 1, areaItem: 1, pageItem: 1 });
+    expect(formatEmailReview(notes, { lineNumbers: "app" })).toBe(
+      [
+        "1. p. 2: Page.",
+        "",
+        '2. p. 2, l. 4: "alpha"',
+        "   A.",
+        "",
+        '3. p. 2, ll. 4–5: "beta"',
+        "   B.",
+        "",
+        '4. p. 2: "gamma"',
+        "   G.",
+        "",
+        "5. p. 2, marked area (top right)",
+        "   Area.",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("none shows no line numbers; area-only and page comments never have any", () => {
+    expect(emailCaseCounts(notes, { printedLines, lineNumbers: "none" })).toEqual({ quoteLines: 0, quoteNoLines: 3, areaItem: 1, pageItem: 1 });
+    const text = formatEmailReview(notes, { printedLines, lineNumbers: "none" });
+    expect(text).not.toMatch(/l\. \d|ll\. \d/);
+    expect(text).toContain('2. p. 2: "alpha"');
+  });
+
+  test("lineNumbers wins over showPrintedLines; showPrintedLines false alone means none", () => {
+    expect(emailCaseCounts(notes, { printedLines, showPrintedLines: false })).toEqual({ quoteLines: 0, quoteNoLines: 3, areaItem: 1, pageItem: 1 });
+    expect(emailCaseCounts(notes, { printedLines, showPrintedLines: false, lineNumbers: "app" }).quoteLines).toBe(2);
+    expect(emailCaseCounts(notes, { printedLines, showPrintedLines: true, lineNumbers: "none" }).quoteLines).toBe(0);
+    expect(formatEmailReview(notes, { printedLines, showPrintedLines: false, lineNumbers: "printed" })).toContain('l. 40: "alpha"');
+  });
+
+  test("printed margin numbers are stripped from the quote whatever is shown", () => {
+    const n = new Map<number, string>([[1, "line 4\n```\n10 first\n11 second\n```\nC.\n"]]);
+    const cb = () => ({ start: 10, end: 11 });
+    for (const lineNumbers of ["printed", "app", "none"] as const) {
+      expect(formatEmailReview(n, { printedLines: cb, lineNumbers }), lineNumbers).toContain('"first second"');
+    }
+    expect(formatEmailReview(n, { printedLines: cb, lineNumbers: "app" })).toContain("l. 4:");
+    expect(formatEmailReview(n, { printedLines: cb, lineNumbers: "printed" })).toContain("ll. 10–11:");
   });
 });

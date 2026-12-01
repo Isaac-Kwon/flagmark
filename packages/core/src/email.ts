@@ -209,14 +209,29 @@ export function printedRangeForQuote(
 // ---------------------------------------------------------------------------
 // Email text
 
+/**
+ * Which line numbers the locations show: those printed in the PDF (LaTeX lineno, found through `printedLines`),
+ * PDF Reviewer's own (the quote head's `line`, as in the notes), or none.
+ */
+export type EmailLineNumbers = "printed" | "app" | "none";
+export const EMAIL_LINE_NUMBERS: readonly EmailLineNumbers[] = ["printed", "app", "none"];
+
 export interface EmailOptions {
   /** Printed line range for a quote on `page` (null = none, quote only). */
   printedLines?: (page: number, head: QuoteHead, quoteText: string) => LineRange | null;
   /**
-   * Show the printed line numbers in the locations (default true). When false they are still used to drop margin
-   * numbers that a selection across lines picked up from the text (see stripPrintedNumbers).
+   * Which line numbers to show (default "printed", or "none" when showPrintedLines is false). Printed numbers that a
+   * selection across lines picked up from the margin are dropped from the quote whatever is shown
+   * (see stripPrintedNumbers).
    */
+  lineNumbers?: EmailLineNumbers;
+  /** Older switch for lineNumbers "printed" (true, default) / "none" (false); lineNumbers wins when set. */
   showPrintedLines?: boolean;
+  /**
+   * Group the comments by page: each page starts with the pageHeading template, and {page} is empty in the comment
+   * templates (put it in an optional part, "[[p. {page}, ]]", so it drops out). Numbering runs on across pages.
+   */
+  groupByPage?: boolean;
   /** Shorten quotes longer than this many characters to "start … end" (0 = never). Default 160. */
   maxQuoteLength?: number;
   /** Output format (default DEFAULT_EMAIL_FORMAT). */
@@ -303,37 +318,41 @@ export interface EmailContext {
  *     2. p. 3: page comment (text before the first quote)
  *
  * ). Pages ascending, notes in order. Fields per comment: {n} running number, {page} physical PDF page (1-based),
- * {lines} the printed line label (lineSingle / lineRange with {start} {end}) when `printedLines` finds one and
- * `showPrintedLines` is on, {quote} the quote flattened to one line, {comment} the comment as written, {area} the
+ * {lines} the line label (lineSingle / lineRange with {start} {end}) when the quote has line numbers of the chosen
+ * kind (EmailOptions.lineNumbers), {quote} the quote flattened to one line, {comment} the comment as written, {area} the
  * rough position of a marked area without text ("top right"). Each comment is rendered with the template of its
  * case (collectEmailItems). Header / footer get {file} {reviewer} {date}
- * {count}. Ends with a single LF; "" when there are no notes.
+ * {count}. Grouped by page, each page's comments follow its pageHeading ({page}). Ends with a single LF; "" when there are no notes.
  */
 export function formatEmailReview(notes: PageNotes, opts: EmailOptions = {}): string {
   return renderEmail(notes, opts).text;
 }
 
 /** Which part of the format produced a block of the email text. */
-export type EmailBlockKind = EmailCase | "header" | "footer";
+export type EmailBlockKind = EmailCase | "pageHeading" | "header" | "footer";
 
 /** A block of the email text: a comment (with its case), or the greeting / closing; lines as tagged spans. */
 export interface EmailBlock {
   kind: EmailBlockKind;
-  /** Comments: PDF page and running number. */
+  /** Comments and page headings: PDF page; comments: running number. */
   page?: number;
   n?: number;
   /** Comments with printed line numbers: which template rendered {lines}. */
   lineKind?: "lineSingle" | "lineRange";
   /** Spans: `field` is the template field (or "marker" for the list marker); undefined = template text. */
   lines: TemplateSpan[][];
+  /** A blank line comes before this block in the text. */
+  gapBefore: boolean;
 }
 
 export interface RenderedEmail {
   /** The email text (what is copied). */
   text: string;
-  /** The same text as blocks, in order. Between blocks: one blank line (comments: only with blankLineBetween). */
+  /**
+   * The same text as blocks, in order. A blank line (gapBefore) after the greeting, before the closing and before each
+   * page heading; between comments, and after a page heading, only with blankLineBetween.
+   */
   blocks: EmailBlock[];
-  blankLineBetween: boolean;
 }
 
 function trimBlankSpanLines(lines: TemplateSpan[][]): TemplateSpan[][] {
@@ -359,42 +378,40 @@ function withMarker(lines: TemplateSpan[][], marker: string): TemplateSpan[][] {
 export function renderEmail(notes: PageNotes, opts: EmailOptions = {}): RenderedEmail {
   const fmt = opts.format ?? DEFAULT_EMAIL_FORMAT;
   const items = collectEmailItems(notes, opts);
-  const empty: RenderedEmail = { text: "", blocks: [], blankLineBetween: fmt.blankLineBetween };
-  if (!items.length) return empty;
+  if (!items.length) return { text: "", blocks: [] };
 
   const count = String(items.length);
-  const comments: EmailBlock[] = items.map((it, k) => ({
-    kind: it.case,
-    page: it.page,
-    n: k + 1,
-    lineKind: it.lineKind,
-    lines: withMarker(
-      trimBlankSpanLines(renderTemplateSpans(fmt[it.case], { ...it.vars, n: String(k + 1), count })),
-      markerText(fmt.marker, k + 1),
-    ),
-  }));
   const frameVars = { ...EMPTY_VARS, ...contextVars(opts), count };
-  const header: EmailBlock = { kind: "header", lines: trimBlankSpanLines(renderTemplateSpans(fmt.header, frameVars)) };
-  const footer: EmailBlock = { kind: "footer", lines: trimBlankSpanLines(renderTemplateSpans(fmt.footer, frameVars)) };
-  const blocks = [header, ...comments, footer].filter((b) => b.lines.length > 0);
+  const block = (kind: EmailBlockKind, tpl: string, vars: Record<string, string>): EmailBlock => ({
+    kind,
+    lines: trimBlankSpanLines(renderTemplateSpans(tpl, vars)),
+    gapBefore: false,
+  });
+  const body: EmailBlock[] = [];
+  items.forEach((it, k) => {
+    if (opts.groupByPage && it.page !== items[k - 1]?.page) {
+      body.push({ ...block("pageHeading", fmt.pageHeading, { ...EMPTY_VARS, ...contextVars(opts), page: String(it.page) }), page: it.page });
+    }
+    const c = block(it.case, fmt[it.case], { ...it.vars, n: String(k + 1), count });
+    body.push({ ...c, page: it.page, n: k + 1, lineKind: it.lineKind, lines: withMarker(c.lines, markerText(fmt.marker, k + 1)) });
+  });
+  const blocks = [block("header", fmt.header, frameVars), ...body, block("footer", fmt.footer, frameVars)].filter((b) => b.lines.length > 0);
 
   const out: string[] = [];
   blocks.forEach((b, i) => {
-    if (i > 0) {
-      const prev = blocks[i - 1];
-      const bothComments = prev.kind !== "header" && b.kind !== "footer";
-      if (!bothComments || fmt.blankLineBetween) out.push("");
-    }
+    const prev = blocks[i - 1];
+    b.gapBefore = !!prev && (prev.kind === "header" || b.kind === "footer" || b.kind === "pageHeading" || fmt.blankLineBetween);
+    if (b.gapBefore) out.push("");
     out.push(...spanLinesText(b.lines));
   });
-  return { text: out.join("\n") + "\n", blocks, blankLineBetween: fmt.blankLineBetween };
+  return { text: out.join("\n") + "\n", blocks };
 }
 
 /** One comment of the email: its case (which template renders it) and its field values ({n} {count} not set yet). */
 export interface EmailItem {
   case: EmailCase;
   page: number;
-  /** Set when printed line numbers are shown: which template renders {lines}. */
+  /** Set when line numbers are shown: which template renders {lines}. */
   lineKind?: "lineSingle" | "lineRange";
   vars: Record<string, string>;
 }
@@ -407,7 +424,7 @@ function contextVars(opts: EmailOptions) {
 
 /**
  * The comments of the review in email order, each with its case:
- * a quote with printed line numbers (found and shown) -> quoteLines; a quote without -> quoteNoLines;
+ * a quote with line numbers of the chosen kind (EmailOptions.lineNumbers) -> quoteLines; a quote without -> quoteNoLines;
  * a marked area without text -> areaItem; a page comment (or a quote block with neither text nor area) -> pageItem.
  */
 export function collectEmailItems(notes: PageNotes, opts: EmailOptions = {}): EmailItem[] {
@@ -415,6 +432,9 @@ export function collectEmailItems(notes: PageNotes, opts: EmailOptions = {}): Em
   const maxQuote = opts.maxQuoteLength ?? 160;
   const ctx = contextVars(opts);
   const empty = EMPTY_VARS;
+  const source: EmailLineNumbers = opts.lineNumbers ?? (opts.showPrintedLines === false ? "none" : "printed");
+  /** {page} in the comment templates (empty when grouped: the page heading carries it). */
+  const pageVar = (page: number) => (opts.groupByPage ? "" : String(page));
 
   const items: EmailItem[] = [];
   for (const page of [...notes.keys()].sort((a, b) => a - b)) {
@@ -422,14 +442,14 @@ export function collectEmailItems(notes: PageNotes, opts: EmailOptions = {}): Em
     if (!note.trim()) continue;
     const st = parseNote(note);
     if (st.pageComment) {
-      items.push({ case: "pageItem", page, vars: { ...empty, ...ctx, page: String(page), comment: st.pageComment } });
+      items.push({ case: "pageItem", page, vars: { ...empty, ...ctx, page: pageVar(page), comment: st.pageComment } });
     }
     for (const c of st.comments) {
       const head = c.quote.head;
       const text = c.quote.fence.content;
       const printed = head.line && text.trim() ? opts.printedLines?.(page, head, text) ?? null : null;
       const quote = shortenQuote(flattenQuote(printed ? stripPrintedNumbers(text, printed) : text), maxQuote);
-      const shown = printed && opts.showPrintedLines !== false ? printed : null;
+      const shown = !quote ? null : source === "printed" ? printed : source === "app" ? (head.line ?? null) : null;
       const start = shown ? String(shown.start) : "";
       const end = shown ? String(shown.end) : "";
       const lines = shown
@@ -439,7 +459,7 @@ export function collectEmailItems(notes: PageNotes, opts: EmailOptions = {}): Em
       const area = !quote && head.area ? areaLabel(head.area) : "";
       const kase: EmailCase = quote ? (shown ? "quoteLines" : "quoteNoLines") : area ? "areaItem" : "pageItem";
       const lineKind = shown ? (shown.end > shown.start ? "lineRange" : "lineSingle") : undefined;
-      items.push({ case: kase, page, lineKind, vars: { ...empty, ...ctx, page: String(page), lines, start, end, quote, comment: body, area } });
+      items.push({ case: kase, page, lineKind, vars: { ...empty, ...ctx, page: pageVar(page), lines, start, end, quote, comment: body, area } });
     }
   }
   return items;

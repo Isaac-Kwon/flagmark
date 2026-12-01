@@ -2,11 +2,16 @@
 // builder edits the same templates as tokens (parseTemplate / serializeTemplate), so the two views stay in sync.
 //
 // Every comment falls into exactly one CASE, and each case has its own template:
-//   quoteLines    a quote, and the PDF's printed line numbers were found for it (and are switched on)
-//   quoteNoLines  a quote without printed line numbers
+//   quoteLines    a quote with line numbers (see below)
+//   quoteNoLines  a quote without line numbers
 //   areaItem      no quote: a marked area of a page without text
 //   pageItem      no quote: a page comment (text before the first quote of a page)
 // ("No quote, with line numbers" cannot happen: line numbers are found through the quote.)
+// Which line numbers a quote gets is an option of the output (email.ts EmailOptions.lineNumbers): the ones printed
+// in the PDF (LaTeX lineno), PDF Reviewer's own (the quote head's `line`), or none.
+//
+// Grouped by page (EmailOptions.groupByPage), each page starts with the pageHeading template and {page} is empty in
+// the comment templates, so the presets put the page in an optional part ("[[p. {page}, ]]") that drops out there.
 //
 // Each comment starts with the list MARKER of the format ("1. ", "1) ", "- ", "• " or nothing) and its further lines
 // are indented by the marker's width, so the templates themselves carry no numbering and switching the marker
@@ -56,6 +61,8 @@ export interface EmailFormat {
   lineSingle: string;
   /** `{lines}` for a range of printed lines. */
   lineRange: string;
+  /** Heading of each page's comments when the email is grouped by page. */
+  pageHeading: string;
   /** Text before the comments (greeting); "" = none. */
   header: string;
   /** Text after the comments (closing); "" = none. */
@@ -66,8 +73,8 @@ export interface EmailFormat {
   blankLineBetween: boolean;
 }
 
-export type EmailTemplateKey = EmailCase | "lineSingle" | "lineRange" | "header" | "footer";
-export const EMAIL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = [...EMAIL_CASES, "lineSingle", "lineRange", "header", "footer"];
+export type EmailTemplateKey = EmailCase | "lineSingle" | "lineRange" | "pageHeading" | "header" | "footer";
+export const EMAIL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = [...EMAIL_CASES, "lineSingle", "lineRange", "pageHeading", "header", "footer"];
 
 /** Fields that have a value in each template (the builder's palette). Others render empty there. */
 export const EMAIL_FIELDS: Record<EmailTemplateKey, readonly string[]> = {
@@ -77,18 +84,20 @@ export const EMAIL_FIELDS: Record<EmailTemplateKey, readonly string[]> = {
   pageItem: ["page", "comment", "n"],
   lineSingle: ["start"],
   lineRange: ["start", "end"],
+  pageHeading: ["page"],
   header: ["file", "reviewer", "date", "count"],
   footer: ["file", "reviewer", "date", "count"],
 };
 export const ALL_EMAIL_FIELDS: readonly string[] = ["n", "page", "lines", "start", "end", "quote", "comment", "area", "file", "reviewer", "date", "count"];
 
 export const DEFAULT_EMAIL_FORMAT: EmailFormat = {
-  quoteLines: 'p. {page}, {lines}: "{quote}"\n{comment}',
-  quoteNoLines: 'p. {page}: "{quote}"\n{comment}',
-  areaItem: "p. {page}, marked area ({area})\n{comment}",
-  pageItem: "p. {page}: {comment}",
+  quoteLines: '[[p. {page}, ]]{lines}: "{quote}"\n{comment}',
+  quoteNoLines: '[[p. {page}: ]]"{quote}"\n{comment}',
+  areaItem: "[[p. {page}, ]]marked area ({area})\n{comment}",
+  pageItem: "[[p. {page}: ]]{comment}",
   lineSingle: "l. {start}",
   lineRange: "ll. {start}–{end}",
+  pageHeading: "Page {page}",
   header: "",
   footer: "",
   marker: "number",
@@ -105,12 +114,13 @@ export const EMAIL_PRESETS: readonly EmailPreset[] = [
   {
     id: "reply",
     format: {
-      quoteLines: "Page {page}, {lines}:\n> {quote}\n{comment}",
-      quoteNoLines: "Page {page}:\n> {quote}\n{comment}",
-      areaItem: "Page {page} (marked area, {area}):\n{comment}",
-      pageItem: "Page {page}:\n{comment}",
+      quoteLines: "[[Page {page}, ]]{lines}:\n> {quote}\n{comment}",
+      quoteNoLines: "[[Page {page}:]]\n> {quote}\n{comment}",
+      areaItem: "[[Page {page} ]](marked area, {area}):\n{comment}",
+      pageItem: "[[Page {page}:]]\n{comment}",
       lineSingle: "line {start}",
       lineRange: "lines {start}–{end}",
+      pageHeading: "Page {page}",
       header: "",
       footer: "",
       marker: "none",
@@ -120,12 +130,13 @@ export const EMAIL_PRESETS: readonly EmailPreset[] = [
   {
     id: "compact",
     format: {
-      quoteLines: 'p{page} {lines} "{quote}"[[: {comment}]]',
-      quoteNoLines: 'p{page} "{quote}"[[: {comment}]]',
-      areaItem: "p{page} ({area})[[: {comment}]]",
-      pageItem: "p{page}: {comment}",
+      quoteLines: '[[p{page} ]]{lines} "{quote}"[[: {comment}]]',
+      quoteNoLines: '[[p{page} ]]"{quote}"[[: {comment}]]',
+      areaItem: "[[p{page} ]]({area})[[: {comment}]]",
+      pageItem: "[[p{page}: ]]{comment}",
       lineSingle: "L{start}",
       lineRange: "L{start}-{end}",
+      pageHeading: "p{page}:",
       header: "",
       footer: "",
       marker: "dash",
@@ -135,12 +146,13 @@ export const EMAIL_PRESETS: readonly EmailPreset[] = [
   {
     id: "korean",
     format: {
-      quoteLines: "{page}쪽 {lines}: “{quote}”\n{comment}",
-      quoteNoLines: "{page}쪽: “{quote}”\n{comment}",
-      areaItem: "{page}쪽 (표시 영역: {area})\n{comment}",
-      pageItem: "{page}쪽: {comment}",
+      quoteLines: "[[{page}쪽 ]]{lines}: “{quote}”\n{comment}",
+      quoteNoLines: "[[{page}쪽: ]]“{quote}”\n{comment}",
+      areaItem: "[[{page}쪽 ]](표시 영역: {area})\n{comment}",
+      pageItem: "[[{page}쪽: ]]{comment}",
       lineSingle: "{start}행",
       lineRange: "{start}–{end}행",
+      pageHeading: "{page}쪽",
       header: "",
       footer: "",
       marker: "number",
@@ -164,16 +176,43 @@ export function matchingPreset(f: EmailFormat): EmailPreset["id"] | null {
 }
 
 /**
+ * Comment templates of the presets before grouping by page (bare {page}), mapped to the current ones (page in an
+ * optional part). A stored or imported copy of an old preset template is upgraded, so it renders the same ungrouped
+ * and drops the page when grouped.
+ */
+const OLD_PRESET_TEMPLATES: ReadonlyMap<string, string> = new Map([
+  ['p. {page}, {lines}: "{quote}"\n{comment}', '[[p. {page}, ]]{lines}: "{quote}"\n{comment}'],
+  ['p. {page}: "{quote}"\n{comment}', '[[p. {page}: ]]"{quote}"\n{comment}'],
+  ["p. {page}, marked area ({area})\n{comment}", "[[p. {page}, ]]marked area ({area})\n{comment}"],
+  ["p. {page}: {comment}", "[[p. {page}: ]]{comment}"],
+  ["Page {page}, {lines}:\n> {quote}\n{comment}", "[[Page {page}, ]]{lines}:\n> {quote}\n{comment}"],
+  ["Page {page}:\n> {quote}\n{comment}", "[[Page {page}:]]\n> {quote}\n{comment}"],
+  ["Page {page} (marked area, {area}):\n{comment}", "[[Page {page} ]](marked area, {area}):\n{comment}"],
+  ["Page {page}:\n{comment}", "[[Page {page}:]]\n{comment}"],
+  ['p{page} {lines} "{quote}"[[: {comment}]]', '[[p{page} ]]{lines} "{quote}"[[: {comment}]]'],
+  ['p{page} "{quote}"[[: {comment}]]', '[[p{page} ]]"{quote}"[[: {comment}]]'],
+  ["p{page} ({area})[[: {comment}]]", "[[p{page} ]]({area})[[: {comment}]]"],
+  ["p{page}: {comment}", "[[p{page}: ]]{comment}"],
+  ["{page}쪽 {lines}: “{quote}”\n{comment}", "[[{page}쪽 ]]{lines}: “{quote}”\n{comment}"],
+  ["{page}쪽: “{quote}”\n{comment}", "[[{page}쪽: ]]“{quote}”\n{comment}"],
+  ["{page}쪽 (표시 영역: {area})\n{comment}", "[[{page}쪽 ]](표시 영역: {area})\n{comment}"],
+  ["{page}쪽: {comment}", "[[{page}쪽: ]]{comment}"],
+]);
+
+/**
  * A stored format (settings JSON): missing or invalid fields fall back to the default.
  * Older formats are migrated so they render as before:
  * - before the cases (one `quoteItem` for every comment with a quote or area): that template serves all three;
- * - before the marker (no `marker` key): the templates number themselves ({n}), so the marker is "none".
+ * - before the marker (no `marker` key): the templates number themselves ({n}), so the marker is "none";
+ * - before grouping by page: copies of the old preset comment templates are upgraded (OLD_PRESET_TEMPLATES), and
+ *   the page heading is the default one.
  */
 export function normalizeEmailFormat(raw: unknown): EmailFormat {
   const d = DEFAULT_EMAIL_FORMAT;
   const o = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const s = (k: string): string | undefined => (typeof o[k] === "string" ? (o[k] as string).replace(/\r\n?/g, "\n") : undefined);
-  const legacy = s("quoteItem");
+  const up = (v: string | undefined): string | undefined => (v === undefined ? v : (OLD_PRESET_TEMPLATES.get(v) ?? v));
+  const legacy = up(s("quoteItem"));
   const hasTemplates = [...EMAIL_TEMPLATE_KEYS, "quoteItem"].some((k) => typeof o[k] === "string");
   const marker: EmailMarker = (EMAIL_MARKERS as readonly unknown[]).includes(o.marker)
     ? (o.marker as EmailMarker)
@@ -181,12 +220,13 @@ export function normalizeEmailFormat(raw: unknown): EmailFormat {
       ? "none"
       : d.marker;
   return {
-    quoteLines: s("quoteLines") ?? legacy ?? d.quoteLines,
-    quoteNoLines: s("quoteNoLines") ?? legacy ?? d.quoteNoLines,
-    areaItem: s("areaItem") ?? legacy ?? d.areaItem,
-    pageItem: s("pageItem") ?? d.pageItem,
+    quoteLines: up(s("quoteLines")) ?? legacy ?? d.quoteLines,
+    quoteNoLines: up(s("quoteNoLines")) ?? legacy ?? d.quoteNoLines,
+    areaItem: up(s("areaItem")) ?? legacy ?? d.areaItem,
+    pageItem: up(s("pageItem")) ?? d.pageItem,
     lineSingle: s("lineSingle") ?? d.lineSingle,
     lineRange: s("lineRange") ?? d.lineRange,
+    pageHeading: s("pageHeading") ?? d.pageHeading,
     header: s("header") ?? d.header,
     footer: s("footer") ?? d.footer,
     marker,
@@ -391,7 +431,7 @@ export function serializeTemplate(tokens: readonly TemplateToken[]): string {
 
 /** Marker and version of an exported format file. */
 export const EMAIL_FORMAT_JSON_KIND = "pdf-reviewer/email-format";
-export const EMAIL_FORMAT_JSON_VERSION = 3;
+export const EMAIL_FORMAT_JSON_VERSION = 4;
 
 /** A format as a JSON document: `{ "kind", "version", "format": { ... } }`, pretty-printed, ending in LF. */
 export function emailFormatToJson(f: EmailFormat): string {

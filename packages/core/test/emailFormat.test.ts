@@ -172,7 +172,7 @@ describe("JSON", () => {
   test("round trip, with kind and version", () => {
     const f: EmailFormat = { ...EMAIL_PRESETS[2].format, header: "Hi {reviewer},\n", footer: "Bye" };
     const json = emailFormatToJson(f);
-    expect(JSON.parse(json)).toMatchObject({ kind: "pdf-reviewer/email-format", version: 3, format: { header: "Hi {reviewer},\n" } });
+    expect(JSON.parse(json)).toMatchObject({ kind: "pdf-reviewer/email-format", version: 4, format: { header: "Hi {reviewer},\n" } });
     expect(json.endsWith("}\n")).toBe(true);
     expect(emailFormatFromJson(json)).toEqual(f);
   });
@@ -254,5 +254,168 @@ describe("renderEmail blocks", () => {
     ]);
     expect(r.blocks[0].lines).toEqual([[{ text: "Dear " }, { text: "Ed", field: "reviewer" }, { text: "," }]]);
     expect(renderEmail(new Map()).blocks).toEqual([]);
+  });
+});
+
+describe("groupByPage", () => {
+  const notes = new Map<number, string>([
+    [1, "Page comment.\n\nline 4\n```\nquoted text\n```\nComment.\n"],
+    [2, "area 70,5,95,20\n```\n```\nWhat is this?\n"],
+  ]);
+  const preset = (id: string) => EMAIL_PRESETS.find((p) => p.id === id)!.format;
+
+  test("default preset: heading per page, no {page} in comments, numbering runs on", () => {
+    expect(formatEmailReview(notes, { groupByPage: true, lineNumbers: "app" })).toBe(
+      [
+        "Page 1",
+        "",
+        "1. Page comment.",
+        "",
+        '2. l. 4: "quoted text"',
+        "   Comment.",
+        "",
+        "Page 2",
+        "",
+        "3. marked area (top right)",
+        "   What is this?",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("compact preset: no blank lines except before page headings", () => {
+    expect(formatEmailReview(notes, { groupByPage: true, lineNumbers: "app", format: preset("compact") })).toBe(
+      ["p1:", "- Page comment.", '- L4 "quoted text": Comment.', "", "p2:", "- (top right): What is this?", ""].join("\n"),
+    );
+  });
+
+  test("reply preset: the optional [[Page {page}:]] line drops out", () => {
+    expect(formatEmailReview(notes, { groupByPage: true, lineNumbers: "app", format: preset("reply") })).toBe(
+      [
+        "Page 1",
+        "",
+        "Page comment.",
+        "",
+        "line 4:",
+        "> quoted text",
+        "Comment.",
+        "",
+        "Page 2",
+        "",
+        "(marked area, top right):",
+        "What is this?",
+        "",
+      ].join("\n"),
+    );
+    const noLines = new Map<number, string>([[3, "line 3\n```\nsome text\n```\nHm.\n"]]);
+    expect(formatEmailReview(noLines, { groupByPage: true, lineNumbers: "none", format: preset("reply") })).toBe(["Page 3", "", "> some text", "Hm.", ""].join("\n"));
+    expect(formatEmailReview(noLines, { lineNumbers: "none", format: preset("reply") })).toBe(["Page 3:", "> some text", "Hm.", ""].join("\n"));
+  });
+
+  test("greeting and closing keep their gaps; heading uses {page}", () => {
+    const format: EmailFormat = { ...DEFAULT_EMAIL_FORMAT, header: "Hi", footer: "Bye", pageHeading: "== {page} ==" };
+    expect(formatEmailReview(new Map([[5, "Only.\n"]]), { groupByPage: true, format })).toBe(["Hi", "", "== 5 ==", "", "1. Only.", "", "Bye", ""].join("\n"));
+  });
+
+  test("ungrouped output is the same as with the old bare-{page} templates", () => {
+    const old = {
+      quoteLines: 'p. {page}, {lines}: "{quote}"\n{comment}',
+      quoteNoLines: 'p. {page}: "{quote}"\n{comment}',
+      areaItem: "p. {page}, marked area ({area})\n{comment}",
+      pageItem: "p. {page}: {comment}",
+      lineSingle: "l. {start}",
+      lineRange: "ll. {start}–{end}",
+      header: "",
+      footer: "",
+      marker: "number",
+      blankLineBetween: true,
+    };
+    const migrated = normalizeEmailFormat(old);
+    expect(migrated).toEqual(DEFAULT_EMAIL_FORMAT);
+    const opts = { lineNumbers: "app" as const };
+    expect(formatEmailReview(notes, { ...opts, format: migrated })).toBe(formatEmailReview(notes, opts));
+    expect(formatEmailReview(notes, opts)).toBe(
+      ["1. p. 1: Page comment.", "", '2. p. 1, l. 4: "quoted text"', "   Comment.", "", "3. p. 2, marked area (top right)", "   What is this?", ""].join("\n"),
+    );
+  });
+
+  test("gapBefore flags", () => {
+    const gaps = (o: Parameters<typeof renderEmail>[1]) => renderEmail(notes, o).blocks.map((b) => `${b.kind}:${b.gapBefore}`);
+    expect(gaps({ groupByPage: true, lineNumbers: "app" })).toEqual([
+      "pageHeading:false",
+      "pageItem:true",
+      "quoteLines:true",
+      "pageHeading:true",
+      "areaItem:true",
+    ]);
+    const compact = EMAIL_PRESETS.find((p) => p.id === "compact")!.format;
+    expect(gaps({ groupByPage: true, lineNumbers: "app", format: compact })).toEqual([
+      "pageHeading:false",
+      "pageItem:false",
+      "quoteLines:false",
+      "pageHeading:true",
+      "areaItem:false",
+    ]);
+    expect(gaps({ lineNumbers: "app", format: compact })).toEqual(["pageItem:false", "quoteLines:false", "areaItem:false"]);
+    const framed: EmailFormat = { ...compact, header: "Hi", footer: "Bye" };
+    expect(gaps({ lineNumbers: "app", format: framed })).toEqual(["header:false", "pageItem:true", "quoteLines:false", "areaItem:false", "footer:true"]);
+  });
+
+  test("page heading blocks carry the page, comments carry page and running number", () => {
+    const blocks = renderEmail(notes, { groupByPage: true, lineNumbers: "app" }).blocks;
+    expect(blocks.map((b) => [b.kind, b.page, b.n])).toEqual([
+      ["pageHeading", 1, undefined],
+      ["pageItem", 1, 1],
+      ["quoteLines", 1, 2],
+      ["pageHeading", 2, undefined],
+      ["areaItem", 2, 3],
+    ]);
+  });
+});
+
+describe("old preset templates and pageHeading", () => {
+  test("old preset comment templates are upgraded, per preset", () => {
+    for (const p of EMAIL_PRESETS) {
+      const old = { ...p.format } as Record<string, unknown>;
+      // The old templates are the current ones with the optional part around {page} unwrapped.
+      for (const k of ["quoteLines", "quoteNoLines", "areaItem", "pageItem"] as const) old[k] = (p.format[k] as string).replace(/\[\[([^\]]*\{page\}[^\]]*)\]\]/g, "$1");
+      expect(old.pageItem, p.id).not.toBe(p.format.pageItem);
+      expect(normalizeEmailFormat(old), p.id).toEqual(p.format);
+    }
+    expect(normalizeEmailFormat({ pageItem: "p. {page}: {comment}", quoteLines: 'p. {page}, {lines}: "{quote}"\n{comment}' })).toMatchObject({
+      pageItem: DEFAULT_EMAIL_FORMAT.pageItem,
+      quoteLines: DEFAULT_EMAIL_FORMAT.quoteLines,
+      pageHeading: "Page {page}",
+    });
+    expect(normalizeEmailFormat({ pageItem: "Page {page}:\n{comment}" }).pageItem).toBe("[[Page {page}:]]\n{comment}");
+    expect(normalizeEmailFormat({ pageItem: "p{page}: {comment}" }).pageItem).toBe("[[p{page}: ]]{comment}");
+    expect(normalizeEmailFormat({ areaItem: "{page}쪽 (표시 영역: {area})\n{comment}" }).areaItem).toBe("[[{page}쪽 ]](표시 영역: {area})\n{comment}");
+  });
+
+  test("the legacy single quoteItem template is upgraded too", () => {
+    const n = normalizeEmailFormat({ quoteItem: 'p. {page}: "{quote}"\n{comment}' });
+    expect(n.quoteLines).toBe('[[p. {page}: ]]"{quote}"\n{comment}');
+    expect(n.areaItem).toBe(n.quoteLines);
+  });
+
+  test("a custom template with bare {page} is left untouched", () => {
+    const custom = { pageItem: "Page {page} -> {comment}", quoteLines: 'p.{page} {lines} "{quote}" {comment}' };
+    expect(normalizeEmailFormat(custom)).toMatchObject(custom);
+  });
+
+  test("missing pageHeading takes the default, a given one is kept", () => {
+    expect(normalizeEmailFormat({}).pageHeading).toBe("Page {page}");
+    expect(normalizeEmailFormat({ pageHeading: "== {page} ==" }).pageHeading).toBe("== {page} ==");
+    expect(normalizeEmailFormat({ pageHeading: 3 }).pageHeading).toBe("Page {page}");
+  });
+
+  test("pageHeading round-trips through JSON (version 4)", () => {
+    const f: EmailFormat = { ...DEFAULT_EMAIL_FORMAT, pageHeading: "-- {page} --" };
+    const json = emailFormatToJson(f);
+    expect(JSON.parse(json).version).toBe(4);
+    expect(JSON.parse(json).format.pageHeading).toBe("-- {page} --");
+    expect(emailFormatFromJson(json)).toEqual(f);
+    for (const p of EMAIL_PRESETS) expect(emailFormatFromJson(emailFormatToJson(p.format))).toEqual(p.format);
+    expect(() => emailFormatFromJson('{"format":{"pageHeading":1}}')).toThrow(/pageHeading/);
   });
 });

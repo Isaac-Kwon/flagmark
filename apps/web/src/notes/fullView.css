@@ -91,6 +91,10 @@
   flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
   border-bottom: 1px solid var(--border); background: var(--surface-2);
 }
+.fv-email-bar { flex-wrap: wrap; row-gap: 2px; }
+.fv-email-bar label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: var(--fs-sm); }
+.fv-email-bar select { font: inherit; max-width: 14em; padding: 1px 4px; border: var(--border-w) solid var(--border-control); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+.fv-email-statusbar { flex: none; display: flex; padding: 2px var(--space-4); border-bottom: 1px solid var(--border); }
 .fv-email-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-sm); }
 .fv-email-bar .btn { flex: none; }
 .fv-email-text { flex: 1; min-height: 0; overflow: auto; padding: var(--space-2) var(--space-4) var(--space-6); outline: none; }

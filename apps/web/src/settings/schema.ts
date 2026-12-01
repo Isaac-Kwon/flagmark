@@ -1,7 +1,7 @@
 // Settings JSON (localStorage `pdf-reviewer:settings`, §12.2): pure parse / merge / migrate helpers (no DOM).
 // Other modules write their own keys into the same object (lang in app/i18n.ts, prettyEditor), so every
 // write is a read-modify-write that keeps keys it does not know.
-import { DEFAULT_EMAIL_FORMAT, normalizeEmailFormat, type EmailFormat } from "@pdf-reviewer/core";
+import { DEFAULT_EMAIL_FORMAT, EMAIL_LINE_NUMBERS, normalizeEmailFormat, type EmailFormat, type EmailLineNumbers } from "@pdf-reviewer/core";
 
 export const SETTINGS_KEY = "pdf-reviewer:settings";
 /** Pre-settings-store key of the Notes "Mono" toggle; migrated into `monospace`. */
@@ -57,10 +57,14 @@ export interface Settings {
   uiStyle: UiStyle;
   pdfScroll: PdfScrollMode;
   pdfSpread: PdfSpreadMode;
-  /** Email version (notes/emailView.tsx): user-defined format, printed line numbers on, long quotes shortened. */
+  /**
+   * Email version (notes/emailView.tsx): user-defined format; which line numbers (printed in the PDF by default,
+   * PDF Reviewer's, none; replaces the older boolean `emailPrinted`); long quotes shortened; grouped by page.
+   */
   emailFormat: EmailFormat;
-  emailPrinted: boolean;
+  emailLines: EmailLineNumbers;
   emailShorten: boolean;
+  emailGroupByPage: boolean;
   /** Email version: show the result as tagged parts (which template / field made which text). */
   emailShowParts: boolean;
 }
@@ -88,8 +92,9 @@ export const DEFAULT_SETTINGS: Settings = {
   pdfScroll: "continuous",
   pdfSpread: "none",
   emailFormat: DEFAULT_EMAIL_FORMAT,
-  emailPrinted: true,
+  emailLines: "printed",
   emailShorten: true,
+  emailGroupByPage: false,
   emailShowParts: false,
 };
 
@@ -139,8 +144,13 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     pdfScroll: (PDF_SCROLL_MODES as readonly unknown[]).includes(raw.pdfScroll) ? (raw.pdfScroll as PdfScrollMode) : d.pdfScroll,
     pdfSpread: (PDF_SPREAD_MODES as readonly unknown[]).includes(raw.pdfSpread) ? (raw.pdfSpread as PdfSpreadMode) : d.pdfSpread,
     emailFormat: normalizeEmailFormat(raw.emailFormat),
-    emailPrinted: bool(raw.emailPrinted, d.emailPrinted),
+    emailLines: (EMAIL_LINE_NUMBERS as readonly unknown[]).includes(raw.emailLines)
+      ? (raw.emailLines as EmailLineNumbers)
+      : raw.emailPrinted === false
+        ? "none"
+        : d.emailLines,
     emailShorten: bool(raw.emailShorten, d.emailShorten),
+    emailGroupByPage: bool(raw.emailGroupByPage, d.emailGroupByPage),
     emailShowParts: bool(raw.emailShowParts, d.emailShowParts),
   };
 }

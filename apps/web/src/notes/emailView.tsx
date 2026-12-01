@@ -1,6 +1,7 @@
-// Email version (File ▸ Email version…, and a button in the Full view dialog): the whole review as plain text for
-// an email to the author (core/email.ts). Locations use the line numbers PRINTED in the PDF when it was typeset
-// with LaTeX `lineno` (detected per page), otherwise the quote alone. Copying it is not an export: the review
+// Email version (File ▸ Email version…, a button in the Full view dialog, and the Email mode of the full view pane):
+// the whole review as plain text for an email to the author (core/email.ts). Locations use the line numbers the user
+// picks: those PRINTED in the PDF when it was typeset with LaTeX `lineno` (detected per page), PDF Reviewer's own
+// (the `line N` of each quote), or none (the quote alone). The comments can be grouped by page under a page heading. Copying it is not an export: the review
 // file's history and "unexported changes" state are untouched.
 //
 // The format is the user's (core/emailFormat.ts, kept in settings): "Customize format" opens an editor in the same
@@ -26,6 +27,7 @@ import {
   printedRangeForQuote,
   type EmailBlock,
   type EmailBlockKind,
+  type EmailLineNumbers,
   type EmailCase,
   type EmailMarker,
   type RenderedEmail,
@@ -103,10 +105,11 @@ const SAMPLE_NOTES: PageNotes = new Map([
 const sampleLines = (page: number): LineRange | null => (page === 2 ? { start: 112, end: 113 } : null);
 
 /** A part of the format; Comment and Line numbers have one template per case / kind. */
-type Part = "comment" | "lines" | "header" | "footer";
+type Part = "comment" | "lines" | "page" | "header" | "footer";
 const PART_KEYS: Record<Part, readonly EmailTemplateKey[]> = {
   comment: EMAIL_CASES,
   lines: ["lineSingle", "lineRange"],
+  page: ["pageHeading"],
   header: ["header"],
   footer: ["footer"],
 };
@@ -117,6 +120,8 @@ function partLabel(p: Part): string {
       return t("email.tpl.comment", "Comment");
     case "lines":
       return t("email.tpl.lines", "Line numbers");
+    case "page":
+      return t("email.tpl.pageHeading", "Page heading");
     case "header":
       return t("email.tpl.header", "Greeting");
     case "footer":
@@ -139,6 +144,8 @@ function keyLabel(k: EmailTemplateKey): string {
       return t("email.tpl.lineSingle", "One line");
     case "lineRange":
       return t("email.tpl.lineRange", "Line range");
+    case "pageHeading":
+      return t("email.tpl.pageHeading", "Page heading");
     case "header":
       return t("email.tpl.header", "Greeting");
     case "footer":
@@ -150,9 +157,9 @@ function keyLabel(k: EmailTemplateKey): string {
 function caseHint(k: EmailCase): string {
   switch (k) {
     case "quoteLines":
-      return t("email.caseHint.quoteLines", "A quote, and the PDF's printed line numbers were found for it.");
+      return t("email.caseHint.quoteLines", "A quote with line numbers: printed in the PDF or PDF Reviewer's, as chosen under Line numbers.");
     case "quoteNoLines":
-      return t("email.caseHint.quoteNoLines", "A quote, but no printed line numbers (none in the PDF, or switched off).");
+      return t("email.caseHint.quoteNoLines", "A quote without line numbers (none found, or Line numbers set to None).");
     case "areaItem":
       return t("email.caseHint.areaItem", "A marked area of the page without text: no quote, no line numbers.");
     case "pageItem":
@@ -257,7 +264,7 @@ function FormatEditor(props: {
 }) {
   const f = props.format;
   const [part, setPart] = useState<Part>("comment");
-  const [keyOf, setKeyOf] = useState<Record<Part, EmailTemplateKey>>({ comment: "quoteLines", lines: "lineSingle", header: "header", footer: "footer" });
+  const [keyOf, setKeyOf] = useState<Record<Part, EmailTemplateKey>>({ comment: "quoteLines", lines: "lineSingle", page: "pageHeading", header: "header", footer: "footer" });
   const [mode, setMode] = useState<"builder" | "text">("builder");
   const [importing, setImporting] = useState(false);
   useEffect(() => {
@@ -424,6 +431,14 @@ function FormatEditor(props: {
           })}
         </div>
       )}
+      {part === "comment" && settings.value.emailGroupByPage && (
+        <p class="dlg-note" data-testid="email-grouped-hint">
+          {t("email.groupedHint", "Grouped by page: {page} is empty in these templates (the page heading shows it). Put it inside [[ ]] so the text around it drops out too.")}
+        </p>
+      )}
+      {part === "page" && (
+        <p class="dlg-note">{t("email.pageHeadingHint", "Used when the email is grouped by page: one heading before each page's comments.")}</p>
+      )}
       {part === "comment" && (
         <div class="email-case-info">
           <span class="dlg-note">{caseHint(target as EmailCase)}</span>
@@ -496,7 +511,7 @@ function markerLabel(m: EmailMarker): string {
 
 /** Label of the part that produced a block. */
 function blockLabel(b: EmailBlock): string {
-  if (b.kind === "header" || b.kind === "footer") return keyLabel(b.kind);
+  if (b.kind === "header" || b.kind === "footer" || b.kind === "pageHeading") return keyLabel(b.kind);
   return `${t("email.tpl.comment", "Comment")} · ${keyLabel(b.kind)}`;
 }
 
@@ -507,7 +522,7 @@ function spanLabel(field: string, b: EmailBlock): string {
   return fieldLabel(field);
 }
 
-const PART_KINDS: readonly EmailBlockKind[] = ["header", ...EMAIL_CASES, "footer"];
+const PART_KINDS: readonly EmailBlockKind[] = ["header", "pageHeading", ...EMAIL_CASES, "footer"];
 
 /**
  * The result as tagged parts: each block (greeting, a comment of some case, closing) in its own colour with its
@@ -523,7 +538,7 @@ function EmailParts(props: { rendered: RenderedEmail; onPick: (k: EmailTemplateK
       <div class="ep-legend" aria-label={t("email.legend", "Parts")}>
         {PART_KINDS.filter((k) => present.has(k)).map((k) => (
           <span key={k} class={`ep-key ep-k-${k}`}>
-            {k === "header" || k === "footer" ? keyLabel(k) : keyLabel(k as EmailCase)}
+            {keyLabel(k)}
           </span>
         ))}
         {[...lineKinds].map((k) => (
@@ -534,7 +549,7 @@ function EmailParts(props: { rendered: RenderedEmail; onPick: (k: EmailTemplateK
       </div>
       <div class="ep-doc">
         {blocks.map((b, i) => {
-          const gap = i > 0 && (blocks[i - 1].kind === "header" || b.kind === "footer" || props.rendered.blankLineBetween);
+          const gap = b.gapBefore;
           return (
             <div
               key={i}
@@ -603,7 +618,8 @@ function useEmailOutput() {
   }, [all]);
 
   const hasNotes = [...all.values()].some((n) => n.trim() !== "");
-  const printedOn = s.emailPrinted && !!scan && scan.found.length > 0;
+  const lineNumbers = s.emailLines;
+  const groupByPage = s.emailGroupByPage;
   const d = doc.value;
   const context = useMemo(() => {
     const now = new Date();
@@ -615,31 +631,37 @@ function useEmailOutput() {
       hasNotes
         ? renderEmail(all, {
             printedLines: scan?.lookup,
-            showPrintedLines: printedOn,
+            lineNumbers,
+            groupByPage,
             maxQuoteLength: s.emailShorten ? MAX_QUOTE : 0,
             format: s.emailFormat,
             context,
           })
         : null,
-    [all, scan, printedOn, s.emailShorten, s.emailFormat, context, hasNotes],
+    [all, scan, lineNumbers, groupByPage, s.emailShorten, s.emailFormat, context, hasNotes],
   );
   const text = rendered?.text ?? "";
   const counts = useMemo(
     () =>
       hasNotes
-        ? emailCaseCounts(all, { printedLines: scan?.lookup, showPrintedLines: printedOn, format: s.emailFormat })
-        : emailCaseCounts(SAMPLE_NOTES, { printedLines: sampleLines }),
-    [all, scan, printedOn, s.emailFormat, hasNotes],
+        ? emailCaseCounts(all, { printedLines: scan?.lookup, lineNumbers, format: s.emailFormat })
+        : emailCaseCounts(SAMPLE_NOTES, { printedLines: sampleLines, lineNumbers }),
+    [all, scan, lineNumbers, s.emailFormat, hasNotes],
   );
   const sample = useMemo(
     () =>
-      hasNotes ? null : renderEmail(SAMPLE_NOTES, { printedLines: sampleLines, maxQuoteLength: MAX_QUOTE, format: s.emailFormat, context }),
-    [hasNotes, s.emailFormat, context],
+      hasNotes
+        ? null
+        : renderEmail(SAMPLE_NOTES, { printedLines: sampleLines, lineNumbers, groupByPage, maxQuoteLength: MAX_QUOTE, format: s.emailFormat, context }),
+    [hasNotes, lineNumbers, groupByPage, s.emailFormat, context],
   );
   const shown = rendered ?? sample;
 
   let status: string;
-  if (!scan) status = t("email.scanning", "Looking for printed line numbers…");
+  if (lineNumbers === "app")
+    status = t("email.appLines", "Line numbers as PDF Reviewer counts them on each page (the \"line\" of each quote).");
+  else if (lineNumbers === "none") status = t("email.noLines", "No line numbers: comments are located by page and quote.");
+  else if (!scan) status = t("email.scanning", "Looking for printed line numbers…");
   else if (!scan.pdfAvailable) status = t("email.noPdf", "Printed line numbers need the PDF in this window. Comments are located by page and quote.");
   else if (scan.found.length === 0)
     status = t("email.noLineno", "No printed line numbers (LaTeX lineno) found. Comments are located by page and quote.");
@@ -666,7 +688,7 @@ function useEmailOutput() {
 function EmailView(props: { close: () => void }) {
   const s = settings.value;
   const [customizing, setCustomizing] = useState(false);
-  const { text, shown, hasNotes, scan, status, counts, copy: copyOut } = useEmailOutput();
+  const { text, shown, hasNotes, status, counts, copy: copyOut } = useEmailOutput();
   const [focus, setFocus] = useState<EditorFocus | null>(null);
   const editPart = (key: EmailTemplateKey) => {
     setCustomizing(true);
@@ -680,19 +702,11 @@ function EmailView(props: { close: () => void }) {
   return (
     <div class={`email-view${customizing ? " is-customizing" : ""}`} data-testid="email-view">
       <p class="dlg-note">
-        {t("email.intro", "Plain text to paste into an email to the author: page, printed line numbers when the PDF has them, the quote, then your comment. Copying this does not count as an export.")}
+        {t("email.intro", "Plain text to paste into an email to the author: page, line numbers, the quote, then your comment. Copying this does not count as an export.")}
       </p>
       <div class="email-options">
-        <label>
-          <input
-            type="checkbox"
-            data-testid="email-printed"
-            checked={s.emailPrinted}
-            disabled={!scan || scan.found.length === 0}
-            onChange={(e) => updateSettings({ emailPrinted: (e.currentTarget as HTMLInputElement).checked })}
-          />{" "}
-          {t("email.usePrinted", "Use the PDF's printed line numbers")}
-        </label>
+        <LineNumbersSelect testId="email-lines" />
+        <GroupByPageCheck testId="email-group" />
         <label>
           <input
             type="checkbox"
@@ -751,6 +765,40 @@ function EmailView(props: { close: () => void }) {
   );
 }
 
+/** Which line numbers the locations use (setting emailLines). */
+function LineNumbersSelect(props: { testId: string }) {
+  const v = settings.value.emailLines;
+  return (
+    <label class="email-lines">
+      {t("email.lines", "Line numbers")}{" "}
+      <select
+        data-testid={props.testId}
+        value={v}
+        onChange={(e) => updateSettings({ emailLines: (e.currentTarget as HTMLSelectElement).value as EmailLineNumbers })}
+      >
+        <option value="printed">{t("email.lines.printed", "Printed in the PDF (LaTeX lineno)")}</option>
+        <option value="app">{t("email.lines.app", "PDF Reviewer's")}</option>
+        <option value="none">{t("email.lines.none", "None")}</option>
+      </select>
+    </label>
+  );
+}
+
+/** Group the comments by page under a page heading (setting emailGroupByPage). */
+function GroupByPageCheck(props: { testId: string }) {
+  return (
+    <label>
+      <input
+        type="checkbox"
+        data-testid={props.testId}
+        checked={settings.value.emailGroupByPage}
+        onChange={(e) => updateSettings({ emailGroupByPage: (e.currentTarget as HTMLInputElement).checked })}
+      />{" "}
+      {t("email.groupByPage", "Group by page")}
+    </label>
+  );
+}
+
 export function openEmailView(): void {
   void openDialog<void>(t("email.title", "Email version"), (close) => <EmailView close={() => close(null)} />, { wide: true });
 }
@@ -764,9 +812,9 @@ export function EmailPane() {
   return (
     <div class="fv-email" data-testid="fullview-email">
       <div class="fv-email-bar">
-        <span class="fv-email-status" data-testid="fullview-email-status" aria-live="polite" title={status}>
-          {hasNotes ? status : t("email.sample", "No notes yet. This example shows your format:")}
-        </span>
+        <LineNumbersSelect testId="fullview-email-lines" />
+        <GroupByPageCheck testId="fullview-email-group" />
+        <span class="tb-spacer" />
         <button type="button" class="btn btn--ghost" data-testid="fullview-email-format" onClick={openEmailView}>
           {t("fullView.emailFormat", "Format…")}
         </button>
@@ -779,6 +827,11 @@ export function EmailPane() {
           disabled={!text}
           onClick={() => void copy()}
         />
+      </div>
+      <div class="fv-email-statusbar">
+        <span class="fv-email-status" data-testid="fullview-email-status" aria-live="polite" title={status}>
+          {hasNotes ? status : t("email.sample", "No notes yet. This example shows your format:")}
+        </span>
       </div>
       <pre class="fv-text fv-email-text" tabIndex={0} aria-label={t("email.title", "Email version")}>
         {shown?.text ?? ""}
