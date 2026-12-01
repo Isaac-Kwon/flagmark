@@ -529,7 +529,7 @@
   "notes.noNextNotes": "これより後にノートのあるページはありません",
   "notes.noPrevNotes": "これより前にノートのあるページはありません",
   "notes.pdfViewing": "PDFは {p} ページを表示中",
-  "notes.placeholder": "このページのノート (Markdown)",
+  "notes.placeholder": "このページのノート (Markdown)。\n\n引用より前に書いた文はページコメントです：ページ全体についての意見。\nPDF のテキストを引用（引用ボタン、Q）し、その下に書くと、その行へのコメントになります。",
   "notes.pretty": "Markdown の原文と書式表示（引用カード・見出し・コード）を切り替え",
   "notes.prettyFailed": "書式表示を読み込めなかったため、Markdown の原文を表示します。",
   "notes.prev": "前のページ",

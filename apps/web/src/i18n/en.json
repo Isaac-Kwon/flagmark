@@ -529,7 +529,7 @@
   "notes.noNextNotes": "No later pages with notes",
   "notes.noPrevNotes": "No earlier pages with notes",
   "notes.pdfViewing": "PDF is viewing {p}p",
-  "notes.placeholder": "Notes for this page (Markdown)",
+  "notes.placeholder": "Notes for this page (Markdown).\n\nText written here, before any quote, is a page comment: about the page as a whole.\nQuote text from the PDF (Quote button, Q) and write below the quote: that is a comment on those lines.",
   "notes.pretty": "Switch between raw Markdown and the formatted view (quote cards, headings, code)",
   "notes.prettyFailed": "The formatted view could not be loaded; showing raw Markdown.",
   "notes.prev": "Previous page",

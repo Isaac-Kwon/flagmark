@@ -529,7 +529,7 @@
   "notes.noNextNotes": "Keine weiteren Seiten mit Notizen",
   "notes.noPrevNotes": "Keine früheren Seiten mit Notizen",
   "notes.pdfViewing": "PDF zeigt Seite {p}",
-  "notes.placeholder": "Notizen zu dieser Seite (Markdown)",
+  "notes.placeholder": "Notizen zu dieser Seite (Markdown).\n\nText vor dem ersten Zitat ist ein Seitenkommentar: zur Seite als Ganzes.\nText aus dem PDF zitieren (Schaltfläche Zitat, Q) und unter das Zitat schreiben: Das ist ein Kommentar zu diesen Zeilen.",
   "notes.pretty": "Zwischen rohem Markdown und formatierter Ansicht (Zitatkarten, Überschriften, Code) wechseln",
   "notes.prettyFailed": "Die formatierte Ansicht konnte nicht geladen werden; rohes Markdown wird angezeigt.",
   "notes.prev": "Vorherige Seite",

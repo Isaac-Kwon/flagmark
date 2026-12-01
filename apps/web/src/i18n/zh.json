@@ -529,7 +529,7 @@
   "notes.noNextNotes": "之后没有带笔记的页面",
   "notes.noPrevNotes": "之前没有带笔记的页面",
   "notes.pdfViewing": "PDF 正在查看第 {p} 页",
-  "notes.placeholder": "此页的笔记 (Markdown)",
+  "notes.placeholder": "此页的笔记 (Markdown)。\n\n写在任何引用之前的文字是页面评论：针对整页。\n在 PDF 中引用文字（引用按钮，Q），并写在引用下方：即为对这些行的评论。",
   "notes.pretty": "在原始 Markdown 与格式化视图（引用卡片、标题、代码）之间切换",
   "notes.prettyFailed": "无法加载格式化视图，正在显示原始 Markdown。",
   "notes.prev": "上一页",

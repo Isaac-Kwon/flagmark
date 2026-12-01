@@ -180,7 +180,12 @@ export class CodeMirrorEditor implements NotesEditor {
         autocorrect: "off",
         autocapitalize: "off",
       }),
-      placeholder(t("notes.placeholder", "Notes for this page (Markdown)")),
+      placeholder(
+        t(
+          "notes.placeholder",
+          "Notes for this page (Markdown).\n\nText written here, before any quote, is a page comment: about the page as a whole.\nQuote text from the PDF (Quote button, Q) and write below the quote: that is a comment on those lines.",
+        ),
+      ),
     ];
   }
 

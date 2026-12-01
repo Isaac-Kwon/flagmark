@@ -529,7 +529,7 @@
   "notes.noNextNotes": "No hay más páginas con notas",
   "notes.noPrevNotes": "No hay páginas anteriores con notas",
   "notes.pdfViewing": "El PDF muestra la página {p}",
-  "notes.placeholder": "Notas de esta página (Markdown)",
+  "notes.placeholder": "Notas de esta página (Markdown).\n\nEl texto escrito aquí, antes de cualquier cita, es un comentario de página: sobre la página en conjunto.\nCita texto del PDF (botón Citar, Q) y escribe debajo de la cita: es un comentario sobre esas líneas.",
   "notes.pretty": "Cambiar entre Markdown sin formato y la vista con formato (tarjetas de cita, títulos, código)",
   "notes.prettyFailed": "No se pudo cargar la vista con formato; se muestra el Markdown sin formato.",
   "notes.prev": "Página anterior",

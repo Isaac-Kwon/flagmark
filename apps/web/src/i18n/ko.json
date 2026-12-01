@@ -529,7 +529,7 @@
   "notes.noNextNotes": "이후에 노트가 있는 페이지가 없습니다",
   "notes.noPrevNotes": "이전에 노트가 있는 페이지가 없습니다",
   "notes.pdfViewing": "PDF는 {p}페이지를 보는 중",
-  "notes.placeholder": "이 페이지의 노트 (Markdown)",
+  "notes.placeholder": "이 페이지의 노트 (Markdown).\n\n인용 없이, 첫 인용보다 위에 쓴 글은 페이지 코멘트입니다: 페이지 전체에 대한 의견.\nPDF에서 텍스트를 인용(인용 버튼, Q)하고 그 아래에 쓰면 해당 줄에 대한 코멘트가 됩니다.",
   "notes.pretty": "원본 Markdown과 서식 보기(인용 카드, 제목, 코드) 사이를 전환",
   "notes.prettyFailed": "서식 보기를 불러오지 못해 원본 Markdown으로 표시합니다.",
   "notes.prev": "이전 페이지",

@@ -228,7 +228,10 @@ export function NotesPane() {
         class={monospace.value ? "notes-editor notes-editor--mono" : "notes-editor"}
         aria-label={t("notes.editorLabel", "Notes for page {p}", { p: page })}
         spellcheck={false}
-        placeholder={t("notes.placeholder", "Notes for this page (Markdown)")}
+        placeholder={t(
+          "notes.placeholder",
+          "Notes for this page (Markdown).\n\nText written here, before any quote, is a page comment: about the page as a whole.\nQuote text from the PDF (Quote button, Q) and write below the quote: that is a comment on those lines.",
+        )}
       />
       <div ref={cmRef} class={monospace.value ? "notes-cm notes-cm--mono" : "notes-cm"} hidden={!pretty} />
       <NotesQuickAccess />

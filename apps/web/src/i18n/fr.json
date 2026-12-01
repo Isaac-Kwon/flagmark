@@ -529,7 +529,7 @@
   "notes.noNextNotes": "Aucune page suivante avec notes",
   "notes.noPrevNotes": "Aucune page précédente avec notes",
   "notes.pdfViewing": "Le PDF affiche la page {p}",
-  "notes.placeholder": "Notes pour cette page (Markdown)",
+  "notes.placeholder": "Notes pour cette page (Markdown).\n\nLe texte écrit ici, avant toute citation, est un commentaire de page : sur la page dans son ensemble.\nCitez un passage du PDF (bouton Citer, Q) et écrivez sous la citation : c'est un commentaire sur ces lignes.",
   "notes.pretty": "Basculer entre le Markdown brut et la vue mise en forme (cartes de citation, titres, code)",
   "notes.prettyFailed": "La vue mise en forme n’a pas pu être chargée ; le Markdown brut est affiché.",
   "notes.prev": "Page précédente",

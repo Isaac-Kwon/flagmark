@@ -529,7 +529,7 @@
   "notes.noNextNotes": "Nessuna pagina successiva con note",
   "notes.noPrevNotes": "Nessuna pagina precedente con note",
   "notes.pdfViewing": "Il PDF mostra la pagina {p}",
-  "notes.placeholder": "Note per questa pagina (Markdown)",
+  "notes.placeholder": "Note per questa pagina (Markdown).\n\nIl testo scritto qui, prima di qualsiasi citazione, è un commento di pagina: sulla pagina nel suo insieme.\nCita un testo dal PDF (pulsante Cita, Q) e scrivi sotto la citazione: è un commento su quelle righe.",
   "notes.pretty": "Passa tra Markdown grezzo e vista formattata (schede di citazione, titoli, codice)",
   "notes.prettyFailed": "Impossibile caricare la vista formattata; viene mostrato il Markdown grezzo.",
   "notes.prev": "Pagina precedente",
