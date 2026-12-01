@@ -7,7 +7,68 @@
   min-height: 0;
   background: var(--canvas-bg);
 }
-.prPdf__toolbar { flex: none; }
+/* The toolbar is a size container: below --prtb-compact the low-priority controls (.prLow) move into the overflow
+   menu (.prMore). Thresholds are in em so they follow the font-size setting (150 % text collapses earlier). */
+.prPdf__toolbar { flex: none; container: prtb / inline-size; position: relative; z-index: calc(var(--z-pdf-overlay) + 1); }
+.prMore { display: none; position: relative; flex: none; }
+.prFind { flex: 0 1 auto; min-width: 0; }
+/* Two tiers. A (< 57em, touch < 61em): zoom presets and line numbers move into the menu. B (< 46em, touch < 50em):
+   area selection, theme and detach move too. Full toolbar needs ~55em (desktop) / ~59em (36 px touch targets). */
+.prMenu .prMenuB { display: none; }
+@container prtb (max-width: 57em) {
+  .prPdf__toolbar .prLow { display: none; }
+  .prPdf__toolbar .prMore { display: inline-flex; }
+  .prPdf__toolbar .prFind { flex: 1 1 8em; }
+  .prPdf__toolbar .prFind .prFindField { flex: 1 1 5em; min-width: 0; }
+  .prPdf__toolbar .prFind .prFindInput { width: 100%; min-width: 0; }
+}
+@container prtb (max-width: 46em) {
+  .prPdf__toolbar .prLowB, .prPdf__toolbar .detach-btn--detach, .prPdf__toolbar .detach-btn--back { display: none; }
+  .prMenu .prMenuB { display: flex; }
+}
+@media (pointer: coarse) {
+  @container prtb (min-width: 57.01em) and (max-width: 61em) {
+    .prPdf__toolbar .prLow { display: none; }
+    .prPdf__toolbar .prMore { display: inline-flex; }
+  }
+  @container prtb (min-width: 46.01em) and (max-width: 50em) {
+    .prPdf__toolbar .prLowB, .prPdf__toolbar .detach-btn--detach, .prPdf__toolbar .detach-btn--back { display: none; }
+    .prMenu .prMenuB { display: flex; }
+  }
+}
+@container prtb (max-width: 40em) {
+  .prPdf__toolbar .prFindCount { display: none; }
+  /* Phone width: zoom steps move out (pinch zooms; the menu keeps the presets) so the find field stays usable. */
+  .prPdf__toolbar .prLow2 { display: none; }
+  .prPdf__toolbar .prPageTotal { padding-left: 2px; }
+}
+/* Overflow menu popover. */
+.prMenu {
+  position: absolute; top: calc(100% + var(--space-2)); right: 0; z-index: 2; min-width: 220px; max-width: min(320px, 90vw);
+  display: flex; flex-direction: column; gap: var(--space-0); padding: var(--space-1);
+  background: var(--surface-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md); color-scheme: light dark; font-size: var(--fs-md);
+  --focus: var(--accent-on-light); --accent-text: var(--accent-on-light);
+}
+:root[data-theme="dark"] .prMenu { --focus: var(--accent-on-dark); --accent-text: var(--accent-on-dark); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .prMenu { --focus: var(--accent-on-dark); --accent-text: var(--accent-on-dark); } }
+.prMenu .prMenu__item, .prMenu .btn.prMenu__item {
+  display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); width: 100%; min-height: var(--control-h);
+  padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text);
+  font: inherit; font-weight: var(--fw-regular); text-align: left; cursor: pointer;
+}
+@media (pointer: coarse) { .prMenu .prMenu__item, .prMenu .btn.prMenu__item { min-height: var(--control-h-touch); } }
+.prMenu .prMenu__item:hover:not(:disabled) { background: var(--hover); }
+.prMenu .prMenu__item:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+.prMenu .prMenu__item:disabled { opacity: 0.42; cursor: default; }
+.prMenu .prMenu__item .icon { color: var(--text-muted); }
+.prMenu .prMenu__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prMenu .prMenu__check { color: var(--accent-text); opacity: 0; }
+.prMenu .prMenu__item[aria-checked="true"] .prMenu__check { opacity: 1; }
+.prMenu .prMenu__item[aria-checked="true"] .icon:not(.prMenu__check) { color: var(--accent-text); }
+.prMenu__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) var(--space-2); color: var(--text-muted); }
+.prMenu__select { width: auto; min-width: 8em; }
+
 .prGroup { display: inline-flex; align-items: center; gap: var(--space-0); }
 .prSelect { padding: 0 var(--space-1) 0 6px; cursor: pointer; }
 .prPageInput { width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; }
@@ -96,11 +157,14 @@
 .prPdf__overlay--error { color: var(--danger-text); }
 .prPdf__overlay--error, .prPdf__overlay:has(.prPassword) { background: var(--surface-2); }
 .prPassword {
-  display: flex; flex-direction: column; gap: var(--space-3); min-width: 280px; text-align: left; padding: var(--space-5);
-  background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
+  display: flex; flex-direction: column; gap: var(--space-3); width: min(340px, 100%); text-align: left; padding: var(--space-5);
+  background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg);
 }
-.prPassword label { display: flex; flex-direction: column; gap: var(--space-2); }
+.prPassword > .icon { color: var(--accent-text); }
+.prPassword label { display: flex; flex-direction: column; gap: var(--space-2); font-weight: var(--fw-medium); }
 .prPassword__buttons { display: flex; gap: var(--space-2); justify-content: flex-end; }
+.prError { display: flex; align-items: flex-start; gap: var(--space-3); max-width: 420px; padding: var(--space-4) var(--space-5); text-align: left; background: var(--surface-raised); border: 1px solid var(--border); border-left: 3px solid var(--danger); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow-wrap: anywhere; }
+.prError .icon { color: var(--danger-text); margin-top: 2px; }
 
 /* Quote button: accent pill next to the selection. */
 .prQuoteBtn {

@@ -1,43 +1,67 @@
-/* Pretty editing mode (§8.1). Same box, font and colours as the plain textarea (.notes-editor). */
-.notes-cm { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--pane-bg); color: var(--fg); }
+/* Pretty editing mode (§8.1). Same box, font and colours as the plain textarea (.notes-editor in notes.css). */
+.notes-cm { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); color: var(--text); }
 .notes-cm[hidden] { display: none; }
-.notes-cm .cm-editor { flex: 1; min-height: 0; height: 100%; background: var(--pane-bg); color: var(--fg); }
+.notes-cm .cm-editor { flex: 1; min-height: 0; height: 100%; background: var(--surface); color: var(--text); }
 .notes-cm .cm-editor.cm-focused { outline: none; box-shadow: inset 3px 0 0 var(--focus); }
 .notes-cm .cm-scroller { font: var(--editor-font-size, 15px)/1.6 var(--font-ui); overflow: auto; }
 .notes-cm--mono .cm-scroller { font-family: var(--font-mono); font-size: 14px; }
 .notes-cm .cm-content { padding: var(--space-3) 0; caret-color: var(--text); }
 .notes-cm .cm-line { padding: 0 var(--space-4); }
-.notes-cm .cm-cursor { border-left-color: var(--fg); }
-.notes-cm .cm-placeholder { color: var(--muted); }
+.notes-cm .cm-cursor { border-left-color: var(--text); }
+.notes-cm .cm-placeholder { color: var(--text-subtle); }
+.notes-cm ::selection, .notes-cm .cm-line::selection { background: var(--selection); }
+/* The cursor line is raw Markdown (markers visible): a faint band while the editor has focus. */
+.notes-cm .cm-editor.cm-focused .cm-activeLine { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.notes-cm .cm-activeLine { background: transparent; }
 
 /* Rendered Markdown (lines without the cursor). */
-.notes-cm .cm-md-h1 { font-size: 1.5em; font-weight: 700; }
-.notes-cm .cm-md-h2 { font-size: 1.3em; font-weight: 700; }
-.notes-cm .cm-md-h3 { font-size: 1.15em; font-weight: 700; }
-.notes-cm .cm-md-h4, .notes-cm .cm-md-h5, .notes-cm .cm-md-h6 { font-weight: 700; }
-.notes-cm .cm-md-strong { font-weight: 700; }
-.notes-cm .cm-md-em { font-style: italic; }
-.notes-cm .cm-md-code { font-family: var(--font-mono); font-size: 0.92em; background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: 3px; padding: 0 2px; }
-.notes-cm .cm-md-bullet { display: inline-block; min-width: 0.9em; color: var(--muted); }
-.notes-cm .cm-md-olmark { color: var(--muted); }
-
-/* Quote card (one widget per §4.3 quote block). */
-.notes-cm .cm-quote-card {
-  margin: 4px var(--space-4); border: 1px solid var(--quote-card-border); border-left: 3px solid var(--quote-card-bar); border-radius: var(--radius-md);
-  background: var(--quote-card-bg); font-family: var(--font-ui);
-  transition: box-shadow 0.3s;
+.notes-cm .cm-md-h1, .notes-cm .cm-md-h2, .notes-cm .cm-md-h3, .notes-cm .cm-md-h4, .notes-cm .cm-md-h5, .notes-cm .cm-md-h6 {
+  font-weight: var(--fw-bold); line-height: var(--lh-tight); padding-top: 0.35em; padding-bottom: 0.1em;
 }
-.notes-cm .cm-quote-card--flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 45%, transparent); }
+.notes-cm .cm-md-h1 { font-size: 1.45em; }
+.notes-cm .cm-md-h2 { font-size: 1.25em; }
+.notes-cm .cm-md-h3 { font-size: 1.1em; }
+.notes-cm .cm-md-h5, .notes-cm .cm-md-h6 { color: var(--text-muted); }
+.notes-cm .cm-md-strong { font-weight: var(--fw-bold); }
+.notes-cm .cm-md-em { font-style: italic; }
+.notes-cm .cm-md-code {
+  font-family: var(--font-mono); font-size: 0.9em; padding: 0.05em 0.35em; border-radius: var(--radius-sm);
+  background: var(--surface-3); border: 1px solid var(--border);
+}
+.notes-cm .cm-md-bullet { display: inline-block; min-width: 0.9em; color: var(--text-muted); }
+.notes-cm .cm-md-olmark { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+/* Quote card (one widget per §4.3 quote block): header chips, then the quote on a subtle surface with an accent bar. */
+.notes-cm .cm-quote-card {
+  margin: var(--space-1) var(--space-4); border: 1px solid var(--quote-card-border); border-left: 3px solid var(--quote-card-bar);
+  border-radius: var(--radius-md); background: var(--quote-card-bg); font-family: var(--font-ui); overflow: hidden;
+  transition: box-shadow var(--dur-med) var(--ease);
+}
+.notes-cm .cm-quote-card--flash { animation: cmCardFlash 1.2s var(--ease) 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 45%, transparent); }
+@keyframes cmCardFlash {
+  from { box-shadow: 0 0 0 6px color-mix(in srgb, var(--focus) 70%, transparent); background: var(--accent-soft-strong); }
+  to { box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 45%, transparent); background: var(--quote-card-bg); }
+}
 .notes-cm .cm-quote-card-head {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer;
-  font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); user-select: none; -webkit-user-select: none;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-2); cursor: pointer;
+  font-size: var(--fs-sm); line-height: var(--lh-tight); color: var(--text-muted); border-bottom: 1px solid var(--border);
+  user-select: none; -webkit-user-select: none;
 }
 .notes-cm .cm-quote-card-head:hover { color: var(--accent-text); }
-.notes-cm .cm-quote-card-ref { font-variant-numeric: tabular-nums; }
-.notes-cm .cm-quote-card-badge {
-  padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; color: var(--warn-text);
-  background: var(--warn-soft);
+.notes-cm .cm-quote-card-head:hover .cm-quote-card-chip { border-color: var(--accent-text); }
+.notes-cm .cm-quote-card-ref { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+.notes-cm .cm-quote-card-sep { display: none; }
+.notes-cm .cm-quote-card-chip {
+  display: inline-flex; align-items: center; height: 18px; padding: 0 var(--space-2); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full); background: var(--surface); font-size: var(--fs-xs); font-weight: var(--fw-medium); white-space: nowrap;
 }
-.notes-cm .cm-quote-card-body, .notes-cm .cm-quote-card-latex { padding: 4px 8px 6px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
-.notes-cm .cm-quote-card-latex { font-family: var(--font-mono); font-size: 0.9em; color: var(--muted); border-top: 1px dashed var(--border); }
-@media (prefers-reduced-motion: reduce) { .notes-cm .cm-quote-card { transition: none; } }
+.notes-cm .cm-quote-card-chip--page { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; font-weight: var(--fw-semibold); }
+.notes-cm .cm-quote-card-chip--src { font-family: var(--font-mono); font-size: var(--fs-2xs); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.notes-cm .cm-quote-card-badge { margin-left: auto; }
+.notes-cm .cm-quote-card-body, .notes-cm .cm-quote-card-latex { padding: var(--space-2) var(--space-3); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.notes-cm .cm-quote-card-body { font-size: var(--fs-base); line-height: var(--lh-normal); color: var(--text); background: var(--surface); }
+.notes-cm .cm-quote-card-latex { font-family: var(--font-mono); font-size: 0.9em; color: var(--text-muted); border-top: 1px dashed var(--border-strong); }
+@media (prefers-reduced-motion: reduce) {
+  .notes-cm .cm-quote-card { transition: none; }
+  .notes-cm .cm-quote-card--flash { animation: none; }
+}

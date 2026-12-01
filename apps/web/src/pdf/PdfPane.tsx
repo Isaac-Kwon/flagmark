@@ -1,5 +1,6 @@
 // PDF pane (§3): pdf.js viewer, toolbar (outline, zoom, page, find, line overlay), quote button,
 // page sync with Notes (§5/§6), dot markers for pages with notes (§8).
+import type { ButtonHTMLAttributes, ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { registerActions } from "../app/actions";
 import { t } from "../app/i18n";
@@ -16,9 +17,10 @@ import { lineOverlayEnabled, PdfViewerController } from "./viewer";
 import { DetachButton } from "../session/DetachButton";
 import { detachedPane } from "../session";
 import { UpdateButton } from "../pwa/UpdateButton";
-import { Icon } from "../app/Icon";
+import { Icon, type IconName } from "../app/Icon";
 import { IconButton } from "../app/IconButton";
-import { ThemeToggle } from "../app/ThemeToggle";
+import { ThemeToggle, themeModeLabel } from "../app/ThemeToggle";
+import { cycleTheme, themeMode } from "../app/theme";
 import "./pdf.css";
 
 if (import.meta.env.DEV) void import("./testHooks").then((m) => m.installTestHooks());
@@ -42,6 +44,95 @@ function errorMessage(e: unknown): string {
 interface QuoteButtonPos {
   x: number;
   y: number;
+}
+
+/** Overflow menu for the PDF toolbar (visible only when the toolbar container is narrow; see pdf.css). */
+function MoreMenu({ children }: { children: ComponentChildren }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const btn = () => wrapRef.current?.querySelector<HTMLElement>(".prMoreBtn") ?? null;
+  const items = () =>
+    Array.from(wrapRef.current?.querySelectorAll<HTMLElement>(".prMenu [role^='menuitem'], .prMenu select") ?? []).filter(
+      (e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null,
+    );
+
+  useEffect(() => {
+    if (!open) return;
+    items()[0]?.focus();
+    const onDown = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [open]);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!open) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      btn()?.focus();
+      return;
+    }
+    if (e.key === "Tab") return setOpen(false);
+    // Arrows move between items, also off the zoom select (Enter / Space opens its list).
+    const list = items();
+    const i = list.indexOf(document.activeElement as HTMLElement);
+    let next = -1;
+    if (e.key === "ArrowDown") next = (i + 1) % list.length;
+    else if (e.key === "ArrowUp") next = (i <= 0 ? list.length : i) - 1;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = list.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    list[next]?.focus();
+  };
+
+  return (
+    <span class="prMore" ref={wrapRef} onKeyDown={onKeyDown}>
+      <IconButton
+        icon="more"
+        class="prBtn prMoreBtn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls="prMoreMenu"
+        label={t("pdf.more", "More tools")}
+        onClick={() => setOpen((o) => !o)}
+      />
+      {open && (
+        <div
+          id="prMoreMenu"
+          class="prMenu"
+          role="menu"
+          aria-label={t("pdf.more", "More tools")}
+          // Picking an action closes the menu (the zoom select and the theme cycle keep it open).
+          onClick={(e) => {
+            const el = (e.target as Element).closest<HTMLElement>("[role^='menuitem']");
+            if (el && el.dataset.keepOpen === undefined) setOpen(false);
+          }}
+        >
+          {children}
+        </div>
+      )}
+    </span>
+  );
+}
+
+function MenuItem({
+  icon,
+  text,
+  closes = true,
+  class: cls,
+  ...rest
+}: { icon: IconName; text: string; closes?: boolean; class?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "icon" | "text" | "class" | "type">) {
+  return (
+    <button type="button" class={`prMenu__item${cls ? ` ${cls}` : ""}`} role="menuitem" data-keep-open={closes ? undefined : ""} {...rest}>
+      <Icon name={icon} />
+      <span class="prMenu__text">{text}</span>
+      {rest["aria-checked"] !== undefined && <Icon name="check" size="sm" class="prMenu__check" />}
+    </button>
+  );
 }
 
 export function PdfPane() {
@@ -247,7 +338,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
   const areaButton = (
     <IconButton
       icon="scan"
-      class="prBtn"
+      class="prBtn prLowB"
       aria-pressed={areaMode}
       data-testid="area-mode"
       disabled={!ready}
@@ -286,9 +377,9 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
         <span class="tb-sep" aria-hidden="true" />
 
         <span class="prGroup tb-group">
-          <IconButton icon="minus" class="prBtn" label={t("pdf.zoom.out", "Zoom out")} onClick={() => ctrl?.zoomOut()} />
+          <IconButton icon="minus" class="prBtn prLow2" label={t("pdf.zoom.out", "Zoom out")} onClick={() => ctrl?.zoomOut()} />
           <select
-            class="prSelect tb-field"
+            class="prSelect prLow tb-field"
             aria-label={t("pdf.zoom", "Zoom")}
             title={t("pdf.zoom", "Zoom")}
             value={zoomValue}
@@ -301,7 +392,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
             ))}
             {!zoomListed && <option value={zoomValue}>{`${Math.round(scale * 100)}%`}</option>}
           </select>
-          <IconButton icon="plus" class="prBtn" label={t("pdf.zoom.in", "Zoom in")} onClick={() => ctrl?.zoomIn()} />
+          <IconButton icon="plus" class="prBtn prLow2" label={t("pdf.zoom.in", "Zoom in")} onClick={() => ctrl?.zoomIn()} />
         </span>
         <span class="tb-sep" aria-hidden="true" />
 
@@ -385,7 +476,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
         <span class="prGroup tb-group">
           <IconButton
             icon="hash"
-            class="prBtn"
+            class="prBtn prLow"
             aria-pressed={overlayOn}
             label={t("pdf.lineNumbers", "Line numbers")}
             onClick={() => (lineOverlayEnabled.value = !overlayOn)}
@@ -396,8 +487,58 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
         <span class="detach-slot tb-group">
           {/* The update button normally lives in the Notes header; show it here while Notes is detached. */}
           {detachedPane.value === "notes" && <UpdateButton compact />}
-          <ThemeToggle />
+          <span class="prLowB">
+            <ThemeToggle />
+          </span>
           <DetachButton pane="pdf" />
+          {/* Narrow pane (iPad split, 150 % text, narrow desktop split): the controls marked .prLow are hidden by a
+              container query (pdf.css) and live in this menu instead. */}
+          <MoreMenu>
+            <label class="prMenu__row">
+              <span>{t("pdf.zoom", "Zoom")}</span>
+              <select
+                class="field prMenu__select"
+                aria-label={t("pdf.zoom", "Zoom")}
+                value={zoomValue}
+                onChange={(e) => ctrl?.setScaleValue((e.currentTarget as HTMLSelectElement).value)}
+              >
+                {ZOOM_VALUES.map((z) => (
+                  <option key={z.value} value={z.value}>
+                    {z.label()}
+                  </option>
+                ))}
+                {!zoomListed && <option value={zoomValue}>{`${Math.round(scale * 100)}%`}</option>}
+              </select>
+            </label>
+            <MenuItem
+              icon="hash"
+              role="menuitemcheckbox"
+              aria-checked={overlayOn}
+              text={t("pdf.lineNumbers", "Line numbers")}
+              onClick={() => (lineOverlayEnabled.value = !overlayOn)}
+            />
+            {areaAvailable && !coarse && (
+              <MenuItem
+                class="prMenuB"
+                icon="scan"
+                role="menuitemcheckbox"
+                aria-checked={areaMode}
+                disabled={!ready}
+                text={t("pdf.area", "Area selection")}
+                onClick={() => setAreaMode((on) => !on)}
+              />
+            )}
+            <MenuItem
+              class="prMenuB"
+              icon={themeMode.value === "dark" ? "moon" : themeMode.value === "light" ? "sun" : "monitor"}
+              closes={false}
+              text={t("pdf.menu.theme", "Theme: {mode}", { mode: themeModeLabel(themeMode.value) })}
+              onClick={cycleTheme}
+            />
+            <div role="none" class="prMenuB">
+              <DetachButton pane="pdf" menuItem />
+            </div>
+          </MoreMenu>
         </span>
       </div>
 
@@ -410,7 +551,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
           >
             {isPhone.value && (
               // Phone: the outline is a simple list sheet (§2.3); closes after picking an entry.
-              <div class="prOutline__head">
+              <div class="prOutline__head tb">
                 <span>{t("pdf.outline", "Outline")}</span>
                 <IconButton icon="x" class="prBtn" label={t("common.close", "Close")} onClick={() => setOutlineOpen(false)} />
               </div>
@@ -484,7 +625,10 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
           )}
           {error && (
             <div class="prPdf__overlay prPdf__overlay--error" role="alert">
-              {error}
+              <div class="prError">
+                <Icon name="alert" size="lg" />
+                <span>{error}</span>
+              </div>
             </div>
           )}
           {pw && (
@@ -496,6 +640,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
                   pw.resolve(pwValue);
                 }}
               >
+                <Icon name="lock" size="lg" />
                 <label>
                   {pw.incorrect
                     ? t("pdf.password.incorrect", "Incorrect password. Try again:")
@@ -510,11 +655,11 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
                   />
                 </label>
                 <div class="prPassword__buttons">
-                  <button type="submit" class="btn btn--primary">
-                    {t("pdf.password.open", "Open")}
-                  </button>
                   <button type="button" class="btn" onClick={() => pw.resolve(null)}>
                     {t("pdf.password.cancel", "Cancel")}
+                  </button>
+                  <button type="submit" class="btn btn--primary">
+                    {t("pdf.password.open", "Open")}
                   </button>
                 </div>
               </form>

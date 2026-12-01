@@ -3,74 +3,84 @@
   position: fixed;
   left: 0;
   right: 0;
-  z-index: 500;
+  z-index: var(--z-sheet);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--pane-bg);
-  border-top: 1px solid var(--border);
-  border-radius: 14px 14px 0 0;
-  box-shadow: var(--shadow-md);
+  background: var(--surface);
+  border-top: 1px solid var(--toolbar-border);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: 0 -2px 12px rgb(0 0 0 / 0.22);
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
-  transition: height 0.16s ease-out;
+  transition: height var(--dur-med) var(--ease);
 }
 .msheet--drag { transition: none; }
 @media (prefers-reduced-motion: reduce) { .msheet { transition: none; } }
 
-.msheet-head { flex: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+/* Dark header = the toolbar pattern (grip row + page bar share --toolbar-bg). */
+.msheet-head {
+  flex: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+  background: var(--toolbar-bg); color: var(--toolbar-fg); color-scheme: dark;
+  --focus: var(--accent-on-dark); --accent-text: var(--accent-on-dark);
+}
+:root[data-contrast="high"] .msheet-head { --focus: #ffd400; --accent-text: #ffffff; }
 .msheet--drag .msheet-head { cursor: grabbing; }
-.msheet-grip { display: flex; justify-content: center; align-items: center; height: 22px; }
-.msheet-grip:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; border-radius: 8px; }
-.msheet-grip-bar { width: 40px; height: 5px; border-radius: 3px; background: var(--border-strong); }
-.msheet-bar { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; height: 44px; }
-.msheet-btn {
-  flex: none; min-width: 36px; height: 36px; padding: 0 6px; border: 1px solid var(--border); border-radius: 8px;
-  background: var(--pane-bg); color: var(--fg); font-size: 15px; line-height: 1; cursor: pointer;
-}
+.msheet-grip { display: flex; justify-content: center; align-items: center; height: 20px; }
+.msheet-grip:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; border-radius: var(--radius-lg); }
+.msheet-grip-bar { width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--toolbar-fg-muted); opacity: 0.7; transition: opacity var(--dur-fast); }
+.msheet-grip:focus-visible .msheet-grip-bar, .msheet--drag .msheet-grip-bar { opacity: 1; }
+/* .tb supplies colours and button states; the sheet bar never wraps and is 44 px tall (touch). */
+.msheet-bar.tb { flex-wrap: nowrap; gap: var(--space-1); min-height: 44px; height: 44px; padding: 0 var(--space-2) 0 6px; border-bottom: 0; background: transparent; }
+.msheet-btn { flex: none; min-width: var(--control-h-touch); min-height: var(--control-h-touch); }
 .msheet-btn:disabled { opacity: 0.35; }
-.msheet-btn:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
-.msheet-btn[aria-expanded="true"] { background: var(--accent-soft-strong); border-color: var(--accent); }
-.msheet-page { flex: none; min-width: 3em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.msheet-page { flex: none; min-width: 2.6em; text-align: center; font-size: var(--fs-lg); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
 .msheet-summary {
-  flex: 1; min-width: 0; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 14px; color: var(--fg);
+  flex: 1; min-width: 0; margin-left: var(--space-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-base); color: var(--toolbar-fg);
 }
-.msheet-summary--empty { color: var(--muted); font-style: italic; }
+.msheet-summary--empty { color: var(--toolbar-fg-muted); font-style: italic; }
 .msheet:not([data-snap="collapsed"]) .msheet-summary { visibility: hidden; }
-.msheet-dirty { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
+.msheet-dirty { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
 .msheet-update { display: inline-flex; flex: none; }
 .msheet-update:empty { display: none; }
-.msheet-update .btn { height: 36px; }
+.msheet-update .btn { height: var(--control-h-touch); }
 /* Collapsed: the summary needs the room, so the size buttons wait until the sheet is open. */
 .msheet[data-snap="collapsed"] .msheet-shorter { display: none; }
 .msheet[data-snap="collapsed"] .msheet-update { display: none; }
 
-.msheet-body { flex: 1; min-height: 0; position: relative; border-top: 1px solid var(--border); }
+.msheet-body { flex: 1; min-height: 0; position: relative; border-top: 1px solid var(--toolbar-border); }
 /* The clipped, inert editor keeps a real size so it stays laid out (and measurable) while collapsed. */
 .msheet[data-snap="collapsed"] .msheet-body { flex: none; height: 240px; }
-/* NotesPane's own header is replaced by the sheet header; footer actions live in the ⋯ menu. */
+/* NotesPane's own header is replaced by the sheet header; footer actions live in the more-actions menu. */
 .msheet .notes-head { display: none; }
 .msheet .notes-foot { display: none; }
 .msheet--menu .notes-foot {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; position: absolute; top: 4px;
-  right: 8px; left: 8px; z-index: 5; padding: 10px; background: var(--pane-bg); border: 1px solid var(--border);
-  border-radius: 12px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.28);
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1); position: absolute; top: var(--space-1);
+  right: var(--space-2); left: var(--space-2); z-index: 5; padding: var(--space-2); background: var(--surface-raised);
+  border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg);
 }
 .msheet--menu .notes-foot .notes-spacer, .msheet--menu .notes-foot .notes-foot-sep { display: none; }
 .msheet--menu .notes-foot .notes-dirty { grid-column: 1 / -1; }
-.msheet--menu .notes-foot .btn { min-height: 40px; }
+.msheet--menu .notes-foot .btn { min-height: var(--target-touch); justify-content: flex-start; padding: 0 var(--space-3); gap: var(--space-2); font-size: var(--fs-base); }
+.msheet--menu .notes-foot .btn.btn--primary { justify-content: flex-start; }
+/* Icon-only footer buttons (Settings, About) get their name as visible text inside the menu. */
+.msheet--menu .notes-foot .btn--icon { width: auto; }
+.msheet--menu .notes-foot .btn--icon::after { content: attr(aria-label); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msheet .notes-editor { font-size: 16px; /* >= 16px stops iOS from zooming the page on focus */ }
-.msheet .notes-banner { font-size: 12px; padding: 4px 10px; }
+.msheet .notes-banner { font-size: var(--fs-sm); padding: var(--space-1) var(--space-3); }
 
-/* Outline on phone = a simple list sheet above the notes sheet. */
+/* Outline on phone = a simple list sheet above the notes sheet (same header language as the desktop panel). */
 .prOutline--sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 600; width: auto; max-width: none; max-height: 60%;
-  border-right: 0; border-top: 1px solid var(--border); border-radius: 14px 14px 0 0; background: var(--pane-bg);
-  box-shadow: 0 -4px 16px rgb(0 0 0 / 0.25); padding: 0 0 env(safe-area-inset-bottom, 0px);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sheet-popover); width: auto; max-width: none; max-height: 60%;
+  border-right: 0; border-top: 1px solid var(--toolbar-border); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--surface-2);
+  box-shadow: 0 -2px 12px rgb(0 0 0 / 0.25); padding: 0 0 env(safe-area-inset-bottom, 0px);
 }
-.prOutline--sheet .prOutline__head {
-  position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px;
-  background: var(--pane-bg); border-bottom: 1px solid var(--border); font-weight: 600;
+.prOutline--sheet .prOutline__head.tb {flex-wrap: nowrap; border-bottom: 1px solid var(--toolbar-border);
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-2) 0 var(--space-3);
+  min-height: 44px; background: var(--toolbar-bg); color: var(--toolbar-fg); color-scheme: dark; font-size: var(--fs-base); font-weight: var(--fw-semibold);
 }
-.prOutline--sheet .prOutline__title, .prOutline--sheet .prOutline__twisty { min-height: 40px; font-size: 15px; }
+.prOutline--sheet .prOutline__nav { padding: var(--space-2) var(--space-1); }
+.prOutline--sheet .prOutline__title, .prOutline--sheet .prOutline__twisty { min-height: 40px; font-size: var(--fs-lg); }
+.prOutline--sheet .prOutline__twisty { width: 32px; }
+.prOutline--sheet .prOutline__empty { padding: var(--space-4); }

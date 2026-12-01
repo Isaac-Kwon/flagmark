@@ -6,10 +6,13 @@ import type { PaneName } from "./protocol";
 import { IconButton } from "../app/IconButton";
 import "./session.css";
 
+const menuProps = (on: boolean | undefined, label: string) => (on ? { role: "menuitem" as const, text: label } : {});
 const paneLabel = (p: PaneName) => (p === "notes" ? t("detach.paneNotes", "Notes") : t("detach.panePdf", "PDF"));
 
-export function DetachButton({ pane }: { pane: PaneName }) {
+/** `menuItem`: render as a menu item with visible text (PDF toolbar overflow menu); the attach button never moves. */
+export function DetachButton({ pane, menuItem }: { pane: PaneName; menuItem?: boolean }) {
   if (windowRole.kind === "detached") {
+    if (menuItem) return null;
     return (
       <IconButton
         icon="pop-in"
@@ -25,7 +28,7 @@ export function DetachButton({ pane }: { pane: PaneName }) {
   if (out && out !== pane) {
     const label = t("detach.bringBack", "Bring back {pane}", { pane: paneLabel(out) });
     return (
-      <IconButton icon="pop-in" class="detach-btn detach-btn--back" label={label} onClick={requestAttach} />
+      <IconButton icon="pop-in" class="detach-btn detach-btn--back" label={label} {...menuProps(menuItem, label)} onClick={requestAttach} />
     );
   }
   if (out) return null;
@@ -35,7 +38,7 @@ export function DetachButton({ pane }: { pane: PaneName }) {
       : t("detach.pdf", "Open the PDF in a separate window");
   return (
     // window.open runs synchronously inside this click handler (popup blockers, §5).
-    <IconButton icon="pop-out" class="detach-btn detach-btn--detach" label={label} onClick={() => detach(pane)} />
+    <IconButton icon="pop-out" class="detach-btn detach-btn--detach" label={label} {...menuProps(menuItem, label)} onClick={() => detach(pane)} />
   );
 }
 

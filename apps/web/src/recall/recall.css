@@ -1,4 +1,6 @@
-/* Recall overlays on PDF pages (§8.1). Positions are percentages of the page box, so zoom needs no update. */
+/* Recall overlays on PDF pages (§8.1). Positions are percentages of the page box, so zoom needs no update.
+   The pages are always white (the PDF is never recoloured), so the highlight colours are tokens only to allow a
+   stronger ring on the dark canvas; see --recall-hl* in app/tokens.css. */
 .pdfViewer .page > .prRecallHl {
   position: absolute;
   inset: 0;
@@ -9,22 +11,23 @@
 .pdfViewer .page > .prRecallHl > .prRecallHl-rect {
   position: absolute;
   border-radius: 2px;
-  background: rgba(250, 204, 21, 0.55);
-  box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.55);
+  background: var(--recall-hl);
+  box-shadow: 0 0 0 2px var(--recall-hl-ring);
   animation: prRecallPulse 0.6s ease-out 1;
 }
 .pdfViewer .page > .prRecallHl--line > .prRecallHl-rect {
-  background: rgba(250, 204, 21, 0.35);
+  background: var(--recall-hl-line);
 }
 @keyframes prRecallPulse {
-  from { box-shadow: 0 0 0 8px rgba(234, 179, 8, 0); }
-  to { box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.55); }
+  from { box-shadow: 0 0 0 8px transparent; }
+  to { box-shadow: 0 0 0 2px var(--recall-hl-ring); }
 }
 @media (prefers-reduced-motion: reduce) {
   .pdfViewer .page > .prRecallHl > .prRecallHl-rect { animation: none; }
 }
 
-/* Margin markers: the layer never takes pointer events; only the markers do, so text selection is unaffected. */
+/* Margin markers: slim accent ticks in the page margin, left of the quoted text (never over it). The layer never
+   takes pointer events; only the markers do (with a larger invisible hit area), so text selection is unaffected. */
 .pdfViewer .page > .prRecallMarks {
   position: absolute;
   inset: 0;
@@ -33,21 +36,33 @@
 }
 .pdfViewer .page > .prRecallMarks > .prRecallMark {
   position: absolute;
-  min-width: 5px;
+  min-width: 4px;
   min-height: 6px;
   padding: 0;
   border: 0;
-  border-radius: 3px;
-  background: var(--accent, #2563eb);
-  opacity: 0.55;
+  border-radius: var(--radius-full);
+  background: var(--recall-mark);
+  box-shadow: 0 0 0 1px #ffffff;
+  opacity: 0.7;
   cursor: pointer;
   pointer-events: auto;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.pdfViewer .page > .prRecallMarks > .prRecallMark::before {
+  content: "";
+  position: absolute;
+  inset: -3px -6px;
 }
 .pdfViewer .page > .prRecallMarks > .prRecallMark:hover,
 .pdfViewer .page > .prRecallMarks > .prRecallMark:focus-visible {
   opacity: 1;
-  outline: 2px solid var(--accent, #2563eb);
-  outline-offset: 1px;
+}
+.pdfViewer .page > .prRecallMarks > .prRecallMark:focus-visible {
+  outline: 2px solid var(--recall-mark);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdfViewer .page > .prRecallMarks > .prRecallMark { transition: none; }
 }
 @media print {
   .prRecallHl, .prRecallMarks { display: none; }

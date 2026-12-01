@@ -2,11 +2,14 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { t } from "../app/i18n";
+import { IconButton } from "../app/IconButton";
 
 interface DialogRequest {
   id: number;
   title: string;
   wide: boolean;
+  medium: boolean;
   render: (close: (value: unknown) => void) => ComponentChildren;
   resolve: (value: unknown) => void;
 }
@@ -20,13 +23,14 @@ export const isDialogOpen = () => stack.peek().length > 0;
 export function openDialog<T>(
   title: string,
   render: (close: (value: T | null) => void) => ComponentChildren,
-  opts: { wide?: boolean } = {},
+  opts: { wide?: boolean; medium?: boolean } = {},
 ): Promise<T | null> {
   return new Promise<T | null>((resolve) => {
     const req: DialogRequest = {
       id: nextId++,
       title,
       wide: !!opts.wide,
+      medium: !!opts.medium,
       render: render as DialogRequest["render"],
       resolve: resolve as (v: unknown) => void,
     };
@@ -58,7 +62,7 @@ export function choiceDialog<T extends string>(opts: {
     <>
       <div class="dlg-body">{opts.message}</div>
       <div class="dlg-actions">
-        {opts.buttons.map((b) => (
+        {[...opts.buttons.filter((b) => !b.primary), ...opts.buttons.filter((b) => b.primary)].map((b) => (
           <button
             type="button"
             key={b.id}
@@ -79,12 +83,12 @@ export function choiceDialog<T extends string>(opts: {
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Modal(props: { title: string; wide?: boolean; onClose: () => void; children: ComponentChildren }) {
+export function Modal(props: { title: string; wide?: boolean; medium?: boolean; onClose: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const root = ref.current!;
-    const first = root.querySelector<HTMLElement>("[data-autofocus]") ?? root.querySelector<HTMLElement>(FOCUSABLE) ?? root;
+    const first = root.querySelector<HTMLElement>("[data-autofocus]") ?? root.querySelector<HTMLElement>(".dlg-content " + FOCUSABLE.split(", ").join(", .dlg-content ")) ?? root.querySelector<HTMLElement>(FOCUSABLE) ?? root;
     first.focus();
     return () => {
       if (prev && document.contains(prev)) prev.focus();
@@ -124,7 +128,7 @@ export function Modal(props: { title: string; wide?: boolean; onClose: () => voi
   return (
     <div class="dlg-backdrop" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
       <div
-        class={props.wide ? "dlg dlg--wide" : "dlg"}
+        class={props.wide ? "dlg dlg--wide" : props.medium ? "dlg dlg--md" : "dlg"}
         role="dialog"
         aria-modal="true"
         aria-label={props.title}
@@ -132,8 +136,11 @@ export function Modal(props: { title: string; wide?: boolean; onClose: () => voi
         ref={ref}
         onKeyDown={onKeyDown}
       >
-        <h2 class="dlg-title">{props.title}</h2>
-        {props.children}
+        <header class="dlg-head">
+          <h2 class="dlg-title">{props.title}</h2>
+          <IconButton icon="x" size="sm" label={t("dlg.dismiss", "Dismiss")} class="dlg-x" onClick={props.onClose} />
+        </header>
+        <div class="dlg-content">{props.children}</div>
       </div>
     </div>
   );
@@ -145,7 +152,7 @@ export function DialogHost() {
   return (
     <>
       {reqs.map((r) => (
-        <Modal key={r.id} title={r.title} wide={r.wide} onClose={() => closeRequest(r, null)}>
+        <Modal key={r.id} title={r.title} wide={r.wide} medium={r.medium} onClose={() => closeRequest(r, null)}>
           {r.render((v) => closeRequest(r, v))}
         </Modal>
       ))}

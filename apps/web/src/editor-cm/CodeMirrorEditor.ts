@@ -11,7 +11,7 @@
 // All decorations come from one StateField (block widgets / multi-line replacements cannot come from a
 // ViewPlugin). While an IME composition is active the field only maps its decorations through the changes.
 import { EditorState, Compartment, Prec, StateEffect, StateField, type Extension, type Range } from "@codemirror/state";
-import { Decoration, EditorView, WidgetType, keymap, placeholder, type DecorationSet } from "@codemirror/view";
+import { Decoration, EditorView, WidgetType, highlightActiveLine, keymap, placeholder, type DecorationSet } from "@codemirror/view";
 import { history, historyKeymap, insertNewline, isolateHistory, redo, standardKeymap } from "@codemirror/commands";
 import { effect } from "@preact/signals";
 import { doc, history as reviewHistory } from "../app/state";
@@ -87,9 +87,16 @@ class CardWidget extends WidgetType {
     head.title = showLabel;
     head.setAttribute("role", "button");
     head.setAttribute("aria-label", `${page}p · ${card.head.fields.join(" · ")} · ${showLabel}`);
-    head.append(el("span", "cm-quote-card-ref", [`${page}p`, ...card.head.fields].join(" · ")));
+    // Chips (page, line, area, src). The " · " separators stay in the text (tests, copy) but are not drawn.
+    const ref = el("span", "cm-quote-card-ref");
+    [`${page}p`, ...card.head.fields].forEach((f, i) => {
+      if (i > 0) ref.append(el("span", "cm-quote-card-sep", " · "));
+      const kind = i === 0 ? "page" : /^(line|area|src)/.exec(f)?.[1] ?? "other";
+      ref.append(el("span", `cm-quote-card-chip cm-quote-card-chip--${kind}`, f));
+    });
+    head.append(ref);
     if (this.uncertain) {
-      const badge = el("span", "cm-quote-card-badge", t("recall.uncertain", "Position uncertain"));
+      const badge = el("span", "badge badge--warn cm-quote-card-badge", t("recall.uncertain", "Position uncertain"));
       badge.title = t(
         "recall.uncertainTitle",
         "This review was written for a different PDF and the quoted text was not found on this page.",
@@ -281,6 +288,8 @@ export class CodeMirrorEditor implements NotesEditor {
           ]),
         ),
         history(),
+        // The cursor line is shown raw (Markdown markers visible); a faint band marks it (cm.css .cm-activeLine).
+        highlightActiveLine(),
         keymap.of([...standardKeymap, ...historyKeymap]),
         EditorView.lineWrapping,
         this.labelComp.of(this.label()),

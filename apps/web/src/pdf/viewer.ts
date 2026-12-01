@@ -172,6 +172,27 @@ export class PdfViewerController {
     if (!this.viewer) return;
     this.viewer.currentScaleValue = "page-width";
     this.ready.value = true;
+    // pdf.js only re-fits "Fit width / Fit page / Automatic" on a window resize. The container also changes size when
+    // the outline opens, the split is dragged or the toolbar wraps, so refit on any size change of the container.
+    if (typeof ResizeObserver !== "undefined") {
+      let size = `${this.container.clientWidth}x${this.container.clientHeight}`;
+      let raf = 0;
+      const ro = new ResizeObserver(() => {
+        const now = `${this.container.clientWidth}x${this.container.clientHeight}`;
+        if (now === size || raf) return;
+        size = now;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const preset = this.scalePreset.peek();
+          if (this.viewer && (preset === "page-width" || preset === "page-fit" || preset === "auto")) this.viewer.currentScaleValue = preset;
+        });
+      });
+      ro.observe(this.container);
+      this.disposers.push(() => {
+        ro.disconnect();
+        if (raf) cancelAnimationFrame(raf);
+      });
+    }
     // Initial position = current page (e.g. last position restored by the document lifecycle).
     const initial = currentPage.peek().page;
     if (initial > 1) this.scrollToPage(initial);

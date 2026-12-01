@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../app/i18n";
 import { currentPage, dirtySinceExport, doc, notes } from "../app/state";
 import { goPageDelta } from "../notes/controller";
+import { IconButton } from "../app/IconButton";
 import { UpdateButton } from "../pwa/UpdateButton";
 import { keyboardOffset, safeBottom, safeTop, startViewportTracking, visualHeight } from "./viewport";
 import { viewportHeight } from "./device";
@@ -41,9 +42,13 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const menuBtnRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => startViewportTracking(), []);
+  // IconButton does not forward refs: look the menu button up once the sheet is mounted.
+  useEffect(() => {
+    menuBtnRef.current = rootRef.current?.querySelector<HTMLElement>(".msheet-menu-btn") ?? null;
+  });
 
   const page = currentPage.value.page;
   const numPages = doc.value?.numPages ?? 0;
@@ -235,28 +240,24 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
         >
           <span class="msheet-grip-bar" />
         </div>
-        <div class="msheet-bar">
-          <button
-            type="button"
+        <div class="msheet-bar tb">
+          <IconButton
+            icon="chevron-left"
             class="msheet-btn msheet-prev"
             onClick={() => void goPageDelta(-1)}
             disabled={page <= 1}
-            aria-label={t("notes.prev", "Previous page")}
-          >
-            ◀
-          </button>
+            label={t("notes.prev", "Previous page")}
+          />
           <span class="msheet-page" aria-live="polite" title={numPages > 0 ? `${page} / ${numPages}` : undefined}>
             {label(page)}
           </span>
-          <button
-            type="button"
+          <IconButton
+            icon="chevron-right"
             class="msheet-btn msheet-next"
             onClick={() => void goPageDelta(1)}
             disabled={numPages > 0 && page >= numPages}
-            aria-label={t("notes.next", "Next page")}
-          >
-            ▶
-          </button>
+            label={t("notes.next", "Next page")}
+          />
           <span class={summary ? "msheet-summary" : "msheet-summary msheet-summary--empty"}>
             {summary || t("mobile.sheet.empty", "Tap to write a note")}
           </span>
@@ -264,35 +265,28 @@ export function MobileSheet({ children }: { children: ComponentChildren }) {
           <span class="msheet-update">
             <UpdateButton compact />
           </span>
-          <button
-            type="button"
+          <IconButton
+            icon="chevron-down"
             class="msheet-btn msheet-shorter"
             onClick={() => step(-1)}
             disabled={snap === "collapsed"}
-            aria-label={t("mobile.sheet.shorter", "Make the notes sheet smaller")}
-          >
-            ▾
-          </button>
-          <button
-            type="button"
+            label={t("mobile.sheet.shorter", "Make the notes sheet smaller")}
+          />
+          <IconButton
+            icon="chevron-up"
             class="msheet-btn msheet-taller"
             onClick={() => step(1)}
             disabled={snap === "full"}
-            aria-label={t("mobile.sheet.taller", "Make the notes sheet larger")}
-          >
-            ▴
-          </button>
-          <button
-            type="button"
+            label={t("mobile.sheet.taller", "Make the notes sheet larger")}
+          />
+          <IconButton
+            icon="more"
             class="msheet-btn msheet-menu-btn"
-            ref={menuBtnRef}
             aria-haspopup="true"
             aria-expanded={menuOpen}
-            aria-label={t("mobile.sheet.menu", "More actions")}
+            label={t("mobile.sheet.menu", "More actions")}
             onClick={toggleMenu}
-          >
-            ⋯
-          </button>
+          />
         </div>
       </div>
       <div class="msheet-body" ref={bodyRef} onClick={(e) => (e.target as Element).closest(".notes-foot .btn") && setMenuOpen(false)}>

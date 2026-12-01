@@ -1,4 +1,5 @@
 // Settings dialog (§1, §7.1): reviewer name, language, font size, contrast, overlay, monospace, PDF storage mode.
+import type { ComponentChildren } from "preact";
 import { LANGS, lang, setLang, t, type Lang } from "../app/i18n";
 import { choiceDialog, openDialog } from "../notes/dialog";
 import { openGuide } from "../onboarding/Guide";
@@ -46,10 +47,7 @@ function AppearanceRows() {
   const s = settings.value;
   return (
     <>
-      <div class="set-row">
-        <span class="set-label" id="set-theme-label">
-          {t("theme.label", "Theme")}
-        </span>
+      <Row label={t("theme.label", "Theme")} labelId="set-theme-label">
         <div class="seg" role="radiogroup" aria-labelledby="set-theme-label" data-testid="set-theme">
           {THEME_MODES.map((m) => (
             <label class="seg-opt" key={m}>
@@ -59,11 +57,12 @@ function AppearanceRows() {
             </label>
           ))}
         </div>
-      </div>
-      <div class="set-row">
-        <span class="set-label" id="set-accent-label">
-          {t("theme.accent", "Accent colour")}
-        </span>
+      </Row>
+      <Row
+        label={t("theme.accent", "Accent colour")}
+        labelId="set-accent-label"
+        hint={s.highContrast ? t("theme.accentContrast", "High contrast uses its own accent colour.") : undefined}
+      >
         <div class="swatches" role="radiogroup" aria-labelledby="set-accent-label" data-testid="set-accent">
           {ACCENTS.map((a) => (
             <label class="swatch" data-swatch={a} key={a} title={accentLabel(a)}>
@@ -72,8 +71,7 @@ function AppearanceRows() {
             </label>
           ))}
         </div>
-        {s.highContrast && <p class="set-hint">{t("theme.accentContrast", "High contrast uses its own accent colour.")}</p>}
-      </div>
+      </Row>
     </>
   );
 }
@@ -107,88 +105,124 @@ async function changeStorage(next: PdfStorageMode): Promise<void> {
   }
 }
 
+/** One settings row: label (+ hint) on the left, control on the right. */
+function Row(props: { label: ComponentChildren; labelFor?: string; labelId?: string; hint?: ComponentChildren; children: ComponentChildren }) {
+  return (
+    <div class="set-row">
+      <div class="set-text">
+        {props.labelFor ? (
+          <label for={props.labelFor}>{props.label}</label>
+        ) : (
+          <span class="set-label" id={props.labelId}>
+            {props.label}
+          </span>
+        )}
+        {props.hint ? <p class="set-hint">{props.hint}</p> : null}
+      </div>
+      <div class="set-control">{props.children}</div>
+    </div>
+  );
+}
+
+function Section(props: { title: string; id: string; children: ComponentChildren }) {
+  return (
+    <section class="set-section" aria-labelledby={props.id}>
+      <h3 class="set-heading" id={props.id}>
+        {props.title}
+      </h3>
+      {props.children}
+    </section>
+  );
+}
+
 function SettingsBody(props: { close: () => void }) {
   const s = settings.value;
   const handleOk = pdfSource.canPersistLocation;
   const overlay = s.lineOverlay ?? lineOverlayEnabled.value;
+  const storageHint =
+    s.pdfStorage === "copy"
+      ? t("settings.storageCopyHint", "A copy of each PDF is kept on this device only (never uploaded). Reopen it from the recent documents list without picking the file again.")
+      : s.pdfStorage === "session"
+        ? t("settings.storageSessionHint", "The PDF stays in memory only. After closing or reloading, pick the file again; your notes are restored by its checksum.")
+        : t("settings.storageHandleHint", "Only the file location is stored. In Chromium one click re-grants access when you reopen it.");
   return (
     <>
       <div class="dlg-body set-form">
-        <div class="set-row">
-          <label for="set-name">{t("settings.name", "Reviewer name")}</label>
-          <input
-            id="set-name"
-            type="text"
-            data-testid="set-name"
-            data-autofocus=""
-            autocomplete="name"
-            value={s.reviewerName}
-            onInput={(e) => updateSettings({ reviewerName: (e.currentTarget as HTMLInputElement).value })}
-          />
-          <p class="set-hint">{t("settings.nameHint", "Written in the review header and the saved file name. Leave empty to omit it.")}</p>
-        </div>
-        <div class="set-row">
-          <label for="set-lang">{t("about.language", "Language")}</label>
-          <select id="set-lang" data-testid="set-lang" value={lang.value} onChange={(e) => void setLang((e.currentTarget as HTMLSelectElement).value as Lang)}>
-            {LANGS.map((l) => (
-              <option value={l}>{LANG_NAMES[l]}</option>
-            ))}
-          </select>
-        </div>
-        <AppearanceRows />
-        <div class="set-row">
-          <label for="set-scale">{t("settings.fontSize", "Font size")}</label>
-          <select
-            id="set-scale"
-            data-testid="set-scale"
-            value={String(s.fontScale)}
-            onChange={(e) => updateSettings({ fontScale: Number((e.currentTarget as HTMLSelectElement).value) })}
-          >
-            {FONT_SCALES.map((f) => (
-              <option value={String(f)}>{Math.round(f * 100)}%</option>
-            ))}
-          </select>
-        </div>
-        <label class="set-check">
-          <input type="checkbox" data-testid="set-contrast" checked={s.highContrast} onChange={(e) => updateSettings({ highContrast: (e.currentTarget as HTMLInputElement).checked })} />
-          {t("settings.contrast", "High contrast")}
-        </label>
-        <label class="set-check">
-          <input type="checkbox" data-testid="set-overlay" checked={overlay} onChange={(e) => (lineOverlayEnabled.value = (e.currentTarget as HTMLInputElement).checked)} />
-          {t("settings.overlay", "Show line numbers on the PDF")}
-        </label>
-        <label class="set-check">
-          <input type="checkbox" data-testid="set-mono" checked={s.monospace} onChange={(e) => updateSettings({ monospace: (e.currentTarget as HTMLInputElement).checked })} />
-          {t("settings.mono", "Monospace font in Notes")}
-        </label>
-        <div class="set-row set-group">
-          <label for="set-storage">{t("settings.storage", "PDF storage")}</label>
-          <select id="set-storage" data-testid="set-storage" value={s.pdfStorage} onChange={(e) => void changeStorage((e.currentTarget as HTMLSelectElement).value as PdfStorageMode)}>
-            <option value="copy">{t("settings.storageCopy", "Keep a copy on this device (default)")}</option>
-            <option value="session">{t("settings.storageSession", "Session only")}</option>
-            <option value="handle" disabled={!handleOk}>
-              {t("settings.storageHandle", "Path and notes only")}
-            </option>
-          </select>
-          <p class="set-hint">
-            {s.pdfStorage === "copy" &&
-              t("settings.storageCopyHint", "A copy of each PDF is kept on this device only (never uploaded). Reopen it from the recent documents list without picking the file again.")}
-            {s.pdfStorage === "session" &&
-              t("settings.storageSessionHint", "The PDF stays in memory only. After closing or reloading, pick the file again; your notes are restored by its checksum.")}
-            {s.pdfStorage === "handle" &&
-              t("settings.storageHandleHint", "Only the file location is stored. In Chromium one click re-grants access when you reopen it.")}
-          </p>
+        <Section title={t("settings.general", "General")} id="set-h-general">
+          <Row label={t("settings.name", "Reviewer name")} labelFor="set-name" hint={t("settings.nameHint", "Written in the review header and the saved file name. Leave empty to omit it.")}>
+            <input
+              id="set-name"
+              class="field"
+              type="text"
+              data-testid="set-name"
+              data-autofocus=""
+              autocomplete="name"
+              value={s.reviewerName}
+              onInput={(e) => updateSettings({ reviewerName: (e.currentTarget as HTMLInputElement).value })}
+            />
+          </Row>
+          <Row label={t("about.language", "Language")} labelFor="set-lang">
+            <select id="set-lang" class="field" data-testid="set-lang" value={lang.value} onChange={(e) => void setLang((e.currentTarget as HTMLSelectElement).value as Lang)}>
+              {LANGS.map((l) => (
+                <option value={l}>{LANG_NAMES[l]}</option>
+              ))}
+            </select>
+          </Row>
+        </Section>
+
+        <Section title={t("settings.appearance", "Appearance")} id="set-h-appearance">
+          <AppearanceRows />
+          <Row label={t("settings.fontSize", "Font size")} labelFor="set-scale">
+            <select
+              id="set-scale"
+              class="field"
+              data-testid="set-scale"
+              value={String(s.fontScale)}
+              onChange={(e) => updateSettings({ fontScale: Number((e.currentTarget as HTMLSelectElement).value) })}
+            >
+              {FONT_SCALES.map((f) => (
+                <option value={String(f)}>{Math.round(f * 100)}%</option>
+              ))}
+            </select>
+          </Row>
+          <Row label={t("settings.contrast", "High contrast")} labelFor="set-contrast">
+            <input id="set-contrast" class="switch" type="checkbox" role="switch" data-testid="set-contrast" checked={s.highContrast} onChange={(e) => updateSettings({ highContrast: (e.currentTarget as HTMLInputElement).checked })} />
+          </Row>
+        </Section>
+
+        <Section title={t("settings.editor", "Editor")} id="set-h-editor">
+          <Row label={t("settings.overlay", "Show line numbers on the PDF")} labelFor="set-overlay">
+            <input id="set-overlay" class="switch" type="checkbox" role="switch" data-testid="set-overlay" checked={overlay} onChange={(e) => (lineOverlayEnabled.value = (e.currentTarget as HTMLInputElement).checked)} />
+          </Row>
+          <Row label={t("settings.mono", "Monospace font in Notes")} labelFor="set-mono">
+            <input id="set-mono" class="switch" type="checkbox" role="switch" data-testid="set-mono" checked={s.monospace} onChange={(e) => updateSettings({ monospace: (e.currentTarget as HTMLInputElement).checked })} />
+          </Row>
+        </Section>
+
+        <Section title={t("settings.storage", "PDF storage")} id="set-h-storage">
+          <Row label={t("settings.storageMode", "Where to keep PDFs")} labelFor="set-storage" hint={storageHint}>
+            <select id="set-storage" class="field" data-testid="set-storage" value={s.pdfStorage} onChange={(e) => void changeStorage((e.currentTarget as HTMLSelectElement).value as PdfStorageMode)}>
+              <option value="copy">{t("settings.storageCopy", "Keep a copy on this device (default)")}</option>
+              <option value="session">{t("settings.storageSession", "Session only")}</option>
+              <option value="handle" disabled={!handleOk}>
+                {t("settings.storageHandle", "Path and notes only")}
+              </option>
+            </select>
+          </Row>
           {!handleOk && (
-            <p class="set-hint">
+            <p class="set-hint set-hint--block">
               {t("settings.handleUnavailable", "Path and notes only is not available in this browser (Safari, Firefox and iOS cannot store a file location). Use a copy or pick the file again.")}
             </p>
           )}
-        </div>
-        <p>
-          <button type="button" class="btn" onClick={() => openGuide()}>
-            {t("settings.showGuide", "Show the quick guide")}
-          </button>
-        </p>
+        </Section>
+
+        <Section title={t("settings.advanced", "Advanced")} id="set-h-advanced">
+          <Row label={t("settings.guide", "Quick guide")}>
+            <button type="button" class="btn" onClick={() => openGuide()}>
+              {t("settings.showGuide", "Show the quick guide")}
+            </button>
+          </Row>
+        </Section>
       </div>
       <div class="dlg-actions">
         <button type="button" class="btn btn--primary" onClick={props.close}>
@@ -200,5 +234,5 @@ function SettingsBody(props: { close: () => void }) {
 }
 
 export function openSettings(): Promise<null | true> {
-  return openDialog<true>(t("settings.title", "Settings"), (close) => <SettingsBody close={() => close(true)} />);
+  return openDialog<true>(t("settings.title", "Settings"), (close) => <SettingsBody close={() => close(true)} />, { medium: true });
 }
