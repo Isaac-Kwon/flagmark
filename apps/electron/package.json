@@ -1,0 +1,14 @@
+{
+  "name": "pdf-reviewer-electron",
+  "productName": "PDF Reviewer",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "PDF Reviewer desktop app (Electron shell + embedded web layer)",
+  "author": "Minjae Isaac Kwon",
+  "main": "dist/main.js",
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

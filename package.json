@@ -6,7 +6,8 @@
   "workspaces": [
     "packages/core",
     "packages/merge",
-    "apps/web"
+    "apps/web",
+    "apps/electron"
   ],
   "scripts": {
     "dev": "npm run dev -w apps/web",
