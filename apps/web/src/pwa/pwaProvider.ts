@@ -12,6 +12,7 @@ import {
   releaseDetail,
   releaseId,
   releaseLabel,
+  sumSizes,
   type ReleaseManifest,
   type ReleaseRef,
   type VersionRecord,
@@ -179,7 +180,17 @@ export class PwaUpdateProvider implements UpdateProvider {
 
   async refreshDetails(): Promise<void> {
     const m = this.latest;
-    if (!m || !this.web.next) return;
+    if (!this.web.next) {
+      // No update: only the running release's size (shown in the modal).
+      if (this.web.sizes?.current != null) return;
+      const cur = await this.currentRecord().catch(() => null);
+      if (cur && !this.web.next) {
+        const n = sumSizes(cur.files);
+        this.patch({ sizes: { current: n, after: n, download: 0, downloadGz: 0, downloadFiles: 0 } });
+      }
+      return;
+    }
+    if (!m) return;
     try {
       const [cur, have] = await Promise.all([this.currentRecord(), cachedHashes(m)]);
       this.patch({ sizes: computeSizes(m, cur, have) });

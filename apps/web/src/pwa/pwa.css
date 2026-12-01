@@ -3,15 +3,25 @@
 .upd-layer { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: var(--space-3) var(--space-4); }
 .upd-layer + .upd-layer { margin-top: var(--space-3); }
 .upd-title { margin: 0 0 var(--space-2); font-size: var(--fs-base); font-weight: var(--fw-semibold); }
-.upd-title [data-testid="update-next"] { color: var(--accent-text); }
-.upd-notes { margin: 0 0 var(--space-2); padding-left: 18px; max-height: 30vh; overflow: auto; font-size: var(--fs-md); }
-.upd-notes li { margin-bottom: 6px; }
-.upd-note-text { white-space: pre-line; }
-.upd-sizes { margin-top: var(--space-1); }
-.upd-sizes tr + tr > * { border-top: 1px solid var(--border); }
-.upd-sizes td { font-variant-numeric: tabular-nums; text-align: right; }
+.upd-next { color: var(--accent-text); font-weight: var(--fw-semibold); }
+.upd-sub { color: var(--text-muted); font-size: var(--fs-sm); }
+/* Summary line above the cards. */
+.upd-summary { display: flex; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-3); font-weight: var(--fw-medium); min-height: 1.5em; }
+.upd-summary[data-state="uptodate"] { color: var(--success-text); }
+.upd-summary[data-state="available"] { color: var(--accent-text); }
+.upd-summary[data-state="error"] { color: var(--danger-text); }
+.upd-summary[data-state="checking"], .upd-summary[data-state="idle"], .upd-summary[data-state="dev"] { color: var(--text-muted); font-weight: var(--fw-regular); }
+/* Version / status / sizes / progress table. */
+.upd-table { font-variant-numeric: tabular-nums; }
+.upd-table th { width: 1%; }
+.upd-table tr + tr > * { border-top: 1px solid var(--border); }
+.upd-table th, .upd-table td { padding-top: 6px; padding-bottom: 6px; vertical-align: middle; }
+.upd-state { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: var(--radius-full); background: var(--surface-3); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.upd-state[data-state="uptodate"] { color: var(--success-text); }
+.upd-state[data-state="available"], .upd-state[data-state="downloading"], .upd-state[data-state="ready"], .upd-state[data-state="applying"] { color: var(--accent-text); }
+.upd-state[data-state="error"] { color: var(--danger-text); }
 .upd-gz { color: var(--text-muted); font-size: var(--fs-sm); }
-.upd-progress { display: flex; flex-direction: column; gap: 4px; margin-top: var(--space-2); font-size: var(--fs-sm); color: var(--text-muted); }
+.upd-progress { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); color: var(--text-muted); }
 .upd-progress progress {
   -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border: 0; border-radius: var(--radius-full);
   background: var(--surface-3); overflow: hidden; accent-color: var(--accent);
@@ -19,6 +29,16 @@
 .upd-progress progress::-webkit-progress-bar { background: var(--surface-3); border-radius: var(--radius-full); }
 .upd-progress progress::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-full); transition: width var(--dur-med) var(--ease); }
 .upd-progress progress::-moz-progress-bar { background: var(--accent); border-radius: var(--radius-full); }
+.upd-pct { color: var(--text); font-weight: var(--fw-medium); }
+/* Release notes of skipped versions. */
+.upd-notes-box { margin-top: var(--space-3); }
+.upd-notes-title { margin: 0 0 var(--space-1); font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.upd-notes { margin: 0; padding-left: 18px; max-height: 30vh; overflow: auto; font-size: var(--fs-md); }
+.upd-notes li { margin-bottom: 6px; }
+.upd-note-text { white-space: pre-line; }
+/* Footer: last check (left), [Check for updates] and Close / Later (right). */
+.upd-foot { flex-wrap: wrap; align-items: center; }
+.upd-last { margin-right: auto; font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.4; }
 .upd-error { color: var(--danger-text); font-size: var(--fs-md); margin: var(--space-2) 0 0; }
 .upd-layer .dlg-actions { margin-top: var(--space-3); }
 .upd-layer .dlg-actions:empty { display: none; }

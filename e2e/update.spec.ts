@@ -245,6 +245,14 @@ test.describe("PWA update (C2)", () => {
     await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
     await expect(modal.getByTestId("update-status")).toHaveAttribute("data-state", "uptodate");
     await expect(modal.getByTestId("update-status")).toContainText(`latest version (${m.version} · ${m.build.slice(0, 7)}`);
+    // The table is always there: versions, status, current size, progress; plus a check button and the last check.
+    await expect(modal.getByTestId("update-current")).toHaveText(m.version);
+    await expect(modal.getByTestId("upd-layer-status")).toHaveText("Up to date");
+    await expect(modal.getByTestId("upd-size-current")).toHaveAttribute("data-bytes", /^\d+$/);
+    await expect(modal.getByTestId("update-progress").locator("progress")).toBeVisible();
+    await expect(modal.getByTestId("update-last-check")).not.toContainText("never");
+    await modal.getByTestId("update-modal-check").click();
+    await expect(modal.getByTestId("update-status")).toHaveAttribute("data-state", "uptodate");
     await modal.getByTestId("update-later").click();
     await expect(modal).toHaveCount(0);
     // Navigation with a query is answered with the active index.html (§12.3).

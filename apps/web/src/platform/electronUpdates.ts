@@ -176,10 +176,11 @@ export class ElectronUpdateProvider implements UpdateProvider {
 
   async refreshDetails(): Promise<void> {
     const web = this.layer("web");
-    if (!web.next || web.readyElsewhere) return;
+    if (web.readyElsewhere || (!web.next && web.sizes?.current != null)) return;
     try {
       const sizes = await this.shell.web.sizes();
-      if (sizes) this.patch("web", { sizes });
+      // No update: keep only the running layer's size (the latest manifest is the running release).
+      if (sizes) this.patch("web", { sizes: this.layer("web").next ? sizes : { current: sizes.current, after: sizes.current ?? 0, download: 0, downloadGz: 0, downloadFiles: 0 } });
     } catch {
       /* sizes stay unknown */
     }

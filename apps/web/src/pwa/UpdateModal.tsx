@@ -1,9 +1,12 @@
-// Update modal (§12.3 steps 3-5, §12.4): one row per layer (web now; web + shell in Electron later) with
-// version change, release notes of skipped versions (text only), sizes, progress and the final action.
-import { useEffect } from "preact/hooks";
+// Update modal (§12.3 steps 3-5, §12.4): one card per layer (web; web + shell in Electron). Each card always shows
+// a table — current / latest version, status, current size, size after the update, download size, progress — plus
+// the release notes of skipped versions and the layer's action. The footer has [Check for updates], the time of
+// the last check and Close / Later.
+import { useEffect, useState } from "preact/hooks";
 import { lang, t } from "../app/i18n";
+import { Icon } from "../app/Icon";
 import { Modal } from "../notes/dialog";
-import { formatBytes, noteText } from "./manifest";
+import { formatBytes, formatReleased, noteText } from "./manifest";
 import type { UpdateLayer, UpdateProvider } from "./provider";
 
 function Size(props: { bytes: number | null | undefined; testid: string }) {
@@ -15,67 +18,164 @@ function Size(props: { bytes: number | null | undefined; testid: string }) {
   );
 }
 
-function LayerRow({ layer, provider }: { layer: UpdateLayer; provider: UpdateProvider }) {
+/** "0.2.0 · f4d4d03 · 2026-12-01 14:03" → the part after the version label (build · deploy time), if any. */
+function detailSuffix(label: string, detail: string | null | undefined): string {
+  if (!detail || detail === label) return "";
+  return detail.startsWith(label) ? detail.slice(label.length).replace(/^ · /, "") : detail;
+}
+
+function percentOf(layer: UpdateLayer): number {
+  if (layer.phase === "ready" || layer.phase === "applying" || layer.phase === "uptodate") return 100;
+  const p = layer.progress;
+  if (layer.phase === "downloading" && p && p.total > 0) return Math.min(100, Math.floor((100 * p.bytes) / p.total));
+  return 0;
+}
+
+function statusText(layer: UpdateLayer): string {
+  switch (layer.phase) {
+    case "idle":
+      return t("update.stateIdle", "Not checked yet");
+    case "checking":
+      return t("update.checking", "Checking for updates…");
+    case "uptodate":
+      return t("update.stateUpToDate", "Up to date");
+    case "available":
+      return t("update.stateAvailable", "Update available");
+    case "downloading":
+      return t("update.stateDownloading", "Downloading… {percent}%", { percent: percentOf(layer) });
+    case "ready":
+      if (layer.readyElsewhere) return t("update.stateReadyElsewhere", "Ready (active in another window)");
+      if (layer.finalAction === "open-download-page") return t("update.stateDownloadPage", "Available on the download page");
+      return layer.finalAction === "restart"
+        ? t("update.stateReadyRestart", "Downloaded: restart to finish")
+        : t("update.stateReadyReload", "Downloaded: reload to finish");
+    case "applying":
+      return t("update.stateApplying", "Installing…");
+    case "error":
+      return t("update.stateError", "Error");
+  }
+}
+
+function progressText(layer: UpdateLayer): string {
+  const p = layer.progress;
+  if (layer.phase === "downloading" && p)
+    return t("update.progress", "{done} / {total} · {files} of {filesTotal} files", {
+      done: formatBytes(p.bytes),
+      total: formatBytes(p.total),
+      files: p.files,
+      filesTotal: p.filesTotal,
+    });
+  if (layer.phase === "ready" || layer.phase === "applying") return t("update.progressDone", "Download complete");
+  if (layer.phase === "uptodate") return t("update.progressNone", "Nothing to download");
+  if (layer.next && layer.sizes) return t("update.progressWaiting", "Not started ({size} to download)", { size: formatBytes(layer.sizes.download) });
+  return "—";
+}
+
+function LayerRow({ layer, provider, multi }: { layer: UpdateLayer; provider: UpdateProvider; multi: boolean }) {
   const title = layer.id === "web" ? t("update.layerWeb", "Web app") : t("update.layerShell", "App (shell)");
   const z = layer.sizes;
-  const p = layer.progress;
+  const next = layer.next;
+  const pct = percentOf(layer);
+  const curSuffix = detailSuffix(layer.current, layer.currentDetail);
+  const nextSuffix = next ? detailSuffix(next, layer.nextDetail) : "";
   return (
-    <section class="upd-layer" data-layer={layer.id}>
-      <h3 class="upd-title">
-        {title}: <span data-testid="update-current">{layer.current}</span> → <strong data-testid="update-next">{layer.next}</strong>
-      </h3>
+    <section class="upd-layer" data-layer={layer.id} data-phase={layer.phase}>
+      {multi && <h3 class="upd-title">{title}</h3>}
       {layer.readyElsewhere ? (
         <p class="dlg-note">{t("update.readyElsewhere", "This version is already downloaded and active in another window. Reload this window to use it.")}</p>
       ) : null}
+      <table class="dlg-table upd-table">
+        <tbody>
+          <tr>
+            <th scope="row">{t("update.versionCurrent", "Current version")}</th>
+            <td>
+              <span data-testid="update-current">{layer.current}</span>
+              {curSuffix && <span class="upd-sub"> · {curSuffix}</span>}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">{t("update.versionLatest", "Latest version")}</th>
+            <td>
+              {next ? (
+                <>
+                  <strong class="upd-next" data-testid="update-next">
+                    {next}
+                  </strong>
+                  {nextSuffix && <span class="upd-sub"> · {nextSuffix}</span>}
+                </>
+              ) : layer.phase === "uptodate" ? (
+                <span class="upd-sub">{t("update.sameAsCurrent", "Same as current")}</span>
+              ) : (
+                "—"
+              )}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">{t("settings.updateStatus", "Status")}</th>
+            <td>
+              <span class="upd-state" data-state={layer.phase} data-testid="upd-layer-status">
+                {layer.phase === "uptodate" && <Icon name="check" size="sm" />}
+                {statusText(layer)}
+              </span>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">{t("update.sizeCurrent", "Current size")}</th>
+            <td>
+              <Size bytes={z?.current} testid="upd-size-current" />
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">{t("update.sizeAfter", "Size after update")}</th>
+            <td>
+              <Size bytes={next ? z?.after : null} testid="upd-size-after" />
+              {next && z?.current != null && z.after !== z.current && (
+                <span class="upd-sub">
+                  {" "}
+                  ({z.after > z.current ? "+" : "−"}
+                  {formatBytes(Math.abs(z.after - z.current))})
+                </span>
+              )}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">{t("update.sizeDownload", "Download size")}</th>
+            <td>
+              <Size bytes={next ? z?.download : null} testid="upd-size-download" />
+              {next && z && z.download > 0 && (
+                <span class="upd-gz" data-testid="upd-size-gz" data-bytes={z.downloadGz}>
+                  {" "}
+                  {t("update.sizeGz", "(~{size} transferred, compressed)", { size: formatBytes(z.downloadGz) })}
+                  {" · "}
+                  {t("update.fileCount", "{n} files", { n: z.downloadFiles })}
+                </span>
+              )}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">{t("update.progressLabel", "Progress")}</th>
+            <td>
+              <div class="upd-progress" data-testid="update-progress" data-phase={layer.phase}>
+                <progress max={100} value={pct} aria-label={t("update.progressLabel", "Progress")} />
+                <span class="upd-progress-text">
+                  <span class="upd-pct">{pct}%</span> {progressText(layer)}
+                </span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
       {layer.notes.length > 0 && (
-        <ul class="upd-notes" data-testid="update-notes">
-          {layer.notes.map((n) => (
-            <li key={n.version}>
-              <strong>{n.version}</strong> <span class="upd-note-text">{noteText(n, lang.value)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!layer.readyElsewhere && (
-        <table class="dlg-table upd-sizes">
-          <tbody>
-            <tr>
-              <th scope="row">{t("update.sizeCurrent", "Current size")}</th>
-              <td>
-                <Size bytes={z?.current} testid="upd-size-current" />
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">{t("update.sizeAfter", "Size after update")}</th>
-              <td>
-                <Size bytes={z?.after} testid="upd-size-after" />
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">{t("update.sizeDownload", "Download size")}</th>
-              <td>
-                <Size bytes={z?.download} testid="upd-size-download" />{" "}
-                {z && z.download > 0 && (
-                  <span class="upd-gz" data-testid="upd-size-gz" data-bytes={z.downloadGz}>
-                    {t("update.sizeGz", "(~{size} transferred, compressed)", { size: formatBytes(z.downloadGz) })}
-                  </span>
-                )}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      )}
-      {layer.phase === "downloading" && p && (
-        <div class="upd-progress" data-testid="update-progress">
-          <progress max={Math.max(p.total, 1)} value={p.bytes} />
-          <span>
-            {t("update.progress", "{done} / {total} · {files} of {filesTotal} files", {
-              done: formatBytes(p.bytes),
-              total: formatBytes(p.total),
-              files: p.files,
-              filesTotal: p.filesTotal,
-            })}
-          </span>
+        <div class="upd-notes-box">
+          <h4 class="upd-notes-title">{t("update.notesTitle", "What's new")}</h4>
+          <ul class="upd-notes" data-testid="update-notes">
+            {layer.notes.map((n) => (
+              <li key={n.version}>
+                <strong>{n.version}</strong>
+                {n.date ? <span class="upd-sub"> · {formatReleased(n.date)}</span> : null} <span class="upd-note-text">{noteText(n, lang.value)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {layer.error && (
@@ -84,8 +184,9 @@ function LayerRow({ layer, provider }: { layer: UpdateLayer; provider: UpdatePro
         </p>
       )}
       <div class="dlg-actions">
-        {(layer.phase === "available" || layer.phase === "error") && (
+        {(layer.phase === "available" || (layer.phase === "error" && next)) && (
           <button type="button" class="btn btn--primary" data-autofocus data-testid="update-start" onClick={() => void provider.download(layer.id)}>
+            <Icon name="download" size="sm" />
             {layer.phase === "error" ? t("update.retry", "Retry") : t("update.start", "Update")}
           </button>
         )}
@@ -115,40 +216,85 @@ function LayerRow({ layer, provider }: { layer: UpdateLayer; provider: UpdatePro
   );
 }
 
-/** `checked`: opened by Help ▸ Check for updates…, so "up to date" is shown as the answer to that check. */
-export function UpdateModal({ provider, checked = false, onClose }: { provider: UpdateProvider; checked?: boolean; onClose: () => void }) {
+function formatTime(ms: number): string {
+  try {
+    return new Date(ms).toLocaleString(lang.value, { dateStyle: "medium", timeStyle: "short" });
+  } catch {
+    return new Date(ms).toLocaleString();
+  }
+}
+
+export function UpdateModal({ provider, onClose }: { provider: UpdateProvider; onClose: () => void }) {
   const layers = provider.layers.value;
+  const lastCheck = provider.lastCheck;
   const pending = layers.filter((l) => l.next);
-  const key = pending.map((l) => `${l.next}:${l.phase}`).join(",");
+  // Re-read sizes whenever a layer's release or phase changes (also the current size while up to date).
+  const key = layers.map((l) => `${l.id}:${l.next}:${l.phase}`).join(",");
   useEffect(() => {
     void provider.refreshDetails();
   }, [key]);
+  // Re-render the "last checked" time once a minute while open.
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   const checking = layers.some((l) => l.phase === "checking");
+  const busy = layers.some((l) => l.phase === "downloading" || l.phase === "applying");
   const failed = layers.find((l) => !l.next && l.phase === "error");
-  const upToDate = checked && layers.length > 0 && layers.every((l) => l.phase === "uptodate");
-  const state = checking ? "checking" : failed ? "error" : upToDate ? "uptodate" : layers.length === 0 ? "dev" : "idle";
+  const dev = layers.length === 0;
+  const state = dev
+    ? "dev"
+    : checking
+      ? "checking"
+      : pending.length
+        ? "available"
+        : failed
+          ? "error"
+          : layers.every((l) => l.phase === "uptodate")
+            ? "uptodate"
+            : "idle";
+  const current = layers[0]?.currentDetail ?? layers[0]?.current ?? "";
+  const multi = layers.length > 1;
+
   return (
-    <Modal title={pending.length ? t("update.title", "Update available") : t("update.titleCheck", "Updates")} onClose={onClose}>
-      <div data-testid="update-modal">
-        {pending.map((l) => (
-          <LayerRow key={l.id} layer={l} provider={provider} />
-        ))}
-        {pending.length === 0 && (
-          <p class="dlg-body" role="status" data-testid="update-status" data-state={state}>
-            {state === "checking"
+    <Modal medium title={pending.length ? t("update.title", "Update available") : t("update.titleCheck", "Updates")} onClose={onClose}>
+      <div class="upd-modal" data-testid="update-modal">
+        <p class="upd-summary" role="status" aria-live="polite" data-testid="update-status" data-state={state}>
+          {state === "uptodate" && <Icon name="check" size="sm" />}
+          {state === "dev"
+            ? t("update.devBuild", "Development build: updates are not checked.")
+            : state === "checking"
               ? t("update.checking", "Checking for updates…")
-              : state === "error"
-                ? failed!.error
-                : state === "uptodate"
-                  ? t("update.upToDate", "You are using the latest version ({v}).", { v: layers[0]?.currentDetail ?? layers[0]?.current ?? "" })
-                  : state === "dev"
-                    ? t("update.devBuild", "Development build: updates are not checked.")
-                    : // "Up to date" is only shown as the answer to a check (Help ▸ Check for updates…, Settings ▸ Updates).
-                      t("update.noneWaiting", "No update is waiting. Check for updates in Settings ▸ Updates.")}
-          </p>
-        )}
-        <div class="dlg-actions">
+              : state === "available"
+                ? pending.map((l) => t("update.availableStatus", "Update available: {version}", { version: (multi ? `${l.id === "web" ? t("update.layerWeb", "Web app") : t("update.layerShell", "App (shell)")} ` : "") + (l.nextDetail ?? l.next) })).join(" · ")
+                : state === "error"
+                  ? failed!.error
+                  : state === "uptodate"
+                    ? t("update.upToDate", "You are using the latest version ({v}).", { v: current })
+                    : t("update.notChecked", "Not checked yet. Press “Check for updates”.")}
+        </p>
+        {layers.map((l) => (
+          <LayerRow key={l.id} layer={l} provider={provider} multi={multi} />
+        ))}
+        <div class="dlg-actions upd-foot">
+          <span class="upd-last" data-testid="update-last-check">
+            {t("update.lastChecked", "Last checked: {time}", { time: lastCheck ? formatTime(lastCheck) : t("update.never", "never") })}
+            <br />
+            <span class="upd-sub">{t("update.autoCheck", "Checked automatically at start-up and every hour.")}</span>
+          </span>
+          <button
+            type="button"
+            class="btn"
+            data-testid="update-modal-check"
+            disabled={dev || checking || busy}
+            aria-busy={checking}
+            onClick={() => void provider.check({ manual: true }).then(() => provider.refreshDetails())}
+          >
+            <Icon name="refresh" size="sm" />
+            {t("update.check", "Check for updates")}
+          </button>
           <button type="button" class="btn" data-testid="update-later" data-autofocus={pending.length ? undefined : ""} onClick={onClose}>
             {pending.length ? t("update.later", "Later") : t("common.close", "Close")}
           </button>

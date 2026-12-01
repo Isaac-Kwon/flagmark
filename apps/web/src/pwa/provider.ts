@@ -42,6 +42,8 @@ export interface UpdateLayer {
 export interface UpdateProvider {
   /** One entry per updatable layer. */
   readonly layers: ReadonlySignal<UpdateLayer[]>;
+  /** Time (ms) the last check started; 0 before the first one. */
+  readonly lastCheck: number;
   /** Fetch the latest release info. `manual` surfaces errors (menu "Check for updates"). */
   check(opts?: { manual?: boolean }): Promise<void>;
   /** Compute sizes / notes for the modal (may read storage). */

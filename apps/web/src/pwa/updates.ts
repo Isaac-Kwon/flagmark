@@ -27,18 +27,14 @@ export const updateProvider: UpdateProvider & { readonly running: ReleaseRef | n
 
 /** The update modal is open in this window. */
 export const updateModalOpen = signal(false);
-/** The open modal was started by Help ▸ Check for updates…: it then answers the check ("up to date" / error). */
-export const updateModalChecked = signal(false);
 
 export function openUpdateModal(): void {
-  updateModalChecked.value = false;
   updateModalOpen.value = true;
   void updateProvider.refreshDetails();
 }
 
 /** Help ▸ Check for updates…: opens the update modal and checks now (the result and errors are shown there). */
 export function checkForUpdates(): Promise<void> {
-  updateModalChecked.value = true;
   updateModalOpen.value = true;
   return updateProvider.check({ manual: true }).then(() => updateProvider.refreshDetails());
 }

@@ -7,7 +7,7 @@ import { useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n";
 import { Icon } from "../app/Icon";
 import { summarize, type UpdateLayer, type UpdatePhase, type UpdateProvider } from "./provider";
-import { openUpdateModal, updateModalChecked, updateModalOpen, updateProvider } from "./updates";
+import { openUpdateModal, updateModalOpen, updateProvider } from "./updates";
 // In the main bundle, not a lazy chunk: the modal is needed exactly when this page's release is outdated, and its
 // chunk can be gone from the server by then (Pages keeps two releases; a page loaded from the network before the
 // service worker cached its release has no cached copy). The import then failed silently and the Update button,
@@ -71,5 +71,5 @@ export function UpdateModalHost() {
     return () => void (hosts.value = hosts.peek().filter((h) => h !== hostId));
   }, [hostId]);
   if (hosts.value[0] !== hostId || !updateModalOpen.value) return null;
-  return <UpdateModal provider={updateProvider} checked={updateModalChecked.value} onClose={() => (updateModalOpen.value = false)} />;
+  return <UpdateModal provider={updateProvider} onClose={() => (updateModalOpen.value = false)} />;
 }
