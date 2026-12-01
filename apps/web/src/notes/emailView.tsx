@@ -34,6 +34,7 @@ import { t } from "../app/i18n";
 import { getActivePdf, getPageLines, type PageLinesEntry } from "../pdf/lineCache";
 import { reviewerName, settings, updateSettings } from "../settings/store";
 import { pickFile } from "../menu/pickFile";
+import { IconButton } from "../app/IconButton";
 import { openDialog } from "./dialog";
 import { copyText } from "./exporting";
 import { EmailBuilder, fieldLabel } from "./emailBuilder";
@@ -425,11 +426,11 @@ function FormatEditor(props: { format: EmailFormat; onChange: (f: EmailFormat) =
   );
 }
 
-function EmailView(props: { close: () => void }) {
+/** The email text for the current notes (or the sample when there are none), shared by the dialog and the full view. */
+function useEmailOutput() {
   const all = notes.value;
   const s = settings.value;
   const [scan, setScan] = useState<PrintedScan | null>(null);
-  const [customizing, setCustomizing] = useState(false);
   useEffect(() => {
     let live = true;
     void scanPrinted(all).then((r) => live && setScan(r));
@@ -485,14 +486,27 @@ function EmailView(props: { close: () => void }) {
       m: scan.scanned.length,
     });
 
-  const copy = async () => {
-    if (!text) return;
+  /** Copy the email text; returns whether it was copied. */
+  const copy = async (): Promise<boolean> => {
+    if (!text) return false;
     if (await copyText(text)) {
       showStatus(t("email.copied", "Copied the email version."));
-      props.close();
-    } else {
-      showStatus(t("export.copyFailed", "Could not copy to the clipboard."), "error");
+      return true;
     }
+    showStatus(t("export.copyFailed", "Could not copy to the clipboard."), "error");
+    return false;
+  };
+
+  return { text, sample, hasNotes, scan, status, counts, copy };
+}
+
+function EmailView(props: { close: () => void }) {
+  const s = settings.value;
+  const [customizing, setCustomizing] = useState(false);
+  const { text, sample, hasNotes, scan, status, counts, copy: copyOut } = useEmailOutput();
+
+  const copy = async () => {
+    if (await copyOut()) props.close();
   };
 
   return (
@@ -560,4 +574,36 @@ function EmailView(props: { close: () => void }) {
 
 export function openEmailView(): void {
   void openDialog<void>(t("email.title", "Email version"), (close) => <EmailView close={() => close(null)} />, { wide: true });
+}
+
+/**
+ * The email version as a mode of the full view (split pane / full-view window): the same text as the dialog, read-only,
+ * with Copy and a way into the format editor (the dialog). Options and format are the shared settings.
+ */
+export function EmailPane() {
+  const { text, sample, hasNotes, status, copy } = useEmailOutput();
+  return (
+    <div class="fv-email" data-testid="fullview-email">
+      <div class="fv-email-bar">
+        <span class="fv-email-status" data-testid="fullview-email-status" aria-live="polite" title={status}>
+          {hasNotes ? status : t("email.sample", "No notes yet. This example shows your format:")}
+        </span>
+        <button type="button" class="btn btn--ghost" data-testid="fullview-email-format" onClick={openEmailView}>
+          {t("fullView.emailFormat", "Format…")}
+        </button>
+        <IconButton
+          icon="copy"
+          variant="plain"
+          data-testid="fullview-email-copy"
+          label={t("notes.copy", "Copy")}
+          text={t("notes.copy", "Copy")}
+          disabled={!text}
+          onClick={() => void copy()}
+        />
+      </div>
+      <pre class="fv-text fv-email-text" tabIndex={0} aria-label={t("email.title", "Email version")}>
+        {hasNotes ? text : sample}
+      </pre>
+    </div>
+  );
 }

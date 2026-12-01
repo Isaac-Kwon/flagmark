@@ -8,6 +8,9 @@
 // look in a read-only CodeMirror view (editor-cm/FullViewEditor.ts, lazily loaded). Both show page sections with
 // "Go to page", highlight the current page's section and can follow the current page.
 //
+// Email (split / window only): the email version (emailView.tsx EmailPane) in place of the review text, behind its own
+// toggle so the Markdown | Formatted switch stays the main one. It is per view and starts off.
+//
 // Mode: each view starts in Settings ▸ "Full view opens in" (default Formatted) and its switch only changes that
 // view. It is independent of the per-page editor's Markdown | Formatted switch (§8.1 keeps that one off by
 // default for editing; the read-only full view reads better formatted).
@@ -27,6 +30,7 @@ import { recallCard, recallRevision } from "../recall/notesRecall";
 import { detachedPane, openFullViewWindow, windowRole } from "../session";
 import { settings, updateSettings } from "../settings/store";
 import { previewText } from "./exporting";
+import { EmailPane } from "./emailView";
 import { fullViewSections, locatePage, type FullViewSection } from "./fullViewSections";
 import "./fullView.css";
 
@@ -165,6 +169,10 @@ export function FullView(props: FullViewProps) {
     setFormatted(prettySupported && formattedDefault);
   }, [formattedDefault]);
 
+  const [email, setEmail] = useState(false);
+  /** The Formatted CodeMirror view is mounted (not while the email version is shown). */
+  const cmOn = formatted && !email;
+
   const follow = variant !== "dialog" && settings.value.fullViewFollow;
   const text = useFullViewText();
   const sections = useMemo(() => fullViewSections(text), [text]);
@@ -196,7 +204,7 @@ export function FullView(props: FullViewProps) {
 
   /** Scroll page `p`'s section (or where it would be) into view. Returns whether the page has notes. */
   const scrollTo = (p: number): boolean => {
-    if (formatted) return edRef.current?.scrollToPage(p) ?? false;
+    if (cmOn) return edRef.current?.scrollToPage(p) ?? false;
     const box = rawRef.current;
     if (!box) return false;
     const { index, exact } = locatePage(sectionsRef.current, p);
@@ -205,13 +213,14 @@ export function FullView(props: FullViewProps) {
     return exact;
   };
   const jumpToCurrent = () => {
+    if (email) setEmail(false); // Go ▸ "Current page in full view": back to the review text first.
     const p = currentPage.peek().page;
     if (!scrollTo(p)) showStatus(t("fullView.noNotes", "Page {p} has no notes yet.", { p }));
   };
 
   // Formatted: mount the read-only CodeMirror view (lazy chunk).
   useEffect(() => {
-    if (!formatted) return;
+    if (!cmOn) return;
     let cancelled = false;
     let ed: FullViewEditor | null = null;
     import("../editor-cm/FullViewEditor").then(
@@ -232,7 +241,7 @@ export function FullView(props: FullViewProps) {
       ed?.destroy();
       edRef.current = null;
     };
-  }, [formatted]);
+  }, [cmOn]);
 
   useEffect(() => edRef.current?.setText(text), [text, cmReady]);
   useEffect(() => edRef.current?.setCurrent(page), [page, cmReady]);
@@ -251,12 +260,12 @@ export function FullView(props: FullViewProps) {
 
   // Follow the current page (split / window), also right after mounting or switching the mode.
   useEffect(() => {
-    if (!follow) return;
-    if (formatted && !edRef.current) return;
+    if (!follow || email) return;
+    if (cmOn && !edRef.current) return;
     // After layout (sections rendered / CodeMirror measured).
     const id = requestAnimationFrame(() => scrollTo(page));
     return () => cancelAnimationFrame(id);
-  }, [page, follow, formatted, cmReady]);
+  }, [page, follow, cmOn, email, cmReady]);
 
   // Go ▸ "Current page in full view" (split only).
   useEffect(() => {
@@ -270,7 +279,7 @@ export function FullView(props: FullViewProps) {
       }
       jumpToCurrent();
     });
-  }, [formatted]);
+  }, [cmOn, email]);
 
   const modeSwitch = prettySupported && (
     <button
@@ -310,6 +319,19 @@ export function FullView(props: FullViewProps) {
       <span class="btn-text">{t("fullView.follow", "Follow")}</span>
     </button>
   );
+  const emailBtn = variant !== "dialog" && (
+    <button
+      type="button"
+      class="btn btn--toggle"
+      data-testid="fullview-email-toggle"
+      aria-pressed={email}
+      onClick={() => setEmail(!email)}
+      title={t("fullView.emailTitle", "Show the email version (plain text for an email to the author) instead of the review")}
+    >
+      <Icon name="mail" />
+      <span class="btn-text">{t("fullView.email", "Email")}</span>
+    </button>
+  );
   const fileName = doc.value?.fileName ?? "";
 
   return (
@@ -317,7 +339,7 @@ export function FullView(props: FullViewProps) {
       class={`fv fv--${variant}`}
       data-testid="fullview"
       data-variant={variant}
-      data-mode={formatted ? "formatted" : "markdown"}
+      data-mode={email ? "email" : formatted ? "formatted" : "markdown"}
       role={variant === "dialog" ? undefined : "region"}
       aria-label={variant === "dialog" ? undefined : t("full.title", "Full view")}
     >
@@ -349,9 +371,10 @@ export function FullView(props: FullViewProps) {
             </span>
           )}
           <span class="tb-spacer" />
-          {modeSwitch}
-          {currentBtn}
-          {followBtn}
+          {!email && modeSwitch}
+          {!email && currentBtn}
+          {!email && followBtn}
+          {emailBtn}
           {variant === "window" && <ThemeToggle />}
           {variant === "split" && (
             <IconButton
@@ -363,7 +386,9 @@ export function FullView(props: FullViewProps) {
           )}
         </div>
       )}
-      {formatted ? (
+      {email ? (
+        <EmailPane />
+      ) : formatted ? (
         <div class="fv-cm" ref={cmHost} data-testid="fullview-formatted" />
       ) : (
         <div

@@ -21,6 +21,10 @@
 @container fvpane (max-width: 460px) {
   .fv-bar .btn--toggle .btn-text, .fv-file { display: none; }
 }
+/* Narrower still: the title keeps its icon (and tooltip) so the tools are not squeezed. */
+@container fvpane (max-width: 420px) {
+  .fv-bar .fv-title-text { display: none; }
+}
 .fv--split, .fv--window { container: fvpane / inline-size; }
 
 /* Light-bar variant of the Markdown | Formatted switch (the toolbar variant lives in notes.css under .tb). */
@@ -80,6 +84,17 @@
 .fv-cm .cm-fv-goto { flex: none; color: var(--text-muted); }
 .fv-cm .cm-fv-goto .icon { width: 14px; height: 14px; }
 .fv-cm .cm-fv-rule { height: 1px; margin: var(--space-5) var(--space-4) var(--space-2); background: var(--border-strong); }
+
+/* ---- Email mode: the email version (emailView.tsx EmailPane) ---- */
+.fv-email { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
+.fv-email-bar {
+  flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--border); background: var(--surface-2);
+}
+.fv-email-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-sm); }
+.fv-email-bar .btn { flex: none; }
+.fv-email-text { flex: 1; min-height: 0; overflow: auto; padding: var(--space-2) var(--space-4) var(--space-6); outline: none; }
+.fv-email-text:focus-visible { box-shadow: inset 0 0 0 var(--focus-w) var(--focus); }
 
 /* ---- Split: per-page editor | full view (Notes-only windows) ----
    Side by side when the window is wide enough, stacked (editor on top) when it is narrow. */

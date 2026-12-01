@@ -87,6 +87,40 @@ test("full view dialog: Formatted by default, Markdown switch, default from Sett
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pdf-reviewer:settings") ?? "{}").fullViewFormatted)).toBe(false);
 });
 
+test("three-pane full view: Email toggle shows the email version in place of the review, and back", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await openFixture(page, PDF);
+  // The empty editor explains page comments vs. comments on quoted lines.
+  await expect(ta(page)).toHaveAttribute("placeholder", /page comment/);
+  await writeNotes(page, ["Figures are hard to read.", long(2)]);
+  await runMenu(page, "view", "view.fullViewSplit");
+  const fv = page.locator('[data-testid="fullview"][data-variant="split"]');
+  await expect(fv.locator('.cm-fv-page.is-current[data-page="2"]')).toBeVisible({ timeout: 10_000 });
+
+  const toggle = fv.getByTestId("fullview-email-toggle");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(fv).toHaveAttribute("data-mode", "email");
+  // The Markdown | Formatted switch and the page tools step aside; the email text replaces the review.
+  await expect(fv.getByTestId("fullview-mode")).toHaveCount(0);
+  await expect(fv.getByTestId("fullview-follow")).toHaveCount(0);
+  const body = fv.locator(".fv-email-text");
+  await expect(body).toContainText("Figures are hard to read.");
+  await expect(body).toContainText("point 25 on **page 2**");
+  await expect(fv.getByTestId("fullview-email-copy")).toBeEnabled();
+  // Format… opens the email dialog with the format editor.
+  await fv.getByTestId("fullview-email-format").click();
+  await expect(page.getByTestId("email-view")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("email-view")).toHaveCount(0);
+
+  // Back to the review: Formatted again, following the current page.
+  await toggle.click();
+  await expect(fv).toHaveAttribute("data-mode", "formatted");
+  await expect(fv.locator('.cm-fv-page.is-current[data-page="2"]')).toBeVisible({ timeout: 10_000 });
+});
+
 test("three panes in one window: PDF | page notes | full view, resizable, go to page, hide / show", async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 900 });
   await openFixture(page, PDF);
