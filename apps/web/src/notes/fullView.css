@@ -95,3 +95,29 @@
 
 /* ---- Full-view window (?view=full) ---- */
 .fvw { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---- Installed desktop app (PWA), Window Controls Overlay ----
+   The full-view window has no menubar, so its bar is the title bar (menu.css does the same for the menubar):
+   at least the titlebar-area height, clear of the window buttons / app-menu button on the right (and the app icon
+   on the left on some platforms), and the drag handle. Controls opt out of dragging; the title and page counter
+   stay draggable. theme.ts gives the window buttons this bar's colour in this window. */
+@media (display-mode: window-controls-overlay) {
+  .fv--window > .fv-bar {
+    min-height: max(var(--toolbar-h), env(titlebar-area-height, 0px));
+    padding-left: calc(env(titlebar-area-x, 0px) + var(--space-2));
+    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + var(--space-2));
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+  .fv--window > .fv-bar > :not(.fv-title, .fv-page, .tb-spacer) {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+  /* Before the document arrives ("Connecting…" / main window lost) there is no bar: a bare drag strip. */
+  .app-shell > .app--empty:first-child { padding-top: env(titlebar-area-height, 0px); }
+  .app-shell > .app--empty:first-child::before {
+    content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(titlebar-area-height, 0px);
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+}

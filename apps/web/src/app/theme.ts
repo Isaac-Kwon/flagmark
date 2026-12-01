@@ -4,6 +4,7 @@
 import { computed, effect } from "@preact/signals";
 import { THEME_MODES, type ThemeMode } from "../settings/schema";
 import { settings, updateSettings } from "../settings/store";
+import { windowRole } from "../session/role";
 
 export const themeMode = computed<ThemeMode>(() => settings.value.theme);
 
@@ -34,7 +35,8 @@ let probe: HTMLElement | null = null;
 /**
  * Keep <meta name="theme-color"> (browser / PWA title bar, window buttons over the Window Controls Overlay, iOS
  * status bar) in step with the menubar, the topmost strip of the app, so the title bar and the menubar read as one
- * band. The token may be a color-mix(), so it is resolved through a probe element.
+ * band. The full-view window has no menubar: there its toolbar is the top strip. The token may be a color-mix(), so
+ * it is resolved through a probe element.
  */
 function syncThemeColor(): void {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -42,7 +44,7 @@ function syncThemeColor(): void {
   if (!probe) {
     probe = document.createElement("span");
     probe.setAttribute("aria-hidden", "true");
-    probe.style.cssText = "position:fixed;width:0;height:0;visibility:hidden;pointer-events:none;background:var(--menubar-bg-solid,var(--menubar-bg))";
+    probe.style.cssText = "position:fixed;width:0;height:0;visibility:hidden;pointer-events:none;background:" + (windowRole.kind === "viewer" ? "var(--toolbar-bg)" : "var(--menubar-bg-solid,var(--menubar-bg))");
   }
   if (!probe.isConnected) document.body.append(probe);
   const v = toHex(getComputedStyle(probe).backgroundColor);
