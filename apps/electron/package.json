@@ -1,7 +1,7 @@
 {
   "name": "pdf-reviewer-electron",
   "productName": "PDF Reviewer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "license": "MIT",
   "description": "PDF Reviewer desktop app (Electron shell + embedded web layer)",

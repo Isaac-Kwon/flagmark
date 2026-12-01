@@ -5,11 +5,8 @@
 // that lists both the old and the new key for a transition period (procedure: apps/electron/README.md).
 // Never put a private key in this file or anywhere in the repository; it lives only in the WEB_SIGNING_KEY
 // GitHub Actions secret.
-//
-// TODO(release): no web-signing key exists yet. Run `node apps/electron/scripts/gen-web-signing-key.mjs`,
-// store the private key as the WEB_SIGNING_KEY repository secret, and add the printed public key here.
-// While this list is empty the shell refuses every downloaded web layer (fail closed) and keeps running the
-// web layer embedded in the installer; the update modal says so.
+// If this list is empty the shell refuses every downloaded web layer (fail closed) and keeps running the web
+// layer embedded in the installer.
 export interface WebSigningKey {
   /** Free-form label, e.g. "2026-12" (shown in logs only). */
   id: string;
@@ -17,4 +14,6 @@ export interface WebSigningKey {
   spki: string;
 }
 
-export const WEB_SIGNING_KEYS: readonly WebSigningKey[] = [];
+export const WEB_SIGNING_KEYS: readonly WebSigningKey[] = [
+  { id: "2026-12", spki: "MCowBQYDK2VwAyEAgvPiYcxv0Zh8oT3bTEZU7XhzU7/NWYo0MIXcs09fFnE=" },
+];
