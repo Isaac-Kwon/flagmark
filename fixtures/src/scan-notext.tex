@@ -1,0 +1,15 @@
+% Wraps the rasterized pages (page-1.png .. page-3.png, produced by build.sh from
+% scan-src.tex via pdftoppm) into a PDF that has images only and no text layer.
+\documentclass{article}
+\usepackage[a4paper,margin=0pt]{geometry}
+\usepackage{graphicx,eso-pic}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand{\scanpage}[1]{%
+  \AddToShipoutPictureBG*{\AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{#1}}}%
+  \null\newpage}
+\begin{document}
+\scanpage{page-1.png}
+\scanpage{page-2.png}
+\scanpage{page-3.png}
+\end{document}

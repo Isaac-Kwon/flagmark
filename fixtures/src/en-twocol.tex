@@ -1,0 +1,91 @@
+% English two-column fixture (pdfLaTeX).
+% Build: SOURCE_DATE_EPOCH=0 FORCE_SOURCE_DATE=1 pdflatex en-twocol.tex
+\documentclass[11pt,twocolumn,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usepackage[margin=25mm,columnsep=8mm]{geometry}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Fixture: Two-Column Paper}
+\fancyhead[R]{Low-Power Converters}
+\fancyfoot[C]{Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\title{A Fine-Grained Study of Offset Calibration\\in Low-Power Data Converters}
+\author{Jane Doe \and John Smith}
+\date{January 1, 2026}
+\begin{document}
+\twocolumn[
+\maketitle
+\begin{abstract}
+\noindent We present a fixture paper that exercises the layout features a PDF reviewer must handle: two columns, ligatures, hyphenated words, equations, figures, and footnotes. The efficient flow of the first fluent sentence tests the fi and fl ligatures in extracted text.
+\end{abstract}
+\vspace{4mm}
+]
+\thispagestyle{fancy}
+
+\section{Introduction}
+Data converters dominate the power budget of many sensor interfaces, and the offset of the comparator is a significant source of error.\footnote{This footnote explains that the offset is measured at room temperature with the reference disconnected.}
+In this paper we characterize an approximation of the residual offset and describe a calibration procedure that is straightforward to implement in digital logic.
+The remainder of this paper is organized as follows. Section 2 reviews the background, Section 3 explains the method, and Section 4 reports the measurement results.
+A fluent and efficient workflow requires that every identifier, such as a coefficient or a flag, can be located quickly in the printed document.
+
+\section{Background}
+The residual offset after calibration depends on the resolution of the correction DAC. Neither the comparator noise nor the supply ripple should dominate the error budget, which is why an unusually careful characterization of the preamplifier gain is needed.
+The standard deviation of the offset voltage scales with the inverse square root of the device area, a relationship known as the Pelgrom law:
+\begin{equation}
+  \sigma_{V_\mathrm{os}} = \frac{A_{V}}{\sqrt{W L}}
+\end{equation}
+where $W$ and $L$ are the transistor width and length, and $A_V$ is a technology-dependent constant.
+Offset reduction by a factor of two therefore requires four times the area, which is rarely acceptable in a low-power design.
+
+\section{Related Work}
+Earlier approaches to offset cancellation fall into three families. Auto-zeroing techniques sample the offset onto a capacitor during a dedicated phase, which costs conversion time and adds kT/C noise. Chopping modulates the offset to a higher frequency where it can be filtered, but it requires a low-pass stage that is inconvenient in a discrete-time comparator.
+
+The third family, which includes the present work, trims the input pair directly. Foreground trimming is accurate but needs an external reference and a test step in production. Background trimming, in contrast, adapts to temperature and aging at the price of additional digital complexity. Our method sits between the two: it runs in the foreground during start-up and in the background afterwards.
+
+Several authors have also proposed statistical approaches in which many comparators are averaged to reduce the offset. This is effective in flash converters, where the number of comparators is already large, but it is unattractive for single-comparator successive-approximation designs.
+
+\section{Method}
+The proposed calibration loop adjusts a thermometer-coded correction word until the comparator decision toggles with equal probability. The loop converges in at most $2^{N}$ iterations, and in practice about thirty iterations are sufficient.
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.8]
+  \draw[->] (0,0) -- (5,0) node[right] {\small code};
+  \draw[->] (0,0) -- (0,3) node[above] {\small error};
+  \draw[thick] (0,2.5) .. controls (1.5,0.2) and (3,0.2) .. (4.5,0.6);
+\end{tikzpicture}
+\caption{Residual offset error versus correction code. The error decreases monotonically until the quantization floor is reached.}
+\end{figure}
+After convergence, the correction word is frozen and the loop is disabled to save power. This simple strategy offers a significant reduction in energy per conversion, and the associated overhead of a single flip-flop per bit is negligible.
+The correction DAC is implemented as a bank of binary-weighted capacitors placed in parallel with the input pair. Because the capacitors are small, their parasitic contribution to the input node is limited, and the overall kickback noise remains manageable even at high sampling rates.
+
+A second consideration is the time available for each iteration. At a sampling rate of 100 MS/s the comparator has roughly ten nanoseconds per decision, which is enough for the regeneration of a dynamic latch but leaves little room for a long digital filter. We therefore use a first-order accumulator whose output is quantized to the width of the correction word.
+
+Finally, we note that the calibration can be run in the background while the converter is operating normally, provided that the input signal contains sufficient activity to exercise both comparator decisions. In the absence of such a signal, a small dither is injected.
+
+\section{Results}
+We fabricated a prototype in a 65 nm process and measured twenty chips. The mean offset fell from 18.4 mV to 0.9 mV after calibration, and the worst chip stayed below 2.1 mV.
+Characterization of the temperature dependence indicates that the residual offset drifts by less than 5 $\mu$V per degree Celsius, which is satisfactory for the target application.
+The power consumption of the calibration logic was measured separately from the analog core. At the nominal supply voltage of 1.0 V the digital overhead amounts to 1.8 percent of the total, and it drops to zero when the loop is frozen. The figure of merit improved from 42 fJ per conversion step to 31 fJ per conversion step.
+
+We also examined the sensitivity to supply variation. When the supply was swept from 0.9 V to 1.1 V, the residual offset changed by less than 0.3 mV, which confirms that the loop tracks slow drifts without any additional compensation. Faster disturbances, such as those caused by switching regulators, were not investigated in this study.
+
+The yield of the prototype lot was excellent: all twenty chips met the offset specification, and only two chips required more than forty iterations to converge. Table-based comparison with earlier work shows that the proposed scheme occupies the smallest area among the designs that we surveyed.
+
+Several limitations deserve mention. First, the method assumes that the offset is static over the calibration window, which may not hold for devices with strong flicker noise. Second, the thermometer coding doubles the number of control wires compared with a binary approach. Third, the measurements were made on a single wafer.
+
+\section{Conclusion}
+A short calibration loop reduces the offset of a dynamic comparator by an order of magnitude at negligible cost. Future work will extend the technique to multi-bit correction.
+We thank the anonymous reviewers of this fixture for their helpful comments. Any remaining errors, including deliberately planted ones such as the nonsensical claims above, are the responsibility of the authors. This document exists only to exercise a PDF viewer; its scientific content should not be relied upon.
+
+\medskip
+\noindent\textbf{Appendix.} The following paragraph is intentionally verbose so that a selection can span two lines inside the narrow right-hand column, forcing the extraction logic to merge the line fragments into a single logical sentence without losing the hyphenated break.
+
+\begin{thebibliography}{9}
+\bibitem{pelgrom} M.~Pelgrom, A.~Duinmaijer, and A.~Welbers, ``Matching properties of MOS transistors,'' \emph{IEEE J. Solid-State Circuits}, 1989.
+\end{thebibliography}
+\end{document}

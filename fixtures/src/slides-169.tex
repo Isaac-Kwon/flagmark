@@ -1,0 +1,81 @@
+% 16:9 beamer fixture (pdfLaTeX).
+% Build: SOURCE_DATE_EPOCH=0 FORCE_SOURCE_DATE=1 pdflatex slides-169.tex
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usepackage{graphicx}
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\title{Reviewing Slides with a PDF Reviewer}
+\subtitle{A 16:9 fixture deck}
+\author{Jane Doe}
+\date{January 1, 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Agenda}
+  \begin{itemize}
+    \item Why slide decks are different from papers
+    \item Selecting text inside bullet lists
+    \item Two-column layouts and figures
+    \item Large display text and rotated labels
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Bullets and Nesting}
+  \begin{itemize}
+    \item Calibration converges within thirty iterations
+    \begin{itemize}
+      \item Residual offset below 2.1 mV on every chip
+      \item Digital overhead of only 1.8 percent
+    \end{itemize}
+    \item The supply sweep changed the result by less than 0.3 mV
+    \item Fluent, efficient, and fine-grained control of the loop
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Two Columns}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Left column}
+      \begin{itemize}
+        \item Foreground trimming
+        \item Needs an external reference
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Right column}
+      \begin{itemize}
+        \item Background trimming
+        \item Adapts to temperature and aging
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Large Text and Axis Label}
+  \centering
+  {\fontsize{40}{44}\selectfont\bfseries 12.3 dB gain}\\[4mm]
+  \begin{tikzpicture}
+    \draw[->] (0,0) -- (7,0) node[below left] {\small time (ms)};
+    \draw[->] (0,0) -- (0,2.4);
+    \node[rotate=90] at (-0.5,1.2) {\scriptsize amplitude (mV)};
+    \draw[thick] (0,0.3) sin (1.75,1.8) cos (3.5,0.3) sin (5.25,1.8) cos (7,0.3);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item Slides are rendered at 16:9
+    \item Every slide has a footer page number
+    \item Thank you for reading this fixture deck
+  \end{itemize}
+\end{frame}
+
+\end{document}

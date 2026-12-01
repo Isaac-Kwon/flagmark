@@ -1,0 +1,77 @@
+% Korean fixture (XeLaTeX). Fonts: UnBatang / UnDinaru (TeX Live unfonts-core) + Latin Modern.
+% Build: SOURCE_DATE_EPOCH=0 FORCE_SOURCE_DATE=1 xelatex ko-xelatex.tex
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=28mm]{geometry}
+\usepackage{amsmath}
+\usepackage{kotex}
+\setmainhangulfont{UnBatang}
+\setsanshangulfont{UnDinaru}
+\usepackage{tikz}
+\usepackage{booktabs}
+\linespread{1.25}
+\title{아날로그 회로 검토 보고서}
+\author{홍길동 \and Jane Doe}
+\date{2026년 1월 1일}
+\begin{document}
+\maketitle
+
+\section{서론}
+이 문서는 PDF 리뷰어의 시험용 고정 입력 파일이다. 본 보고서는 한국어와 영어가 섞인 문장을 포함하여 글자 위치 추출을 점검한다.
+저전력 ADC 설계에서는 샘플링 커패시터의 크기가 잡음과 전력 소모를 동시에 결정한다.\footnote{각주 예시: 이 각주는 첫 번째 쪽 아래에 있으며 kT/C 잡음을 간단히 설명한다.}
+따라서 우리는 Successive Approximation Register 구조를 선택하였고, 기준 전압은 1.2 V로 고정하였다.
+이후 절에서는 수식, 표, 그림 순서로 결과를 정리한다.
+측정 결과는 모든 코너 조건에서 사양을 만족하였다.
+
+\newpage
+개정판 안내: 이 문단은 개정판에서 새로 삽입되었으며 둘째 쪽의 맨 위에 놓여 이후 줄 위치를 모두 아래로 밀어낸다.
+삽입된 문단은 두 줄 이상이 되도록 일부러 길게 작성하였고, 재매칭 시험에서 줄 번호가 달라지는 상황을 만든다.
+\section{이론적 배경}
+양자화 잡음의 전력은 해상도에 따라 줄어들며, 이상적인 신호 대 잡음비는 아래 식으로 주어진다.
+\begin{equation}
+  \mathrm{SNR} = 6.02\,N + 1.76 \quad [\mathrm{dB}]
+\end{equation}
+여기서 $N$은 비트 수이고, 샘플링 주파수가 $f_s$일 때 나이퀴스트 대역은 $f_s/2$이다.
+한 단계의 변환 시간은 $T = \frac{1}{f_s}$이며 전체 전력은 $P \propto V_{dd}^{2}$에 비례한다.
+유효 비트 수(ENOB)는 측정된 SNDR로부터 계산되고, 이 값은 설계 목표인 10.5비트보다 약간 높았다.
+캘리브레이션을 켜면 INL은 $\pm 0.8$ LSB, DNL은 $\pm 0.5$ LSB 이내로 개선된다.
+
+\newpage
+\section{측정 결과}
+표 1은 세 가지 공정 코너에서 측정한 주요 지표를 요약한다.
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+지표 & TT & FF & SS \\
+\midrule
+전력 (\textmu W) & 42.1 & 55.3 & 36.8 \\
+ENOB (bit) & 10.7 & 10.4 & 10.6 \\
+면적 (mm$^2$) & 0.031 & 0.031 & 0.031 \\
+\bottomrule
+\end{tabular}
+\end{center}
+참고 문헌의 방법을 따라 FFT는 4096점으로 계산하였고 창 함수는 사용하지 않았다.
+전원 잡음 제거 성능은 PSRR 60 dB 이상으로 확인되었다.
+
+\newpage
+\section{구조도}
+그림 1은 전체 블록 구성을 단순화하여 보여 준다.
+\begin{center}
+\begin{tikzpicture}
+  \draw[thick,rounded corners=3pt] (0,0) rectangle (10,4);
+  \node[draw,fill=gray!15,minimum width=2.4cm,minimum height=1cm] (a) at (2,2) {샘플 앤 홀드};
+  \node[draw,fill=gray!15,minimum width=2.4cm,minimum height=1cm] (b) at (5,2) {비교기 Comparator};
+  \node[draw,fill=gray!15,minimum width=2.4cm,minimum height=1cm] (c) at (8,2) {SAR 로직};
+  \draw[->] (a) -- (b); \draw[->] (b) -- (c);
+  \node at (5,0.6) {그림 1: 블록 다이어그램 (Block diagram)};
+\end{tikzpicture}
+\end{center}
+비교기는 동적 래치 방식이며 오프셋은 보정 회로로 제거된다.
+이 그림에서 데이터는 왼쪽에서 오른쪽으로 흐른다.
+
+\newpage
+\section{결론}
+정리하면, 제안한 구조는 낮은 전력으로 목표 해상도를 달성하였다.
+온도가 올라갈수록 누설 전류가 증가하므로 고온에서의 전력 값은 별도로 보고한다.
+향후 연구에서는 더 높은 샘플링 속도와 공정 편차 보정을 다룰 예정이다.
+끝으로 이 파일은 시험용이므로 내용의 과학적 정확성은 보장되지 않는다.
+\end{document}

@@ -1,0 +1,24 @@
+% Source for the text-less scan fixture: this is rasterized by build.sh and only the
+% images are embedded in scan-notext.pdf (no text layer). Build: XeLaTeX.
+\documentclass[a4paper,12pt]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage{kotex}
+\setmainhangulfont{UnBatang}
+\linespread{1.3}
+\pagestyle{empty}
+\begin{document}
+\section*{Scanned Memo No.\ 7}
+This page is a rasterized image. The PDF contains no text layer, so a reviewer must
+fall back to area selection. 이 페이지는 이미지로만 이루어져 있다.
+
+The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs.
+측정 결과는 모든 코너 조건에서 사양을 만족하였다.
+\newpage
+\section*{Scanned Memo No.\ 8}
+Second page of the scan. Offset after calibration: 0.9 mV (mean), 2.1 mV (worst).
+\[ \mathrm{SNR} = 6.02N + 1.76 \]
+기준 전압은 1.2 V로 고정하였다.
+\newpage
+\section*{Scanned Memo No.\ 9}
+Third and last page. Nothing here can be copied as text.
+\end{document}
