@@ -236,7 +236,7 @@ export function AiSettingsBody() {
         >
           <label for="ai-f-name">
             {t("ai.set.name", "Name")}
-            <input id="ai-f-name" class="field" type="text" data-testid="ai-f-name" value={draft.provider.name} onInput={(e) => patch({ name: (e.currentTarget as HTMLInputElement).value })} />
+            <input id="ai-f-name" class="field" type="text" data-testid="ai-f-name" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore value={draft.provider.name} onInput={(e) => patch({ name: (e.currentTarget as HTMLInputElement).value })} />
           </label>
           <label for="ai-f-url">
             {t("ai.set.url", "Base URL")}
@@ -270,10 +270,19 @@ export function AiSettingsBody() {
             {t("ai.set.key", "API key")}
             <input
               id="ai-f-key"
-              class="field"
-              type="password"
+              class="field ai-key-field"
+              // type="text" + CSS masking: browsers ignore autocomplete="off" on type="password" and offer saved
+              // passwords there. The data-* attributes opt out of 1Password / LastPass / Bitwarden / Dashlane.
+              type="text"
+              name="ai-api-key"
               data-testid="ai-f-key"
               autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              data-form-type="other"
               spellcheck={false}
               placeholder={!draft.isNew && keyExists(draft) ? (shellAi ? t("ai.set.keyStored", "key stored") : maskKey(draft.provider.apiKey)) : ""}
               value={draft.key}

@@ -75,6 +75,9 @@
 .ai-set-item__name small { display: block; color: var(--text-muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ai-set-form { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); margin: 0 0 var(--space-3); }
 .ai-set-form label { display: grid; gap: 4px; font-size: var(--fs-sm); }
+/* API key: a text input masked with CSS, so browsers and password managers don't treat it as a password
+   (no autofill, no "save password" prompt). */
+.ai-set-form .ai-key-field { -webkit-text-security: disc; }
 .ai-set-form .ai-row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .ai-ok { color: var(--accent-text); font-size: var(--fs-sm); }
 

@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.6.1",
+    "date": "2026-12-01",
+    "en": "The API key field in AI settings no longer offers saved passwords or asks to save the key as a password.",
+    "ko": "AI 설정의 API 키 입력란에 저장된 비밀번호 자동 완성이 뜨거나 키를 비밀번호로 저장하라는 제안이 더 이상 나오지 않습니다."
+  },
+  {
     "version": "0.6.0",
     "date": "2026-12-01",
     "en": "AI Translate: translate the Markdown you wrote in the notes (the selection or the comment text, keeping Markdown and quote blocks), not only quoted PDF text, and choose the source language (or detect it) and the target language. Each direction is remembered; Translate can use its own AI in AI settings.",
