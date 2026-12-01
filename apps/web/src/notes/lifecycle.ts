@@ -18,6 +18,7 @@ import { attachSynctex } from "../synctex";
 import { isStateOwner } from "../session/role";
 import { openInNewWindow } from "../session/newWindow";
 import { classifyFiles, isPdfFile } from "./dropFiles";
+import { electronShell } from "../platform/electron";
 
 let opening = false;
 let heldSha: string | null = null;
@@ -181,6 +182,8 @@ function whenPdfReady(timeoutMs = 120_000): Promise<boolean> {
 export async function openFiles(files: readonly File[]): Promise<void> {
   const c = classifyFiles(files);
   if (c.pdf) {
+    // Desktop app: the shell remembers where the PDF is on disk to find its LaTeX sources (§10.8).
+    electronShell?.latex?.notePdf(c.pdf);
     await openFile(c.pdf);
     const d = doc.peek();
     if (!d || d.fileName !== c.pdf.name) return; // failed or superseded
@@ -228,6 +231,7 @@ export async function pickFileInNewWindow(): Promise<void> {
   const blob = await h.getBlob();
   const file = blob instanceof File ? blob : new File([blob], h.fileName, { type: "application/pdf" });
   if (h.locator) attachLocator(file, h.locator);
+  electronShell?.latex?.notePdf(file);
   openInNewWindow(file);
 }
 

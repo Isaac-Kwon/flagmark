@@ -1,5 +1,5 @@
 // .tex merge planning (§10.4): pure functions over an in-memory file set (no fs, no git).
-import { commentId, firstHistoryName, parseNote, parseReview } from "@pdf-reviewer/core";
+import { authorsFromHistory, commentId, firstHistoryName, parseNote, parseReview } from "@pdf-reviewer/core";
 import type { ParsedReview } from "@pdf-reviewer/core";
 import { SubstringMatcher } from "@pdf-reviewer/core";
 import type { MatchSpan } from "@pdf-reviewer/core";
@@ -294,7 +294,7 @@ function lowerBound(arr: number[], v: number): number {
 interface Item {
   id: string;
   page: number;
-  /** Position in the review (page, then note order). */
+  /** Position in the review among all comments, page comments included (page, then note order). */
   seq: number;
   /** Sort key for neighbour narrowing: page, then quote line. */
   sortKey: [number, number, number];
@@ -312,48 +312,56 @@ function isMatchable(needle: string): boolean {
   return needle.replace(new RegExp(`[${WILD} ]`, "g"), "").length >= 3;
 }
 
-/** Plan a merge of the review's quote comments into the source graph. Nothing is written. */
-export function planMerge(review: string | ParsedReview, files: FileSet, options: MergeOptions): MergePlan {
-  const parsed = typeof review === "string" ? parseReview(review) : review;
-  const main = normPath(options.main);
+/** A page comment (text before the first quote of a page, §4.3). */
+interface PageComment {
+  id: string;
+  page: number;
+  body: string;
+  /** Position in the review among all comments (page comments come before the quotes of their page). */
+  seq: number;
+}
+
+/** Result of locating every comment of a review in the source graph (shared by planMerge and planCommentsFile). */
+interface Located {
+  main: string;
+  mainDir: string;
+  work: Map<string, string>;
+  graph: Graph;
+  items: Item[];
+  pageComments: PageComment[];
+  warnings: string[];
+}
+
+/**
+ * Find the source position of every quote comment (§10.4 placement: src hint, unique search, neighbour order).
+ * Returns null when the main file is not in the file set (a warning is added).
+ */
+function locateComments(parsed: ParsedReview, files: FileSet, mainPath: string, warnings: string[]): Located | null {
+  const main = normPath(mainPath);
   const mainDir = dirName(main);
-  const warnings: string[] = [];
-  const report: MergeReport = { placed: [], replaced: [], skipped: [], unplaced: [], warnings, files: [] };
 
   // Working copies (BOM stripped, NFC; line structure is unchanged by both).
   const work = new Map<string, string>();
   for (const [p, f] of files) work.set(normPath(p), f.text.replace(/^﻿/, "").normalize("NFC"));
-  const writable = (p: string) => files.get(p)?.writable !== false;
 
   if (!work.has(main)) {
     warnings.push(`main file not found in the file set: ${main}`);
-    return { edits: [], report };
+    return null;
   }
   const graph: Graph = buildGraph(work, main);
-  report.files = graph.order;
   for (const mi of graph.missing) warnings.push(`unresolved include in ${relPath(mi.from, mainDir)}: ${mi.target}`);
 
-  // Marks need reviewable.sty (otherwise \reviewmark is undefined)
-  let mark = options.mark === true;
-  if (mark && !loadsReviewable(work.get(main)!)) {
-    warnings.push("--mark: the main file does not load the reviewable package (\\usepackage{reviewable}); no marks inserted");
-    mark = false;
-  }
-  let startCtx: Map<string, TexContext> | null = null;
-
   // Review items
-  const lastHist = parsed.history[parsed.history.length - 1];
-  const date = options.date ?? (lastHist && /^\d{4}-\d{2}-\d{2}/.test(lastHist.time) ? lastHist.time.slice(0, 10) : null);
   const slugName = firstHistoryName(parsed.history);
   const items: Item[] = [];
-  const unplaced: { item: Item; order: number }[] = [];
+  const pageComments: PageComment[] = [];
   const pageNums = [...parsed.pages.keys()].sort((a, b) => a - b);
-  let seq = 0;
+  let order = 0;
   for (const page of pageNums) {
     const st = parseNote(parsed.pages.get(page) ?? "");
     if (st.pageComment.trim() !== "") {
       const id = commentId({ firstHistoryName: slugName, page, kind: "page" });
-      report.unplaced.push({ id, page, reason: "page comment (no quote)", quote: "", candidates: [] });
+      pageComments.push({ id, page, body: st.pageComment, seq: order++ });
     }
     st.comments.forEach((c, noteIdx) => {
       const head = c.quote.head;
@@ -371,7 +379,7 @@ export function planMerge(review: string | ParsedReview, files: FileSet, options
       items.push({
         id,
         page,
-        seq: seq++,
+        seq: order++,
         sortKey: [page, head.line?.start ?? 0, noteIdx],
         quote: text,
         body: c.body,
@@ -534,6 +542,32 @@ export function planMerge(review: string | ParsedReview, files: FileSet, options
     }
   }
   for (const it of pending) it.reason = "ambiguous: the quote matches several places";
+  return { main, mainDir, work, graph, items, pageComments, warnings };
+}
+
+/** Plan a merge of the review's quote comments into the source graph. Nothing is written. */
+export function planMerge(review: string | ParsedReview, files: FileSet, options: MergeOptions): MergePlan {
+  const parsed = typeof review === "string" ? parseReview(review) : review;
+  const warnings: string[] = [];
+  const report: MergeReport = { placed: [], replaced: [], skipped: [], unplaced: [], warnings, files: [] };
+  const loc = locateComments(parsed, files, options.main, warnings);
+  if (!loc) return { edits: [], report };
+  const { main, mainDir, work, graph, items } = loc;
+  report.files = graph.order;
+  const writable = (p: string) => files.get(p)?.writable !== false;
+  for (const pc of loc.pageComments) {
+    report.unplaced.push({ id: pc.id, page: pc.page, reason: "page comment (no quote)", quote: "", candidates: [] });
+  }
+
+  // Marks need reviewable.sty (otherwise \reviewmark is undefined)
+  let mark = options.mark === true;
+  if (mark && !loadsReviewable(work.get(main)!)) {
+    warnings.push("--mark: the main file does not load the reviewable package (\\usepackage{reviewable}); no marks inserted");
+    mark = false;
+  }
+  let startCtx: Map<string, TexContext> | null = null;
+  const lastHist = parsed.history[parsed.history.length - 1];
+  const date = options.date ?? (lastHist && /^\d{4}-\d{2}-\d{2}/.test(lastHist.time) ? lastHist.time.slice(0, 10) : null);
 
   // Phase 3: existing blocks, insertion / replacement
   const fileLines = new Map<string, string[]>();
@@ -658,6 +692,145 @@ function markRefusal(ctx: TexContext): string {
   const env = ctx.envs.find((e) => e !== "document" && !["itemize", "enumerate", "description"].includes(e));
   if (env) return `inside ${env}`;
   return "inside a group or command argument";
+}
+
+// ---------------------------------------------------------------------------
+// Comments file (§10.4a, §10.7): placements for reviewable.sty's `comments=` option; the sources are not changed
+
+export interface CommentsFileOptions {
+  /** Main .tex path (key in the file set). Entry paths are written relative to its folder. */
+  main: string;
+  /** PDF file name for the header (default: from the review's `# review:` header line). */
+  pdfName?: string;
+}
+
+export interface CommentEntry {
+  /** `R1`, `R2`, … in review order (page comments before the quotes of their page). */
+  label: string;
+  id: string;
+  page: number;
+  /** Source position relative to the main folder; null when unplaced (and for page comments). */
+  file: string | null;
+  /** 1-based source line of the quote start; null when unplaced. */
+  line: number | null;
+  quote: string;
+  body: string;
+}
+
+export interface CommentsFilePlan {
+  /** Content of the comments file (UTF-8, LF). */
+  text: string;
+  entries: CommentEntry[];
+  /** placed / unplaced as for a merge (replaced and skipped stay empty). */
+  report: MergeReport;
+}
+
+const TEX_ESCAPES: Record<string, string> = {
+  "\\": "\\textbackslash{}",
+  "{": "\\{",
+  "}": "\\}",
+  $: "\\$",
+  "&": "\\&",
+  "#": "\\#",
+  "%": "\\%",
+  _: "\\_",
+  "^": "\\textasciicircum{}",
+  "~": "\\textasciitilde{}",
+  "<": "\\textless{}",
+  ">": "\\textgreater{}",
+  "|": "\\textbar{}",
+};
+
+/** Plain text as TeX text: every special character printed literally (OT1-safe); whitespace runs become one space. */
+export function texEscape(s: string): string {
+  return s
+    .replace(/[\s\u0000-\u001f]+/g, " ")
+    .trim()
+    .replace(/[\\{}$&#%_^~<>|]/g, (c) => TEX_ESCAPES[c]);
+}
+
+/** Paragraphs (separated by blank lines) as escaped text joined with `\par`. */
+function texParagraphs(s: string): string {
+  return s
+    .replace(/\r\n?/g, "\n")
+    .split(/\n[ \t]*\n/)
+    .map(texEscape)
+    .filter((p) => p !== "")
+    .join(" \\par ");
+}
+
+/** `# review: <pdf> · …` → `<pdf>`. */
+function pdfNameFromHeader(headerLines: string[]): string {
+  for (const l of headerLines) {
+    const m = /^# review: (.*?)(?: · |$)/.exec(l);
+    if (m) return m[1].trim();
+  }
+  return "";
+}
+
+/** The comments file text for `entries` (§10.7 format, version 1). */
+export function formatCommentsFile(entries: CommentEntry[], info: { pdfName: string; authors: string[] }): string {
+  const out = [
+    "% reviewable comments (generated by PDF Reviewer). Safe to edit or delete.",
+    "% Shown in the PDF by \\usepackage[comments=<this file>]{reviewable}; remove the option to hide them.",
+    `\\ReviewableCommentsFile{1}{${texEscape(info.pdfName)}}{${texEscape(info.authors.join(", "))}}`,
+  ];
+  for (const e of entries) {
+    const line = e.line === null ? "" : String(e.line);
+    out.push(
+      `\\ReviewableComment{${e.label}}{${e.file === null ? "" : texEscape(e.file)}}{${line}}{${line}}{${e.page}}{${texEscape(e.quote)}}{${texParagraphs(e.body)}}`,
+    );
+  }
+  return out.join("\n") + "\n";
+}
+
+/**
+ * Locate every comment like planMerge does and describe the result as a comments file for reviewable.sty
+ * (`comments=` option). Nothing in the sources changes; unplaced comments are listed without a position.
+ */
+export function planCommentsFile(review: string | ParsedReview, files: FileSet, options: CommentsFileOptions): CommentsFilePlan {
+  const parsed = typeof review === "string" ? parseReview(review) : review;
+  const warnings: string[] = [];
+  const report: MergeReport = { placed: [], replaced: [], skipped: [], unplaced: [], warnings, files: [] };
+  const info = { pdfName: options.pdfName ?? pdfNameFromHeader(parsed.headerLines), authors: authorsFromHistory(parsed.history) };
+  const loc = locateComments(parsed, files, options.main, warnings);
+  if (!loc) return { text: formatCommentsFile([], info), entries: [], report };
+  report.files = loc.graph.order;
+
+  type Row = { seq: number; entry: Omit<CommentEntry, "label"> };
+  const rows: Row[] = [];
+  for (const pc of loc.pageComments) {
+    rows.push({ seq: pc.seq, entry: { id: pc.id, page: pc.page, file: null, line: null, quote: "", body: pc.body } });
+    report.unplaced.push({ id: pc.id, page: pc.page, reason: "page comment (no quote)", quote: "", candidates: [] });
+  }
+  for (const it of loc.items) {
+    const placed = it.place && !it.place.file.split("/").includes("..");
+    rows.push({
+      seq: it.seq,
+      entry: {
+        id: it.id,
+        page: it.page,
+        file: placed ? relPath(it.place!.file, loc.mainDir) : null,
+        line: placed ? it.place!.line + 1 : null,
+        quote: it.quote,
+        body: it.body,
+      },
+    });
+    if (placed) report.placed.push({ id: it.id, page: it.page, file: it.place!.file, line: it.place!.line + 1, how: it.place!.how });
+    else {
+      report.unplaced.push({
+        id: it.id,
+        page: it.page,
+        reason: it.place ? "outside the main file's folder" : (it.reason ?? "not placed"),
+        quote: it.quote,
+        candidates: (it.candidates ?? []).slice(0, 8).map((c) => ({ file: c.file, line: c.line + 1 })),
+      });
+    }
+  }
+  rows.sort((a, b) => a.seq - b.seq);
+  const entries = rows.map((r, i) => ({ label: `R${i + 1}`, ...r.entry }));
+  report.unplaced.sort((a, b) => a.page - b.page);
+  return { text: formatCommentsFile(entries, info), entries, report };
 }
 
 // ---------------------------------------------------------------------------

@@ -4,19 +4,22 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname as pathDirname, resolve } from "node:path";
 import { unifiedDiff } from "./diff";
 import { dirName, findIncludeRefs, normPath, relPath, resolveInclude } from "./graph";
-import { formatRemoveReport, formatReport, planMerge, planRemove } from "./merge";
+import { formatRemoveReport, formatReport, planCommentsFile, planMerge, planRemove } from "./merge";
 import type { FileEdit, FileSet } from "./merge";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 
 const HELP = `reviewable-merge ${VERSION}
 
 Usage:
   reviewable-merge <review.md> --main <main.tex> [--dry-run] [--force] [--mark]
+  reviewable-merge <review.md> --main <main.tex> --comments <out.tex> [--dry-run]
   reviewable-merge --remove [--id <id>]... --main <main.tex> [--dry-run] [--force]
 
 Options:
   --main <file>   main .tex file; only files reachable through \\input/\\include/\\subfile are touched (required)
+  --comments <f>  do not change the sources: write a comments file for \\usepackage[comments=<f>]{reviewable},
+                  which shows the comments in the PDF (positions found like a merge; unplaced ones are listed)
   --dry-run       print a unified diff and the report, write nothing
   --force         ignore a dirty git working tree
   --mark          also add a line \\reviewmark{<id>}% after each new block (a visible mark drawn by
@@ -36,6 +39,7 @@ export interface CliIo {
 interface Args {
   review?: string;
   main?: string;
+  comments?: string;
   dryRun: boolean;
   force: boolean;
   mark: boolean;
@@ -63,6 +67,7 @@ function parseArgs(argv: string[]): Args {
     else if (t === "-v" || t === "--version") a.version = true;
     else if (t === "--main" || t.startsWith("--main=")) a.main = val("--main");
     else if (t === "--id" || t.startsWith("--id=")) a.ids.push(val("--id"));
+    else if (t === "--comments" || t.startsWith("--comments=")) a.comments = val("--comments");
     else if (t.startsWith("-") && t !== "-") throw new Error(`unknown option: ${t}`);
     else if (a.review === undefined) a.review = t;
     else throw new Error(`unexpected argument: ${t}`);
@@ -124,6 +129,44 @@ function writeEdits(edits: FileEdit[], backup: boolean): void {
   }
 }
 
+/** --comments: write the comments file for reviewable.sty; the sources are only read. */
+function writeCommentsFile(args: Args, io: CliIo, mainAbs: string, mainKey: string, baseDir: string): number {
+  const out = resolve(io.cwd, args.comments!);
+  const outKey = normPath(out);
+  if (/\.md$/i.test(out) || outKey === mainKey) {
+    io.stderr("error: --comments needs a new .tex file name (e.g. main-review.tex), not the review or the main file\n");
+    return 2;
+  }
+  let text: string;
+  let reportText: string;
+  try {
+    const files = loadFileSet(mainAbs);
+    if (files.has(outKey)) throw new Error(`${args.comments} is one of the document's source files`);
+    const review = readFileSync(resolve(io.cwd, args.review!), "utf8");
+    const plan = planCommentsFile(review, files, { main: mainKey });
+    text = plan.text;
+    reportText = formatReport(plan.report, { baseDir, dryRun: args.dryRun });
+  } catch (e) {
+    io.stderr(`error: ${(e as Error).message}\n`);
+    return 1;
+  }
+  if (args.dryRun) {
+    io.stdout(text);
+    io.stdout(reportText);
+    return 0;
+  }
+  try {
+    writeFileSync(out, Buffer.from(text, "utf8"));
+  } catch (e) {
+    io.stderr(`error: ${(e as Error).message}\n`);
+    return 1;
+  }
+  const rel = relPath(outKey, baseDir);
+  io.stdout(reportText);
+  io.stdout(`Wrote ${rel}. Show the comments in the PDF with \\usepackage[comments=${rel}]{reviewable}.\n`);
+  return 0;
+}
+
 /** Run the CLI; returns the process exit code. */
 export function main(argv: string[], io: CliIo): number {
   let args: Args;
@@ -153,6 +196,10 @@ export function main(argv: string[], io: CliIo): number {
     io.stderr("error: --remove does not take a review file\n");
     return 2;
   }
+  if (args.comments !== undefined && (args.remove || args.mark)) {
+    io.stderr("error: --comments cannot be combined with --remove or --mark\n");
+    return 2;
+  }
 
   const mainAbs = resolve(io.cwd, args.main);
   if (!existsSync(mainAbs)) {
@@ -161,6 +208,7 @@ export function main(argv: string[], io: CliIo): number {
   }
   const mainKey = normPath(mainAbs);
   const baseDir = dirName(mainKey);
+  if (args.comments !== undefined) return writeCommentsFile(args, io, mainAbs, mainKey, baseDir);
   let edits: FileEdit[];
   let reportText: string;
   try {

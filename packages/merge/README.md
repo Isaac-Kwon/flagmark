@@ -8,6 +8,7 @@ blocks directly above the line each quote comes from. The blocks are plain `%` c
 
 ```
 npx reviewable-merge review.md --main paper/main.tex [--dry-run] [--force] [--mark]
+npx reviewable-merge review.md --main paper/main.tex --comments paper/main-review.tex [--dry-run]
 npx reviewable-merge --remove [--id <id>...] --main paper/main.tex [--dry-run] [--force]
 ```
 
@@ -18,6 +19,7 @@ npx reviewable-merge --remove [--id <id>...] --main paper/main.tex [--dry-run] [
 | `--force` | Inside a git repository the working tree must be clean; `--force` skips that check. Outside git, a `<file>.bak` is written for every changed file. |
 | `--mark` | After each inserted block also add a line `\reviewmark{<id>}%`, a visible mark drawn by `reviewable.sty` (superscript + margin note). Needs `\usepackage{reviewable}` in the main file (otherwise a warning and no marks), and is only added where the environment stack allows it: the document body and `itemize`/`enumerate`/`description`, not inside braces (command arguments) or math. Elsewhere the comment block is inserted without a mark; the report says why (`[no mark: inside figure]`). |
 | `--remove` | Delete the review blocks (marker lines and the lines between them). `--id <id>` (repeatable) limits it to some blocks. |
+| `--comments <file>` | Do not change the sources. Find each comment's position the same way and write a **comments file** instead, which `reviewable.sty` shows in the PDF with `\usepackage[comments=<file>]{reviewable}` (labels and margin notes at the commented paragraphs, a list at the end). Unplaced comments are only listed. Remove the option (or the file) and the document is as before. Not combinable with `--mark` or `--remove`. |
 
 Needs Node 20+. After a merge inside git the tree is dirty, so a following `--remove` needs `--force` (or a commit).
 
@@ -123,6 +125,7 @@ PDF Reviewer의 리뷰 파일(`*.review.md`)에 있는 코멘트를 LaTeX 원본
 
 ```
 npx reviewable-merge review.md --main paper/main.tex [--dry-run] [--force] [--mark]
+npx reviewable-merge review.md --main paper/main.tex --comments paper/main-review.tex [--dry-run]
 npx reviewable-merge --remove [--id <id>...] --main paper/main.tex [--dry-run] [--force]
 ```
 
@@ -133,6 +136,7 @@ npx reviewable-merge --remove [--id <id>...] --main paper/main.tex [--dry-run] [
 | `--force` | git 저장소 안에서는 작업 트리가 깨끗해야 한다. `--force`는 이 검사를 건너뛴다. git이 아니면 바뀐 파일마다 `<파일>.bak`을 만든다. |
 | `--mark` | 넣은 블록마다 다음 줄에 `\reviewmark{<id>}%`도 넣는다. `reviewable.sty`가 그리는 보이는 표식(위첨자 + 여백 노트)이다. 메인 파일이 `\usepackage{reviewable}`을 하지 않으면 경고하고 넣지 않는다. 환경 스택이 허용 목록(document 본문, `itemize`/`enumerate`/`description`)이고 중괄호(명령 인자)나 수식 안이 아닐 때만 넣고, 아니면 주석 블록만 넣으며 보고에 이유를 적는다(`[no mark: inside figure]`). |
 | `--remove` | 리뷰 블록(표식 줄과 그 사이 줄)을 삭제한다. `--id <id>`(여러 번 가능)로 일부만 지운다. |
+| `--comments <파일>` | 원본을 바꾸지 않는다. 같은 방법으로 코멘트 위치를 찾아 **코멘트 파일**만 쓴다. `reviewable.sty`가 `\usepackage[comments=<파일>]{reviewable}`로 이것을 PDF에 보여 준다(코멘트한 문단에 라벨과 여백 노트, 끝에 목록). 위치를 못 찾은 코멘트는 목록에만 나온다. 옵션(또는 파일)을 지우면 문서가 원래대로다. `--mark`, `--remove`와 함께 쓸 수 없다. |
 
 Node 20 이상. git 안에서 병합하면 작업 트리가 더러워지므로 이어서 `--remove`를 하려면 `--force`(또는 커밋)가 필요하다.
 

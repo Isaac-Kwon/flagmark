@@ -1,7 +1,9 @@
-export { planMerge, planRemove, formatReport, formatRemoveReport, findBlocks, formatBlock, SRC_WINDOW } from "./merge";
+export {
+  planMerge, planRemove, planCommentsFile, formatCommentsFile, texEscape, formatReport, formatRemoveReport, findBlocks, formatBlock, SRC_WINDOW,
+} from "./merge";
 export type {
   SourceFile, FileSet, MergeOptions, MergePlan, MergeReport, PlacedItem, UnplacedItem, Candidate, FileEdit,
-  RemovePlan, RemoveReport, FoundBlock, PlaceHow,
+  RemovePlan, RemoveReport, FoundBlock, PlaceHow, CommentsFileOptions, CommentsFilePlan, CommentEntry,
 } from "./merge";
 export { normalizeTex, normalizeQuote, quoteNeedles, maskComments, WILD } from "./normalize";
 export type { Norm } from "./normalize";

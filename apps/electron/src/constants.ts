@@ -4,7 +4,7 @@
  * Shell API level. A web release whose manifest `minShell` is higher is not applied (§12.0, §12.4).
  * Bump it when the preload API (src/shellApi.ts) gains something a web release may depend on.
  */
-export const SHELL_API = 1;
+export const SHELL_API = 2; // 2: pdfReviewerShell.latex (§10.8)
 
 /**
  * PERMANENT ORIGIN — never change APP_SCHEME, APP_HOST or BASE_PATH.

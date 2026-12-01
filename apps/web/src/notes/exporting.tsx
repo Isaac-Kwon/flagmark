@@ -41,6 +41,16 @@ export function previewText(): string {
   }
 }
 
+/** The export that copy/save would produce now (no side effects); null without a document. Throws like compute(). */
+export function exportNow(): ExportResult | null {
+  return compute();
+}
+
+/** Record `res` as exported (history entry, "unexported changes" cleared): used after writing it to LaTeX sources. */
+export function commitExport(res: ExportResult): void {
+  commit(res);
+}
+
 function commit(res: ExportResult): void {
   batch(() => {
     history.value = res.history;

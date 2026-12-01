@@ -6,12 +6,14 @@
 //   window.open (detached panes ?pane=…, the full-view window ?view=full…, new-PDF windows ?open=…) creates app windows with the same preload.
 // - Web layer selection / fallback (webStore.ts), web layer update (webUpdater.ts), shell update (shellUpdater.ts).
 import { BrowserWindow, app, dialog, ipcMain, session, shell, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents, type WebPreferences } from "electron";
-import { existsSync, statSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { createReadStream, existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { basename, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { APP_HOST, APP_SCHEME, APP_URL, BASE_PATH, SHELL_API, bootTimeoutMs, devMode, embeddedWebDir, webSigningKeys, webUpdateUrl } from "./config";
+import { LatexMemory, detectMain, loadProject, readCommentsFile, writeCommentsFile, writeEdits, type LoadedProject, type MainCandidate } from "./latexProject";
 import { installProtocolHandler, registerAppScheme } from "./protocol";
-import { IPC, type BootReply, type LaunchFile, type ShellEvent } from "./shellApi";
+import { IPC, type BootReply, type LatexFindResult, type LatexWriteEdit, type LaunchFile, type ShellEvent } from "./shellApi";
 import { ShellUpdater } from "./shellUpdater";
 import { WebStore } from "./webStore";
 import { WebUpdater } from "./webUpdater";
@@ -118,12 +120,102 @@ async function readLaunchFiles(paths: string[]): Promise<LaunchFile[]> {
   for (const p of paths) {
     try {
       if (statSync(p).size > MAX_LAUNCH_FILE) continue;
-      out.push({ name: basename(p), data: new Uint8Array(await readFile(p)) });
+      const data = new Uint8Array(await readFile(p));
+      pdfPaths.set(createHash("sha256").update(data).digest("hex"), p);
+      out.push({ name: basename(p), data });
     } catch {
       /* vanished or unreadable */
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// LaTeX sources of opened PDFs (§10.8). PDFs are named by sha256; paths stay in this process.
+
+/** sha256 -> disk path of PDFs opened in any window (launch files, or noted by the preload). */
+const pdfPaths = new Map<string, string>();
+/** Hashing in progress for noted paths (find() waits for them). */
+const pendingNotes = new Set<Promise<void>>();
+/** sha256 -> the main file found or chosen for that PDF. */
+const latexSelected = new Map<string, MainCandidate>();
+/** token -> loaded project (and the window that loaded it). */
+const latexProjects = new Map<string, { wc: number; project: LoadedProject }>();
+let latexMemory: LatexMemory | null = null;
+const memory = () => (latexMemory ??= new LatexMemory(join(app.getPath("userData"), "latex-projects.json")));
+
+function hashFile(p: string): Promise<string | null> {
+  return new Promise((res) => {
+    const h = createHash("sha256");
+    const s = createReadStream(p);
+    s.on("data", (d) => h.update(d));
+    s.on("end", () => res(h.digest("hex")));
+    s.on("error", () => res(null));
+  });
+}
+
+function notePdfPath(raw: unknown): void {
+  if (typeof raw !== "string" || !isAbsolute(raw) || !/\.pdf$/i.test(raw)) return;
+  try {
+    if (!statSync(raw).isFile()) return;
+  } catch {
+    return;
+  }
+  const job = hashFile(raw).then((sha) => {
+    if (sha) pdfPaths.set(sha, raw);
+  });
+  pendingNotes.add(job);
+  void job.finally(() => pendingNotes.delete(job));
+}
+
+const isFileSync = (p: string) => {
+  try {
+    return statSync(p).isFile();
+  } catch {
+    return false;
+  }
+};
+
+async function latexFind(sha: string): Promise<LatexFindResult> {
+  await Promise.all([...pendingNotes]);
+  const pdf = pdfPaths.get(sha) ?? null;
+  let sel = latexSelected.get(sha);
+  if (!sel || !isFileSync(sel.main)) {
+    const remembered = (pdf && memory().get(pdf)) || memory().get(`sha256:${sha}`);
+    sel = (pdf ? detectMain(pdf, { remembered }) : remembered && isFileSync(remembered) ? { main: remembered, how: "remembered" as const } : null) ?? undefined;
+    if (sel) latexSelected.set(sha, sel);
+    else latexSelected.delete(sha);
+  }
+  return { pdfKnown: !!pdf, main: sel ? { path: sel.main, how: sel.how } : null };
+}
+
+async function latexChoose(e: IpcMainInvokeEvent, sha: string): Promise<LatexFindResult> {
+  await Promise.all([...pendingNotes]);
+  const pdf = pdfPaths.get(sha) ?? null;
+  const current = latexSelected.get(sha)?.main;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const opts = {
+    title: "Main .tex file",
+    defaultPath: current ?? (pdf ? dirname(pdf) : undefined),
+    properties: ["openFile" as const],
+    filters: [
+      { name: "LaTeX", extensions: ["tex", "ltx", "latex"] },
+      { name: "*", extensions: ["*"] },
+    ],
+  };
+  const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+  const chosen = r.canceled ? null : r.filePaths[0];
+  if (chosen && isFileSync(chosen)) {
+    latexSelected.set(sha, { main: chosen, how: "chosen" });
+    memory().set(pdf ?? `sha256:${sha}`, chosen);
+  }
+  const sel = latexSelected.get(sha);
+  return { pdfKnown: !!pdf, main: sel ? { path: sel.main, how: sel.how } : null };
+}
+
+function latexProjectFor(e: IpcMainInvokeEvent, token: unknown): LoadedProject | null {
+  const p = typeof token === "string" ? latexProjects.get(token) : undefined;
+  return p && p.wc === e.sender.id ? p.project : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -215,6 +307,7 @@ function wireWebContents(wc: WebContents): void {
     boots.delete(wc.id);
     launchFiles.delete(wc.id);
     rollbackNotices.delete(wc.id);
+    for (const [k, v] of latexProjects) if (v.wc === wc.id) latexProjects.delete(k);
   });
 }
 
@@ -272,6 +365,37 @@ function installIpc(): void {
     if (fromApp(e)) shellUpdater.cancel();
   });
   handle(IPC.shellApply, () => shellUpdater.apply());
+
+  // LaTeX sources (§10.8)
+  ipcMain.on(IPC.latexNote, (e, p) => {
+    if (fromApp(e)) notePdfPath(p);
+  });
+  const sha = (v: unknown) => (typeof v === "string" && /^[0-9a-f]{64}$/.test(v) ? v : "");
+  handle(IPC.latexFind, (_e, s) => latexFind(sha(s)));
+  handle(IPC.latexChoose, (e, s) => latexChoose(e, sha(s)));
+  handle(IPC.latexLoad, async (e, s) => {
+    const sel = latexSelected.get(sha(s));
+    if (!sel || !isFileSync(sel.main)) return null;
+    const project = await loadProject(sel.main);
+    for (const [k, v] of latexProjects) if (v.wc === e.sender.id) latexProjects.delete(k);
+    const token = randomUUID();
+    latexProjects.set(token, { wc: e.sender.id, project });
+    return { token, ...project.data };
+  });
+  handle(IPC.latexWrite, (e, token, edits) => {
+    const project = latexProjectFor(e, token);
+    if (!project) return { ok: false, code: "no-project", detail: "" };
+    return writeEdits(project, Array.isArray(edits) ? (edits as LatexWriteEdit[]) : []);
+  });
+  handle(IPC.latexWriteComments, (e, token, name, text, original) => {
+    const project = latexProjectFor(e, token);
+    if (!project) return { ok: false, code: "no-project", detail: "" };
+    return writeCommentsFile(project, String(name), String(text), typeof original === "string" ? original : null);
+  });
+  handle(IPC.latexReadComments, (e, token, name) => {
+    const project = latexProjectFor(e, token);
+    return project ? readCommentsFile(project, String(name)) : null;
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------------

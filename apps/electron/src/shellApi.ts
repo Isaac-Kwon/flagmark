@@ -111,6 +111,39 @@ export interface LaunchFile {
   data: Uint8Array;
 }
 
+/** How the shell found the main .tex file of a PDF (§10.8). */
+export type LatexHow = "remembered" | "synctex" | "fls" | "map" | "name" | "single" | "chosen";
+
+export interface LatexFindResult {
+  /** The shell knows where this PDF is on disk (opened from a file, not from a stored copy). */
+  pdfKnown: boolean;
+  /** The selected main file (absolute path, for display), or null when none was found. */
+  main: { path: string; how: LatexHow } | null;
+}
+
+export interface LatexProjectData {
+  /** Write handle for this loaded project (valid until the window closes or another project is loaded). */
+  token: string;
+  /** Absolute folder of the main file (for display). */
+  root: string;
+  /** Main file name; also its key in `files`. */
+  main: string;
+  /** Main file and every file it includes; keys are posix paths relative to `root` ("../x.tex" outside it). */
+  files: { key: string; text: string; writable: boolean }[];
+  git: { repo: boolean; dirty: string[] };
+}
+
+export interface LatexWriteEdit {
+  key: string;
+  /** Text the edit was planned from: the write is refused when the file changed since. */
+  original: string;
+  updated: string;
+}
+
+export type LatexWriteResult =
+  | { ok: true; written: number; backups: boolean }
+  | { ok: false; code: "forbidden" | "changed" | "io" | "no-project"; detail: string };
+
 export interface PdfReviewerShell {
   readonly platform: { readonly isElectron: true; readonly os: string };
   /** Shell (installer) version, e.g. "1.2.0". */
@@ -138,6 +171,29 @@ export interface PdfReviewerShell {
     /** Restart into the downloaded installer, or open the download page where self-update is impossible. */
     apply(): Promise<ActionResult>;
   };
+  /**
+   * LaTeX sources of the open PDF (§10.8; shellApi >= 2, absent in older shells). PDFs are named by their sha256:
+   * the page never sees a file path it could pass back, and it can only write files the shell loaded itself.
+   */
+  readonly latex?: {
+    /** Tell the shell where an opened PDF file lives (the path is read in the preload and never reaches the page). */
+    notePdf(file: File): void;
+    /** Find (or recall) the main .tex file of the PDF with this sha256 and select it. */
+    find(sha256: string): Promise<LatexFindResult>;
+    /** Native file dialog (in the PDF's folder when known) to choose the main .tex file; remembered per PDF. */
+    choose(sha256: string): Promise<LatexFindResult>;
+    /** Read the selected main file and every file it includes, plus the git state of its folder. */
+    load(sha256: string): Promise<LatexProjectData | null>;
+    /** Write planned edits to files of the loaded project (all checked first; `.bak` outside git). */
+    write(token: string, edits: LatexWriteEdit[]): Promise<LatexWriteResult>;
+    /**
+     * Create or replace the comments file `name` (a plain `*.tex` name, written next to the main file). `original` is
+     * its current text (null: it must not exist yet); an existing file is only replaced when the shell generated it.
+     */
+    writeComments(token: string, name: string, text: string, original: string | null): Promise<LatexWriteResult>;
+    /** Current text of the comments file `name` next to the main file, or null when there is none. */
+    readComments(token: string, name: string): Promise<string | null>;
+  };
 }
 
 /** IPC channel names (main <-> preload). */
@@ -155,4 +211,11 @@ export const IPC = {
   shellDownload: "pr:shell-download",
   shellCancel: "pr:shell-cancel",
   shellApply: "pr:shell-apply",
+  latexNote: "pr:latex-note",
+  latexFind: "pr:latex-find",
+  latexChoose: "pr:latex-choose",
+  latexLoad: "pr:latex-load",
+  latexWrite: "pr:latex-write",
+  latexWriteComments: "pr:latex-write-comments",
+  latexReadComments: "pr:latex-read-comments",
 } as const;

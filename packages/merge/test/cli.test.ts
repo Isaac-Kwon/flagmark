@@ -135,6 +135,6 @@ const built = existsSync(resolve(fileURLToPath(new URL("../dist/bin.js", import.
 describe("built bundle", () => {
   it.skipIf(!built)("runs under plain node", () => {
     const r = spawnSync(process.execPath, [bin, "--version"], { encoding: "utf8" });
-    expect(r.stdout.trim()).toBe("0.2.0");
+    expect(r.stdout.trim()).toBe("0.3.0");
   });
 });

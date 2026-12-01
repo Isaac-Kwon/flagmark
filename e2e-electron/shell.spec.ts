@@ -34,7 +34,7 @@ test("loads the web layer from app:// with the CSP header, no service worker and
     expect(info.swCount).toBe(0);
     expect(info.origin).toBe("app://pdf-reviewer");
     expect(info.isElectron).toBe(true);
-    expect(info.shellApi).toBe(1);
+    expect(info.shellApi).toBe(2);
     expect(info.node).toBe("undefinedundefinedundefined");
     expect(info.secure).toBe(true);
     expect(issues.errors).toEqual([]); // before the probes below, which log their 4xx responses

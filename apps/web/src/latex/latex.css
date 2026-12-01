@@ -1,0 +1,27 @@
+/* File ▸ Send to LaTeX sources… (latex/LatexSend.tsx). */
+.latex-send { display: grid; gap: var(--space-3); }
+.latex-send p { margin: 0; }
+.latex-main { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); padding: var(--space-2) var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+.latex-main__path { flex: 1 1 18em; min-width: 0; }
+.latex-main__path code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font: var(--fs-sm) / 1.4 var(--font-mono); }
+.latex-main__how { color: var(--text-muted); font-size: var(--fs-sm); }
+.latex-main .dlg-note { flex: 1 1 18em; }
+.latex-actions { display: grid; gap: var(--space-1); margin: 0; padding: 0; border: 0; }
+.latex-actions label { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-md); cursor: pointer; }
+.latex-actions label:hover { background: var(--hover); }
+.latex-actions label:has(input:checked) { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+.latex-actions input { margin-top: 3px; }
+.latex-actions span { display: grid; gap: 2px; }
+.latex-actions small { color: var(--text-muted); font-size: var(--fs-sm); }
+.latex-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.latex-summary { font-weight: var(--fw-medium); }
+.latex-usage { display: grid; gap: var(--space-1); }
+.latex-line { display: flex; align-items: center; gap: var(--space-2); }
+.latex-line code { flex: 1; min-width: 0; overflow-x: auto; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--surface-2); border: var(--border-w) solid var(--border); font: var(--fs-sm) / 1.5 var(--font-mono); white-space: nowrap; user-select: all; }
+.latex-warn { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: var(--border-w) solid var(--warn); color: var(--warn-text); display: grid; gap: var(--space-1); }
+.latex-warn label { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text); }
+.latex-preview summary { cursor: pointer; color: var(--accent-text); font-size: var(--fs-sm); }
+.latex-preview pre { margin: var(--space-1) 0 0; max-height: 40vh; overflow: auto; padding: var(--space-2); background: var(--surface-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); font: 12px / 1.5 var(--font-mono); white-space: pre; }
+.latex-unplaced { margin: var(--space-1) 0 0; padding-left: 1.2em; font-size: var(--fs-sm); display: grid; gap: 2px; }
+.latex-unplaced q { display: block; color: var(--text-muted); }
+.latex-error { color: var(--danger-text); }

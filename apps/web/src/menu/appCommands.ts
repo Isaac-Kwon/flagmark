@@ -13,6 +13,7 @@ import { UI_STYLES, currentUiStyle, setUiStyle, uiStyleLabel } from "../app/uiSt
 import { openAbout } from "../about/About";
 import { openGuide } from "../onboarding/Guide";
 import { openLatexAddon } from "../about/LatexAddon";
+import { latexSendAvailable, openLatexSend } from "../latex/LatexSend";
 import { closeDocument, openPdfFromMenu, pickFileInNewWindow } from "../notes/lifecycle";
 import { updateAttention } from "../pwa/UpdateButton";
 import { checkForUpdates } from "../pwa/updates";
@@ -129,6 +130,15 @@ export function registerAppCommands(): void {
   registerMenuItems(MENU.file, ["file.recentDialog"], { group: "open", order: 12 });
   registerMenuItems(MENU.file, ["file.close"], { group: "open", order: 15 });
   registerMenuItems(MENU.file, ["file.synctex"], { group: "import", order: 21 });
+  // Desktop app only (§10.8): the review into the LaTeX sources of the open PDF (comments file or % blocks).
+  registerCommand({
+    id: "file.latexSend",
+    label: () => t("menu.latexSend", "Send to LaTeX sources…"),
+    visible: () => latexSendAvailable() && isStateOwner(),
+    enabled: hasDoc,
+    run: () => openLatexSend(),
+  });
+  registerMenuItems(MENU.file, ["file.latexSend"], { group: "export", order: 39 });
   registerMenuItems(MENU.file, ["file.settings"], { group: "app", order: 90 });
   onMenuOpen(MENU.file, refreshRecent);
   onMenuOpen("file.recent", refreshRecent);
