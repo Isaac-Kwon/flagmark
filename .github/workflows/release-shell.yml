@@ -106,6 +106,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Only the web app's package.json: the embedded web layer is the web app as of this tag, and its version
+      # goes into the release title and notes so users can tell which web release the installer contains.
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: apps/web/package.json
+          sparse-checkout-cone-mode: false
+      - name: Embedded web version
+        run: echo "WEB_VERSION=$(node -p "require('./apps/web/package.json').version")" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -117,7 +125,8 @@ jobs:
           MAC_SIGNED: ${{ secrets.MAC_CSC_LINK != '' }}
         run: |
           {
-            echo "PDF Reviewer desktop app ${GITHUB_REF_NAME}."
+            echo "PDF Reviewer desktop app ${GITHUB_REF_NAME}, with web app ${WEB_VERSION}."
+            echo "PDF Reviewer 데스크톱 앱 ${GITHUB_REF_NAME}, 웹 앱 ${WEB_VERSION} 포함."
             echo
             echo "Windows: PDF-Reviewer-Setup-*.exe · macOS: *.dmg (Apple silicon: arm64, Intel: x64) · Linux: *.AppImage"
             echo
@@ -142,5 +151,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" out/* \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title "PDF Reviewer ${GITHUB_REF_NAME}" \
+            --title "PDF Reviewer desktop ${GITHUB_REF_NAME} (web ${WEB_VERSION})" \
             --notes-file notes.md
