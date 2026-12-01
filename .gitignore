@@ -14,3 +14,4 @@ apps/web/public/pdfjs/
 *.xdv
 .claude/settings.local.json
 apps/web/public/THIRD_PARTY_NOTICES.txt
+samples/
