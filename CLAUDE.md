@@ -13,5 +13,5 @@ Spec: docs/INITIAL_PROMPT.md (Korean). Code comments and commit messages in Engl
   plain `npx vitest` from a lowercase `c:\` cwd fails).
 - Before Playwright: `npm run build`; kill stale `vite preview` on :4173 (Playwright reuses an existing server).
 - UI strings go through `t(key, englishFallback)`; after adding strings run `node scripts/i18n-extract.mjs`
-  and add translations for ko/ja/de/fr/it (`npm run i18n:check`). The review output format never uses t().
+  and add translations for ko/ja/de/fr/it/es/pt (`npm run i18n:check`). The review output format never uses t().
 - Don't add a lockfile-changing dependency without running `npm install` so `npm ci` in CI stays valid.
