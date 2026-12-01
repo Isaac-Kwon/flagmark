@@ -16,6 +16,7 @@ import {
   type AiProvider,
 } from "./config";
 import { aiConfig, hasKey, removeProvider, saveProvider, setDefaultProvider, setQuickAccess, shellAi, usableProviders } from "./store";
+import { AiTaskSettings } from "./AiTaskSettings";
 import { AiErrorView } from "./ui";
 import "./ai.css";
 
@@ -208,6 +209,8 @@ export function AiSettingsBody() {
           <p class="set-hint">{t("ai.set.defaultNoneHint", "With no default, every AI task asks which AI to use, even when keys are set.")}</p>
         </div>
       )}
+
+      <AiTaskSettings />
 
       {!draft && (
         <div>

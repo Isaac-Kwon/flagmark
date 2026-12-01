@@ -772,3 +772,108 @@ test("formatted editor: inline change suggestion accept / reject", async ({ page
   await page.getByTestId("notes-pretty").click();
   await expect(ta(page)).toHaveValue(note("Polished A.", "why so??"));
 });
+
+// ---- AI per task: each task can use its own AI and model ----
+
+const OLLAMA_B = { id: "ollamab", name: "Tiny box", preset: "ollama", adapter: "openai", baseUrl: "http://localhost:11435/v1", model: "big-model", apiKey: "", rememberKey: true, maxInputChars: 8000 };
+
+/** Seed two providers (the first is the default). */
+async function seedTwoProviders(page: Page) {
+  await page.context().addInitScript(
+    ([a, b]) => {
+      if (!localStorage.getItem("pdf-reviewer:ai")) localStorage.setItem("pdf-reviewer:ai", JSON.stringify({ providers: [a, b], defaultId: (a as any).id }));
+    },
+    [OLLAMA, OLLAMA_B] as const,
+  );
+}
+
+/** Mock the second Ollama-compatible server. Returns its chat request bodies. */
+async function mockOllamaB(page: Page, answer: string) {
+  const bodies: any[] = [];
+  await page.route("http://localhost:11435/v1/**", async (route: Route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (req.url().endsWith("/models")) return route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ data: [{ id: "tiny-model" }] }) });
+    bodies.push(req.postDataJSON());
+    return route.fulfill({ status: 200, headers: { ...CORS, "Content-Type": "text/event-stream" }, body: openAiSse(answer) });
+  });
+  return bodies;
+}
+
+test("AI per task: Polish uses its own provider and model, Ask follows the default AI", async ({ page }) => {
+  await seedTwoProviders(page);
+  const a = await mockOllama(page, "Answer from the default AI.");
+  const b = await mockOllamaB(page, "Polished by the tiny model.");
+  await openFixture(page, "en-lineno.pdf");
+  await runMenu(page, "ai", "ai.settings");
+  const set = page.getByTestId("ai-settings-dialog");
+  await expect(set.getByTestId("ai-task-polish")).toHaveValue("default");
+  await expect(set.getByTestId("ai-task-model-polish")).toBeDisabled();
+  await set.getByTestId("ai-task-polish").selectOption("ollamab");
+  const model = set.getByTestId("ai-task-model-polish");
+  await expect(model).toBeEnabled();
+  await expect(model).toHaveAttribute("placeholder", "big-model");
+  await set.getByTestId("ai-task-load-polish").click();
+  await expect(page.locator("#ai-task-models-polish option")).toHaveCount(1);
+  await model.fill("tiny-model");
+  await model.press("Tab");
+  await expect(set.getByTestId("ai-task-ask")).toHaveValue("default");
+  await page.getByTestId("ai-settings-close").click();
+  await expect(set).toBeHidden();
+
+  await writeComment(page);
+  await page.keyboard.press("Alt+P");
+  const row = strip(page, "polish");
+  await expect(row).toContainText("Polished by the tiny model.");
+  expect(b).toHaveLength(1);
+  expect(b[0].model).toBe("tiny-model");
+  expect(a).toHaveLength(0);
+  const card = await openCardFromStrip(page, "polish");
+  await expect(card).toContainText("Tiny box · tiny-model");
+
+  await runMenu(page, "ai", "ai.ask");
+  await page.getByTestId("ai-ask-question").fill("What does this mean?");
+  await expect(page.getByTestId("ai-provider")).toHaveValue("ollama1");
+  await page.getByTestId("ai-ask-send").click();
+  await expect.poll(() => a.length).toBe(1);
+  expect(a[0].model).toBe("llama-test");
+  expect(b).toHaveLength(1);
+});
+
+test("AI per task: 'Always use it' in the chooser saves the task's AI, so the next run asks nothing", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  const bodies = await mockOllama(page, "Which test was used?");
+  await openFixture(page, "en-lineno.pdf");
+  await runMenu(page, "ai", "ai.settings");
+  await page.getByTestId("ai-default-none").check();
+  await page.getByTestId("ai-settings-close").click();
+
+  await writeComment(page);
+  await runMenu(page, "ai", "ai.polish");
+  await expect(page.getByTestId("ai-choose")).toBeVisible();
+  await page.getByTestId("ai-choose-remember").check();
+  await page.getByTestId("ai-choose-run").click();
+  await expect.poll(() => bodies.length).toBe(1);
+
+  await runMenu(page, "ai", "ai.polish");
+  await expect.poll(() => bodies.length).toBe(2);
+  await expect(page.getByTestId("ai-choose")).toHaveCount(0);
+
+  await runMenu(page, "ai", "ai.settings");
+  await expect(page.getByTestId("ai-task-polish")).toHaveValue("ollama1");
+  await expect(page.getByTestId("ai-task-ask")).toHaveValue("default");
+});
+
+test("AI per task: removing the provider a task used sets that task back to the default AI", async ({ page }) => {
+  await seedTwoProviders(page);
+  await mockOllama(page, "unused");
+  await openFixture(page, "en-lineno.pdf");
+  await runMenu(page, "ai", "ai.settings");
+  const set = page.getByTestId("ai-settings-dialog");
+  await set.getByTestId("ai-task-polish").selectOption("ollamab");
+  await expect(set.getByTestId("ai-task-polish")).toHaveValue("ollamab");
+  await set.getByTestId("ai-remove-ollamab").click();
+  await page.getByRole("dialog").last().getByRole("button", { name: "Remove" }).click();
+  await expect(set.getByTestId("ai-item-ollamab")).toHaveCount(0);
+  await expect(set.getByTestId("ai-task-polish")).toHaveValue("default");
+});

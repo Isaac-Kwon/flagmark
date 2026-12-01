@@ -28,7 +28,7 @@ const prov = (over: Partial<AiProvider> = {}): AiProvider => ({
 
 describe("parseAiConfig", () => {
   it("returns an empty config for null, invalid JSON and non-objects", () => {
-    const empty = { providers: [], defaultId: null, quickAccess: { contextMenu: false, selection: false } };
+    const empty = { providers: [], defaultId: null, quickAccess: { contextMenu: false, selection: false }, tasks: {} };
     expect(parseAiConfig(null)).toEqual(empty);
     expect(parseAiConfig("{nope")).toEqual(empty);
     expect(parseAiConfig("[1,2]")).toEqual(empty);
@@ -88,6 +88,7 @@ describe("serializeAiConfig", () => {
     providers: [prov({ id: "a" }), prov({ id: "b", rememberKey: false })],
     defaultId: "a",
     quickAccess: { contextMenu: true, selection: false },
+    tasks: {},
   };
   it("keeps keys only of providers that are remembered", () => {
     const out = JSON.parse(serializeAiConfig(cfg));
@@ -105,8 +106,22 @@ describe("serializeAiConfig", () => {
     expect(out.providers.every((p: AiProvider) => p.apiKey === "")).toBe(true);
   });
   it("round-trips through parseAiConfig", () => {
-    const c: AiConfig = { providers: [prov()], defaultId: "p1", quickAccess: { contextMenu: true, selection: true } };
+    const c: AiConfig = {
+      providers: [prov()],
+      defaultId: "p1",
+      quickAccess: { contextMenu: true, selection: true },
+      tasks: { polish: { use: "p1", model: "small-model" }, check: { use: "ask", model: "" } },
+    };
     expect(parseAiConfig(serializeAiConfig(c))).toEqual(c);
+  });
+  it("per-task settings: unknown providers fall back to the default, models only with a provider", () => {
+    const raw = {
+      providers: [prov()],
+      defaultId: "p1",
+      tasks: { polish: { use: "gone", model: "x" }, ask: { use: "ask", model: "y" }, draft: { use: "p1", model: " m2 " }, bogus: { use: "p1" } },
+    };
+    expect(parseAiConfig(JSON.stringify(raw)).tasks).toEqual({ ask: { use: "ask", model: "" }, draft: { use: "p1", model: "m2" } });
+    expect(parseAiConfig(JSON.stringify({ providers: [prov()] })).tasks).toEqual({});
   });
 });
 

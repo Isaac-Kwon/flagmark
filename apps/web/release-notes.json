@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-01",
+    "en": "AI per task: polish, ask, check and suggest can each use their own AI provider and model (for example a small local model for polishing and Claude for checking), set in AI settings; when asked which AI to use, you can make the choice stick for that task.",
+    "ko": "기능별 AI: 다듬기, 질문, 검토, 제안마다 서로 다른 AI 제공자와 모델을 쓸 수 있습니다(예: 다듬기는 작은 로컬 모델, 검토는 Claude). AI 설정에서 정하고, 어떤 AI를 쓸지 물을 때 그 기능에 계속 쓰도록 고정할 수도 있습니다."
+  },
+  {
     "version": "0.4.0",
     "date": "2026-12-01",
     "en": "AI tasks run in the background: results come back as one-line suggestions under the notes, and change suggestions and answers appear right in the notes editor to accept (Alt+Enter) or reject (Esc). Optional AI settings window, “no default AI” (choose per task), right-click menu and AI button at a selection, model reasoning shown collapsed.",

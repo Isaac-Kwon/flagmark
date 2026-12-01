@@ -109,7 +109,7 @@ export async function startPolish(): Promise<void> {
     return;
   }
   const title = t("ai.polish.title", "Polish comment");
-  const provider = await chooseProvider(title);
+  const provider = await chooseProvider("polish", title);
   if (!provider) return;
   const data: PolishData = { ...target, result: null, applied: false };
   const prompt = await promptFor(data);

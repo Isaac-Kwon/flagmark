@@ -16,6 +16,7 @@ function job(kind: "polish" | "ask", data: Record<string, unknown>, extra: Parti
     subtitle: "",
     page: 1,
     providerId: "p",
+    model: "m",
     providerLabel: "",
     providerHost: "",
     status: "done",

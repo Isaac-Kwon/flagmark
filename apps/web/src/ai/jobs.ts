@@ -48,6 +48,8 @@ export interface AiJob<D = unknown> {
   /** Page the job is about (Go to page), if any. */
   page: number | null;
   providerId: string;
+  /** Model the job runs on (a task may override its provider's model, docs/LLM.md A.4). */
+  model: string;
   /** "Claude · claude-opus-5-5" */
   providerLabel: string;
   /** Host the text is sent to (shown with the "what was sent" preview). */
@@ -214,6 +216,7 @@ export function enqueue<D>(spec: EnqueueSpec<D>): string {
     subtitle: spec.subtitle,
     page: spec.page,
     providerId: spec.provider.id,
+    model: spec.provider.model,
     providerLabel: providerLabel(spec.provider),
     providerHost: hostOf(spec.provider.baseUrl),
     status: "queued",
@@ -263,7 +266,9 @@ async function start(id: string): Promise<void> {
   const job = jobById(id);
   if (!job || job.status !== "queued") return;
   const def = defs.get(job.kind);
-  const provider = providerById(job.providerId);
+  const stored = providerById(job.providerId);
+  // The job's own model (task override) on the provider's current address and key.
+  const provider = stored && job.model ? { ...stored, model: job.model } : stored;
   if (!def || !providerUsable(provider)) {
     patch(id, (j) => ({
       ...j,

@@ -154,7 +154,7 @@ registerJobKind(draftKind);
 /** Suggest comments for one page with the last used aspects: queued right away. */
 export async function draftPage(page: number): Promise<void> {
   if (!doc.value || !pdfTextAvailable()) return;
-  const provider = await chooseProvider(jobTitle());
+  const provider = await chooseProvider("draft", jobTitle());
   if (!provider) return;
   const aspects = lastAspects.length ? normalizeAspects(lastAspects) : [...DEFAULT_ASPECTS];
   enqueue<DraftData>({
@@ -176,7 +176,7 @@ export function openDraftDialog(): Promise<null> {
 }
 
 function DraftBody(props: { close: () => void }) {
-  const [provider, setProvider] = useProviderChoice();
+  const [provider, setProvider] = useProviderChoice("draft");
   const pdfOk = pdfTextAvailable();
   const total = numPages();
   const [rangeKind, setRangeKind] = useState<RangeKind>(lastRange);
@@ -307,7 +307,7 @@ function DraftBody(props: { close: () => void }) {
         </fieldset>
         <NeedsProvider />
         <div class="ai-toolbar">
-          <ProviderSelect value={provider} onChange={setProvider} />
+          <ProviderSelect kind="draft" value={provider} onChange={setProvider} />
         </div>
         {provider && preview && <SentPreview provider={provider} text={preview} />}
       </div>

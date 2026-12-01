@@ -115,7 +115,7 @@ export function openCheckDialog(): Promise<null> {
 }
 
 function CheckBody(props: { close: () => void }) {
-  const [provider, setProvider] = useProviderChoice();
+  const [provider, setProvider] = useProviderChoice("check");
   const pdfOk = pdfTextAvailable();
   // Snapshot of the comments when the window opens; insertion re-locates each comment in the live note.
   const comments = useMemo(() => collectQuotedComments(notes.peek()), []);
@@ -193,7 +193,7 @@ function CheckBody(props: { close: () => void }) {
         </p>
         <NeedsProvider />
         <div class="ai-toolbar">
-          <ProviderSelect value={provider} onChange={setProvider} />
+          <ProviderSelect kind="check" value={provider} onChange={setProvider} />
         </div>
         {provider && preview && <SentPreview provider={provider} text={preview} />}
       </div>

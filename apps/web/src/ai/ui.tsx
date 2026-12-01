@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../app/i18n";
 import { openDialog } from "../notes/dialog";
 import { AiError, isAbort, mayBeCors, type AiErrorKind } from "./client";
-import { isLoopbackUrl, type AiProvider } from "./config";
-import { aiConfig, defaultProvider, providerById, providerUsable, usableProviders } from "./store";
+import { isLoopbackUrl, type AiProvider, type AiTaskKind } from "./config";
+import { aiConfig, providerById, providerUsable, setTaskSetting, taskProvider, usableProviders, withTaskModel } from "./store";
 import { providerLabel } from "./jobs";
 import { viaShell } from "./transport";
 import "./ai.css";
@@ -18,24 +18,36 @@ export function openAiSettings(): void {
   void import("./AiSettingsDialog").then((m) => m.openAiSettingsDialog());
 }
 
-/**
- * Provider choice of one AI task window: starts at the default provider, or at none when no default is set
- * (the user then has to pick one before the task can run).
- */
-export function useProviderChoice(): [AiProvider | null, (id: string | null) => void] {
-  const [id, setId] = useState<string | null>(() => {
-    const d = defaultProvider();
-    return providerUsable(d) ? d.id : null;
-  });
-  const p = providerById(id);
-  return [providerUsable(p) ? p : null, setId];
+/** Name of a task for labels ("Polish comment"…). */
+export function taskName(kind: AiTaskKind): string {
+  switch (kind) {
+    case "polish":
+      return t("ai.task.polish", "Polish comment");
+    case "ask":
+      return t("ai.task.ask", "Ask about a quote");
+    case "check":
+      return t("ai.task.check", "Check comments");
+    case "draft":
+      return t("ai.task.draft", "Suggest comments");
+  }
 }
 
 /**
- * Provider picker for an AI task window. With no default it starts on "Choose…" and the task waits for a choice.
- * Providers that are not set up completely are listed but disabled.
+ * Provider choice of one AI task window: starts at the task's AI (its own provider and model, else the default),
+ * or at none when it asks every time (the user then has to pick one before the task can run). Picking the
+ * task's own provider keeps its model override.
  */
-export function ProviderSelect(props: { value: AiProvider | null; onChange: (id: string | null) => void; disabled?: boolean }) {
+export function useProviderChoice(kind: AiTaskKind): [AiProvider | null, (id: string | null) => void] {
+  const [id, setId] = useState<string | null>(() => taskProvider(kind)?.id ?? null);
+  const p = providerById(id);
+  return [providerUsable(p) ? withTaskModel(kind, p) : null, setId];
+}
+
+/**
+ * Provider picker for an AI task window. Starts on "Choose…" when the task asks every time. Providers that are
+ * not set up completely are listed but disabled. Labels show the model the task would use.
+ */
+export function ProviderSelect(props: { kind: AiTaskKind; value: AiProvider | null; onChange: (id: string | null) => void; disabled?: boolean }) {
   const cfg = aiConfig.value;
   if (!cfg.providers.length) return null;
   return (
@@ -50,46 +62,55 @@ export function ProviderSelect(props: { value: AiProvider | null; onChange: (id:
         onChange={(e) => props.onChange((e.currentTarget as HTMLSelectElement).value || null)}
       >
         {!props.value && <option value="">{t("ai.provider.choose", "Choose an AI…")}</option>}
-        {cfg.providers.map((p) => (
-          <option value={p.id} key={p.id} disabled={!providerUsable(p)}>
-            {providerUsable(p) ? providerLabel(p) : t("ai.provider.notReady", "{name} (not set up)", { name: providerLabel(p) })}
-          </option>
-        ))}
+        {cfg.providers.map((p) => {
+          const label = providerLabel(withTaskModel(props.kind, p));
+          return (
+            <option value={p.id} key={p.id} disabled={!providerUsable(p)}>
+              {providerUsable(p) ? label : t("ai.provider.notReady", "{name} (not set up)", { name: label })}
+            </option>
+          );
+        })}
       </select>
     </label>
   );
 }
 
 /**
- * Provider for a task started without a window of its own (Polish, the quick Ask presets): the default one when
- * set and usable, else a small dialog asks which to use. Null = cancelled or nothing usable (settings opened).
+ * Provider for a task started without a window of its own (Polish, the quick Ask presets, Suggest for a page):
+ * the task's AI (own setting, else the default) when it can run, else a small dialog asks which to use (and can
+ * remember the answer for that task). Null = cancelled or nothing usable (settings opened).
  */
-export async function chooseProvider(taskTitle: string): Promise<AiProvider | null> {
-  const d = defaultProvider();
-  if (providerUsable(d)) return d;
+export async function chooseProvider(kind: AiTaskKind, taskTitle: string): Promise<AiProvider | null> {
+  const ready = taskProvider(kind);
+  if (ready) return ready;
   if (!usableProviders.peek().length) {
     openAiSettings();
     return null;
   }
-  const id = await openDialog<string>(t("ai.choose.title", "Which AI should do this?"), (close) => <ChooseProviderBody task={taskTitle} close={close} />, {
-    medium: true,
-  });
-  const p = providerById(id);
-  return providerUsable(p) ? p : null;
+  const r = await openDialog<{ id: string; remember: boolean }>(
+    t("ai.choose.title", "Which AI should do this?"),
+    (close) => <ChooseProviderBody task={taskTitle} kind={kind} close={close} />,
+    { medium: true },
+  );
+  const p = providerById(r?.id);
+  if (!r || !providerUsable(p)) return null;
+  if (r.remember) setTaskSetting(kind, { use: p.id, model: "" });
+  return withTaskModel(kind, p);
 }
 
-function ChooseProviderBody(props: { task: string; close: (id: string | null) => void }) {
+function ChooseProviderBody(props: { task: string; kind: AiTaskKind; close: (r: { id: string; remember: boolean } | null) => void }) {
   const list = usableProviders.value;
   const [id, setId] = useState<string>(list[0]?.id ?? "");
+  const [remember, setRemember] = useState(false);
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        props.close(id || null);
+        props.close(id ? { id, remember } : null);
       }}
     >
       <div class="dlg-body" data-testid="ai-choose">
-        <p>{t("ai.choose.msg", "No default AI is set. Choose one for “{task}”.", { task: props.task })}</p>
+        <p>{t("ai.choose.msg2", "Choose the AI for “{task}”.", { task: props.task })}</p>
         <div class="ai-choose" role="radiogroup">
           {list.map((p, i) => (
             <label class="ai-choose__item" key={p.id}>
@@ -101,8 +122,12 @@ function ChooseProviderBody(props: { task: string; close: (id: string | null) =>
             </label>
           ))}
         </div>
+        <label class="ai-choose__remember">
+          <input type="checkbox" data-testid="ai-choose-remember" checked={remember} onChange={(e) => setRemember((e.currentTarget as HTMLInputElement).checked)} />{" "}
+          {t("ai.choose.remember", "Always use it for “{task}”", { task: taskName(props.kind) })}
+        </label>
         <p class="ai-note">
-          {t("ai.choose.hint", "To skip this question next time, set a default AI.")}{" "}
+          {t("ai.choose.hint2", "You can set the AI for each task in the AI settings.")}{" "}
           <button type="button" class="btn btn--link" onClick={openAiSettings}>
             {t("ai.menu.settings", "AI settings…")}
           </button>

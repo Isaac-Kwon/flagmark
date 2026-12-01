@@ -37,6 +37,21 @@ export interface AiQuickAccess {
   selection: boolean;
 }
 
+/** The AI tasks that can each have their own provider / model (docs/LLM.md A.4). */
+export type AiTaskKind = "polish" | "ask" | "check" | "draft";
+export const AI_TASK_KINDS: readonly AiTaskKind[] = ["polish", "ask", "check", "draft"];
+
+/**
+ * Which AI a task uses. use: "default" = the default AI (or ask when there is none), "ask" = ask every time,
+ * otherwise a provider id. model: overrides that provider's model for this task ("" = the provider's own).
+ */
+export interface AiTaskSetting {
+  use: string;
+  model: string;
+}
+
+export const TASK_DEFAULT: AiTaskSetting = { use: "default", model: "" };
+
 export interface AiConfig {
   providers: AiProvider[];
   /**
@@ -45,12 +60,14 @@ export interface AiConfig {
    */
   defaultId: string | null;
   quickAccess: AiQuickAccess;
+  /** Per-task choice of provider / model; missing tasks follow the default AI. */
+  tasks: Partial<Record<AiTaskKind, AiTaskSetting>>;
 }
 
 export const NO_QUICK_ACCESS: AiQuickAccess = { contextMenu: false, selection: false };
 
 export function emptyAiConfig(): AiConfig {
-  return { providers: [], defaultId: null, quickAccess: { ...NO_QUICK_ACCESS } };
+  return { providers: [], defaultId: null, quickAccess: { ...NO_QUICK_ACCESS }, tasks: {} };
 }
 
 export interface AiPreset {
@@ -173,7 +190,16 @@ export function parseAiConfig(json: string | null): AiConfig {
     typeof raw.defaultId === "string" && seen.has(raw.defaultId) ? raw.defaultId : raw.defaultId === null && "defaultId" in raw ? null : (providers[0]?.id ?? null);
   const qa = isObject(raw.quickAccess) ? raw.quickAccess : {};
   const quickAccess: AiQuickAccess = { contextMenu: qa.contextMenu === true, selection: qa.selection === true };
-  return { providers, defaultId, quickAccess };
+  const tasks: Partial<Record<AiTaskKind, AiTaskSetting>> = {};
+  const rawTasks = isObject(raw.tasks) ? raw.tasks : {};
+  for (const k of AI_TASK_KINDS) {
+    const v = rawTasks[k];
+    if (!isObject(v)) continue;
+    const use = v.use === "ask" ? "ask" : typeof v.use === "string" && seen.has(v.use) ? v.use : "default";
+    const model = typeof v.model === "string" && use !== "default" && use !== "ask" ? v.model.trim() : "";
+    if (use !== "default") tasks[k] = { use, model };
+  }
+  return { providers, defaultId, quickAccess, tasks };
 }
 
 /**
@@ -185,6 +211,7 @@ export function serializeAiConfig(cfg: AiConfig, keysElsewhere = false): string 
     providers: cfg.providers.map((p) => ({ ...p, apiKey: keysElsewhere || !p.rememberKey ? "" : p.apiKey })),
     defaultId: cfg.defaultId,
     quickAccess: cfg.quickAccess,
+    tasks: cfg.tasks,
   });
 }
 

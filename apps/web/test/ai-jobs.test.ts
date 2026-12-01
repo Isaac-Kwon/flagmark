@@ -42,7 +42,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 describe("AI job queue", () => {
   beforeEach(() => {
     _resetJobsForTests();
-    aiConfig.value = { providers: [provA, provB], defaultId: null, quickAccess: { contextMenu: false, selection: false } };
+    aiConfig.value = { providers: [provA, provB], defaultId: null, quickAccess: { contextMenu: false, selection: false }, tasks: {} };
     jobHost.docSha = () => "sha1";
   });
   afterEach(() => _resetJobsForTests());
@@ -128,5 +128,31 @@ describe("relocateRange", () => {
     expect(relocateRange("NEW abc rough def", 4, "rough")).toBe(8);
     expect(relocateRange("rough x rough", 9, "rough")).toBe(8);
     expect(relocateRange("gone", 0, "rough")).toBeNull();
+  });
+});
+
+describe("per-task AI", () => {
+  it("resolves a task's own provider and model, else the default, else asks", async () => {
+    const { taskProvider } = await import("../src/ai/store");
+    const base = { providers: [provA, provB], quickAccess: { contextMenu: false, selection: false } };
+    aiConfig.value = { ...base, defaultId: "pa", tasks: { polish: { use: "pb", model: "tiny" }, check: { use: "ask", model: "" } } };
+    expect(taskProvider("polish")).toMatchObject({ id: "pb", model: "tiny" });
+    expect(taskProvider("ask")).toMatchObject({ id: "pa", model: "m-a" });
+    expect(taskProvider("check")).toBeNull();
+    aiConfig.value = { ...base, defaultId: null, tasks: {} };
+    expect(taskProvider("ask")).toBeNull();
+  });
+
+  it("a job runs on its own model, not the provider's", async () => {
+    _resetJobsForTests();
+    aiConfig.value = { providers: [provA], defaultId: "pa", quickAccess: { contextMenu: false, selection: false }, tasks: {} };
+    let seen = "";
+    registerJobKind<{ n: number }>({ kind: "polish", run: async (ctl) => void (seen = ctl.provider.model) });
+    const id = enqueue({ kind: "polish", title: "t", subtitle: "", page: null, provider: { ...provA, model: "override" }, data: { n: 1 } });
+    await flush();
+    await flush();
+    expect(seen).toBe("override");
+    expect(jobById(id)).toMatchObject({ status: "done", model: "override" });
+    _resetJobsForTests();
   });
 });

@@ -160,14 +160,14 @@ async function enqueueAsk(target: Target, question: string, provider: Parameters
 /** A preset question, queued right away (provider: the default, or asked). */
 export async function quickAsk(preset: Exclude<AskPreset, "custom">, quote?: QuoteTarget): Promise<void> {
   const target = captureTarget(quote);
-  const provider = await chooseProvider(t("ai.ask.title", "Ask AI"));
+  const provider = await chooseProvider("ask", t("ai.ask.title", "Ask AI"));
   if (!provider) return;
   await enqueueAsk(target, presetQuestion(preset), provider);
 }
 
 function AskCompose(props: { target: Target; close: () => void }) {
   const { target } = props;
-  const [provider, setProvider] = useProviderChoice();
+  const [provider, setProvider] = useProviderChoice("ask");
   const [context, setContext] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
   const qRef = useRef<HTMLTextAreaElement>(null);
@@ -194,7 +194,7 @@ function AskCompose(props: { target: Target; close: () => void }) {
     <>
       <div class="dlg-body" data-testid="ai-ask">
         <div class="ai-toolbar">
-          <ProviderSelect value={provider} onChange={setProvider} />
+          <ProviderSelect kind="ask" value={provider} onChange={setProvider} />
         </div>
         {target.quote ? (
           <blockquote class="ai-quote">{target.quote}</blockquote>

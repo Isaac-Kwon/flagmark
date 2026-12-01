@@ -12,6 +12,8 @@ import {
   type AiConfig,
   type AiProvider,
   type AiQuickAccess,
+  type AiTaskKind,
+  type AiTaskSetting,
 } from "./config";
 
 /** The shell's AI bridge, or null in a browser / older shell. */
@@ -113,13 +115,46 @@ export async function removeProvider(id: string): Promise<void> {
   }
   const cfg = aiConfig.peek();
   const providers = cfg.providers.filter((p) => p.id !== id);
-  persist({ ...cfg, providers, defaultId: cfg.defaultId === id ? null : cfg.defaultId });
+  // Tasks set to the removed provider follow the default AI again.
+  const tasks = Object.fromEntries(Object.entries(cfg.tasks).filter(([, v]) => v?.use !== id));
+  persist({ ...cfg, providers, defaultId: cfg.defaultId === id ? null : cfg.defaultId, tasks });
 }
 
 /** Set the default provider; null = none ("ask each time"). */
 export function setDefaultProvider(id: string | null): void {
   const cfg = aiConfig.peek();
   if (id === null || cfg.providers.some((p) => p.id === id)) persist({ ...cfg, defaultId: id });
+}
+
+/** The setting of one task (follows the default AI when not set). */
+export function taskSetting(kind: AiTaskKind): AiTaskSetting {
+  return aiConfig.value.tasks[kind] ?? { use: "default", model: "" };
+}
+
+/** Set (or with use "default", clear) a task's provider / model. */
+export function setTaskSetting(kind: AiTaskKind, setting: AiTaskSetting): void {
+  const cfg = aiConfig.peek();
+  const tasks = { ...cfg.tasks };
+  if (setting.use === "default") delete tasks[kind];
+  else tasks[kind] = { use: setting.use, model: setting.use === "ask" ? "" : setting.model.trim() };
+  persist({ ...cfg, tasks });
+}
+
+/** `p` with the task's model override applied when the task is set to that provider. */
+export function withTaskModel(kind: AiTaskKind, p: AiProvider): AiProvider {
+  const s = taskSetting(kind);
+  return s.use === p.id && s.model ? { ...p, model: s.model } : p;
+}
+
+/**
+ * The AI a task runs on without asking: its own provider (with its model), else the default AI. Null = ask (set
+ * to "ask", no default, or the chosen provider is not set up completely).
+ */
+export function taskProvider(kind: AiTaskKind): AiProvider | null {
+  const s = taskSetting(kind);
+  if (s.use === "ask") return null;
+  const p = s.use === "default" ? defaultProvider() : providerById(s.use);
+  return providerUsable(p) ? withTaskModel(kind, p) : null;
 }
 
 export function setQuickAccess(changes: Partial<AiQuickAccess>): void {
