@@ -21,6 +21,8 @@ export interface PolishData {
   /** Cleaned suggestion once the run is done. */
   result: string | null;
   applied: boolean;
+  /** Rejected in the editor or put away from the result strip (the job stays in the panel). */
+  rejected?: boolean;
 }
 
 /** What Polish works on: the editor selection when there is one, else the comment under the cursor. */
@@ -67,7 +69,7 @@ const def: JobKindDef<PolishData> = {
     ctl.setText(out);
     ctl.patchData((x) => ({ ...x, result: out }));
   },
-  reset: (d) => ({ ...d, result: null, applied: false }),
+  reset: (d) => ({ ...d, result: null, applied: false, rejected: false }),
   async act(ctx, name, args) {
     if (name === "reveal") {
       // The original comment: its page, the caret at the start of the text the suggestion replaces.
@@ -77,6 +79,11 @@ const def: JobKindDef<PolishData> = {
       if (!ed) return;
       const at = relocateRange(ed.getValue(), d.from, d.body);
       ed.focusAt(at ?? Math.min(d.from, ed.getValue().length));
+      return;
+    }
+    if (name === "reject") {
+      ctx.patchData((x) => ({ ...x, rejected: true }));
+      ctx.markSeen();
       return;
     }
     if (name !== "apply") return;

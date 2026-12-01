@@ -1,6 +1,11 @@
 // Notes editor abstraction (§8). Plain mode: <textarea> (below). Pretty mode (§8.1): editor-cm/CodeMirrorEditor.ts,
 // lazily loaded; both must produce byte-identical text for the same edits.
 export interface NotesEditor {
+  /**
+   * Show AI suggestions as virtual edits in the text (formatted mode only; the plain textarea gets a floating box
+   * from ai/inline/TextareaSuggestions.tsx instead). Called again with the current list after every change.
+   */
+  setInlineSuggestions?(list: readonly import("../ai/inline/model").InlineSuggestion[], handlers: import("../ai/inline/model").InlineHandlers): void;
   getValue(): string;
   /** Replace the whole text and reset undo history. Only used on page switch / external changes. */
   setValue(text: string): void;

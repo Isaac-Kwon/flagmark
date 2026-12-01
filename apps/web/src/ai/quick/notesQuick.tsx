@@ -6,38 +6,9 @@ import { notesReadOnly } from "../../app/state";
 import { getEditor } from "../../notes/controller";
 import { can, startAsk, startPolish } from "../entry";
 import { quickContextMenu, quickSelection } from "../store";
+import { textareaCaretRect } from "./caret";
 import { openQuickMenu, type QuickItem } from "./QuickMenu";
 import "./quick.css";
-
-const MIRROR_PROPS = [
-  "boxSizing", "width", "overflowX", "overflowY", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth",
-  "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "fontStyle", "fontVariant", "fontWeight", "fontStretch",
-  "fontSize", "lineHeight", "fontFamily", "textAlign", "textTransform", "textIndent", "letterSpacing", "wordSpacing", "tabSize",
-] as const;
-
-/** Viewport coordinates of character offset `pos` in a textarea (mirror-div technique). */
-function textareaCaretRect(ta: HTMLTextAreaElement, pos: number): { x: number; y: number; h: number } {
-  const cs = getComputedStyle(ta);
-  const div = document.createElement("div");
-  for (const p of MIRROR_PROPS) (div.style as unknown as Record<string, string>)[p] = cs[p];
-  div.style.position = "absolute";
-  div.style.visibility = "hidden";
-  div.style.whiteSpace = "pre-wrap";
-  div.style.overflowWrap = "break-word";
-  div.style.top = "0";
-  div.style.left = "-9999px";
-  div.textContent = ta.value.slice(0, pos);
-  const mark = document.createElement("span");
-  mark.textContent = ta.value.slice(pos) || ".";
-  div.appendChild(mark);
-  document.body.appendChild(div);
-  const lh = Number.parseFloat(cs.lineHeight) || Number.parseFloat(cs.fontSize) * 1.4 || 18;
-  const x0 = mark.offsetLeft;
-  const y0 = mark.offsetTop;
-  div.remove();
-  const r = ta.getBoundingClientRect();
-  return { x: r.left + x0 - ta.scrollLeft, y: r.top + y0 - ta.scrollTop, h: lh };
-}
 
 async function pasteFromClipboard(): Promise<void> {
   try {
@@ -85,6 +56,8 @@ function editorSurface(notes: HTMLElement): { ta: HTMLTextAreaElement | null; cm
 
 export function NotesQuickAccess() {
   const root = useRef<HTMLSpanElement>(null);
+  /** The menu was opened from the button: keep the button away until the next click / key in the editor. */
+  const menuOpened = useRef(false);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const on = quickSelection.value;
 
@@ -97,7 +70,7 @@ export function NotesQuickAccess() {
 
     const compute = () => {
       raf = 0;
-      if (!quickSelection.peek() || pointerDown || hiddenByKey) return setPos(null);
+      if (!quickSelection.peek() || pointerDown || hiddenByKey || menuOpened.current) return setPos(null);
       const ed = getEditor();
       if (!ed || !ed.hasFocus()) return setPos(null);
       const { from, to } = ed.getSelection();
@@ -124,7 +97,10 @@ export function NotesQuickAccess() {
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(compute);
     };
-    const onPointerDown = () => {
+    const onPointerDown = (e: PointerEvent) => {
+      // Pressing the AI button itself must not hide it (it would be gone before its click lands).
+      if ((e.target as Element | null)?.closest?.(".ai-qbtn")) return;
+      menuOpened.current = false;
       pointerDown = true;
       hiddenByKey = false;
       setPos(null);
@@ -134,6 +110,7 @@ export function NotesQuickAccess() {
       schedule();
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      menuOpened.current = false;
       // Typing hides the button; selecting with Shift+arrows / Ctrl+A keeps it.
       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) hiddenByKey = true;
       else if (e.key === "Backspace" || e.key === "Delete" || e.key === "Enter") hiddenByKey = true;
@@ -188,10 +165,14 @@ export function NotesQuickAccess() {
           style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
           title={t("ai.quick.buttonTitle", "AI actions for the selection")}
           // Keep the editor selection and focus while pressing the button.
-          onPointerDown={(e) => e.preventDefault()}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => {
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            menuOpened.current = true;
             setPos(null);
             openQuickMenu(r.left, r.bottom + 4, buildItems(true));
           }}

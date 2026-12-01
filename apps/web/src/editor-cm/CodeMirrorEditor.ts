@@ -22,6 +22,8 @@ import { isQuoteUncertain, recallCard, recallRevision } from "../recall/notesRec
 import { computeLivePreview } from "./livePreview";
 import { CardWidget, el, type CardBehavior } from "./cards";
 import { TaskWidget } from "./taskWidget";
+import { inlineSuggestions, sameSuggestions, setSuggestionsEffect, type InlineCtx } from "./inlineSuggestions";
+import type { InlineHandlers, InlineSuggestion } from "../ai/inline/model";
 import "./cm.css";
 
 /** Mutable per-editor context read by the decoration field (DOM state the EditorState cannot see). */
@@ -120,6 +122,10 @@ export class CodeMirrorEditor implements NotesEditor {
   readonly view: EditorView;
   private ctx: Ctx = { page: 1, composing: false, focused: false };
   private field = previewField(this.ctx);
+  /** Inline AI suggestions (./inlineSuggestions.ts): handlers of the latest list, a list deferred by a composition. */
+  private inlineCtx: InlineCtx = { handlers: null, composing: () => this.ctx.composing };
+  private inline = inlineSuggestions(this.inlineCtx);
+  private pendingInline: readonly InlineSuggestion[] | null = null;
   private readOnlyComp = new Compartment();
   private labelComp = new Compartment();
   private readOnly = false;
@@ -213,6 +219,7 @@ export class CodeMirrorEditor implements NotesEditor {
         this.labelComp.of(this.label()),
         this.readOnlyComp.of(this.readOnlyExt()),
         this.field,
+        this.inline.extension,
         EditorView.updateListener.of((u) => {
           if (u.docChanged) this.emit();
           if (u.docChanged || u.selectionSet) this.selCbs.forEach((cb) => cb());
@@ -234,7 +241,11 @@ export class CodeMirrorEditor implements NotesEditor {
 
   private refresh(): void {
     if (this.destroyed || this.ctx.composing) return;
-    this.view.dispatch({ effects: refreshEffect.of(null) });
+    const pending = this.pendingInline;
+    this.pendingInline = null;
+    const effects: StateEffect<unknown>[] = [refreshEffect.of(null)];
+    if (pending && !sameSuggestions(this.view.state.field(this.inline.field).list, pending)) effects.push(setSuggestionsEffect.of(pending));
+    this.view.dispatch({ effects });
   }
 
   private emit(): void {
@@ -252,10 +263,25 @@ export class CodeMirrorEditor implements NotesEditor {
   }
 
   setValue(text: string): void {
-    // A fresh state also resets the undo history (same contract as the textarea).
+    // A fresh state also resets the undo history (same contract as the textarea) and the inline suggestions
+    // (InlineSuggestions hands over the list for the new text on its next render).
+    this.pendingInline = null;
     this.view.setState(this.makeState(text));
     this.lastEmitted = text;
     this.view.scrollDOM.scrollTop = 0;
+  }
+
+  setInlineSuggestions(list: readonly InlineSuggestion[], handlers: InlineHandlers): void {
+    if (this.destroyed) return;
+    this.inlineCtx.handlers = handlers;
+    // §8.1: nothing is rebuilt during an IME composition; the list is applied when it ends (refresh).
+    if (this.isComposing()) {
+      this.pendingInline = list;
+      return;
+    }
+    this.pendingInline = null;
+    if (sameSuggestions(this.view.state.field(this.inline.field).list, list)) return;
+    this.view.dispatch({ effects: setSuggestionsEffect.of(list) });
   }
 
   setPage(page: number): void {

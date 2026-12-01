@@ -50,12 +50,13 @@ registerJobView<AskData>("ask", AskView);
 
 registerJobSummary<AskData>("ask", (job) => {
   const d = job.data;
-  if (!d.result || d.inserted) return null;
+  if (!d.result || d.inserted || d.rejected) return null;
   return {
     label: t("ai.sum.answer", "Answer"),
     text: `p. ${d.page} · ${oneLine(d.result, 90)}`,
     title: d.result,
     primary: { label: t("ai.ask.insert", "Add to note"), action: { type: "do", name: "insert", args: { text: d.result } }, testid: "ai-sum-insert" },
     reveal: { type: "do", name: "reveal" },
+    dismiss: { type: "do", name: "reject" },
   };
 });

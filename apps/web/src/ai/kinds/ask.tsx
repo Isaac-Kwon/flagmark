@@ -26,6 +26,8 @@ export interface AskData {
   question: string;
   result: string | null;
   inserted: boolean;
+  /** Rejected in the editor or put away from the result strip (the job stays in the panel). */
+  rejected?: boolean;
 }
 
 type Target = Pick<AskData, "page" | "cursor" | "quote" | "lines">;
@@ -100,7 +102,7 @@ const def: JobKindDef<AskData> = {
     ctl.setText(out);
     ctl.patchData((x) => ({ ...x, result: out }));
   },
-  reset: (d) => ({ ...d, result: null, inserted: false }),
+  reset: (d) => ({ ...d, result: null, inserted: false, rejected: false }),
   async act(ctx, name, args) {
     if (name === "reveal") {
       // Where the question came from: the comment under the cursor then, or the page of the PDF selection.
@@ -108,6 +110,11 @@ const def: JobKindDef<AskData> = {
       await goToPage(d.page);
       const ed = getEditor();
       if (ed && d.cursor !== null) ed.focusAt(Math.min(d.cursor, ed.getValue().length));
+      return;
+    }
+    if (name === "reject") {
+      ctx.patchData((x) => ({ ...x, rejected: true }));
+      ctx.markSeen();
       return;
     }
     if (name !== "insert") return;

@@ -80,3 +80,52 @@
   :is(.notes-cm, .fv-cm) .cm-quote-card { transition: none; }
   :is(.notes-cm, .fv-cm) .cm-quote-card--flash { animation: none; }
 }
+
+/* Inline AI suggestions (./inlineSuggestions.ts), track-changes style: the original text of a change suggestion is
+   struck through on a soft danger tint; the suggested text sits in a block below, with a coloured bar (accent for
+   a change, green for an addition). The suggestion holding the caret is a little stronger and shows its keys. */
+.notes-cm .cm-ai-sug-del {
+  background: color-mix(in srgb, var(--danger) 9%, transparent); color: var(--text-muted);
+  text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--danger-text) 65%, transparent);
+  border-radius: 2px;
+}
+.notes-cm .cm-ai-sug-del--active { background: color-mix(in srgb, var(--danger) 16%, transparent); }
+.notes-cm .cm-ai-sug {
+  --sug-bar: var(--accent);
+  margin: var(--space-1) var(--space-4); border: 1px solid var(--border); border-left: 3px solid var(--sug-bar);
+  border-radius: var(--radius-md); background: color-mix(in srgb, var(--sug-bar) 6%, var(--surface));
+  font-family: var(--font-ui); transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.notes-cm .cm-ai-sug--insert { --sug-bar: var(--success-text); }
+.notes-cm .cm-ai-sug--active {
+  background: color-mix(in srgb, var(--sug-bar) 11%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sug-bar) 45%, transparent);
+}
+.notes-cm .cm-ai-sug-head {
+  display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) 0 var(--space-2);
+  font-size: var(--fs-xs); line-height: var(--lh-tight); user-select: none; -webkit-user-select: none;
+}
+.notes-cm .cm-ai-sug-tag { color: var(--sug-bar); font-weight: var(--fw-semibold); white-space: nowrap; }
+.notes-cm .cm-ai-sug-hint { color: var(--text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.notes-cm .cm-ai-sug-actions { display: inline-flex; gap: var(--space-1); margin-left: auto; flex: none; }
+.notes-cm .cm-ai-sug-btn {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-2); margin: 0;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-muted);
+  font: inherit; font-size: var(--fs-xs); line-height: 1; cursor: pointer; white-space: nowrap;
+}
+.notes-cm .cm-ai-sug-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.notes-cm .cm-ai-sug-btn:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
+.notes-cm .cm-ai-sug-accept { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong)); font-weight: var(--fw-medium); }
+.notes-cm .cm-ai-sug-accept:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-text); }
+.notes-cm .cm-ai-sug-btn:disabled { opacity: 0.5; cursor: default; }
+.notes-cm .cm-ai-sug-text {
+  padding: var(--space-1) var(--space-3) var(--space-2) var(--space-2); white-space: pre-wrap; overflow-wrap: anywhere;
+  color: var(--text); cursor: text;
+}
+@media (forced-colors: active) {
+  .notes-cm .cm-ai-sug { border-color: CanvasText; border-left-color: Highlight; }
+  .notes-cm .cm-ai-sug--active { outline: 2px solid Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notes-cm .cm-ai-sug { transition: none; }
+}

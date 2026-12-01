@@ -38,6 +38,8 @@ export interface JobSummary {
   primary?: { label: string; action: JobAction; testid?: string };
   /** Clicking the preview: go to the original place (a kind action). Absent = open the card. */
   reveal?: JobAction;
+  /** The strip's put-away button; default: mark seen. Polish / ask reject the suggestion (also gone from the editor). */
+  dismiss?: JobAction;
 }
 
 const summaries = new Map<JobKind, (job: AiJob<any>) => JobSummary | null>();

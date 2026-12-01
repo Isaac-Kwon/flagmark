@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.4.0",
+    "date": "2026-12-01",
+    "en": "AI tasks run in the background: results come back as one-line suggestions under the notes, and change suggestions and answers appear right in the notes editor to accept (Alt+Enter) or reject (Esc). Optional AI settings window, “no default AI” (choose per task), right-click menu and AI button at a selection, model reasoning shown collapsed.",
+    "ko": "AI 작업이 뒤에서 실행됩니다. 결과는 메모 아래 한 줄 제안으로 돌아오고, 변경 제안과 답변은 메모 편집기 안에 바로 떠서 수락(Alt+Enter)하거나 거절(Esc)할 수 있습니다. AI 설정 창 분리, “기본 AI 없음”(작업마다 선택), 우클릭 메뉴와 선택 영역 AI 버튼(선택 사항), 모델 추론 표시(접힘)."
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-01",
     "en": "New menubar (File/Edit/View/Go/Help) with UI styles, themes and accent colours; Full view beside the notes or in its own window; formatted notes with lists and checklists; an Email version of the review in a format you design; optional AI help (polish, ask, check, suggest) with your own API key; Recent documents; better iPhone/iPad layouts; Simplified Chinese UI.",

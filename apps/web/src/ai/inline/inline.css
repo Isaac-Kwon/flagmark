@@ -1,0 +1,60 @@
+/* Inline AI suggestions in the Markdown textarea: floating box + gutter markers (all position: fixed). */
+.ai-inl-box {
+  position: fixed;
+  z-index: var(--z-popover, 900);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md, 6px);
+  box-shadow: var(--shadow-md);
+  font-size: var(--fs-md);
+}
+.ai-inl-box__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.ai-inl-box__tag { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--accent-on-light, var(--accent)); }
+.ai-inl-box__actions { display: flex; gap: var(--space-1); }
+.ai-inl-btn {
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.ai-inl-btn:hover:not(:disabled) { background: var(--surface-3); }
+.ai-inl-btn--accept { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.ai-inl-btn--accept:hover:not(:disabled) { background: var(--accent); filter: brightness(1.1); }
+.ai-inl-btn:disabled { opacity: 0.5; cursor: default; }
+.ai-inl-box__body { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: var(--lh-normal); }
+.ai-inl-box__old { font-size: var(--fs-sm); color: var(--text-muted); text-decoration: line-through; margin-bottom: var(--space-1); }
+.ai-inl-box__new { color: var(--text); }
+.ai-inl-box__hint { font-size: var(--fs-2xs); color: var(--text-subtle); }
+.ai-inl-marker {
+  position: fixed;
+  z-index: var(--z-popover, 900);
+  box-sizing: border-box;
+  width: 22px;
+  height: 16px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft, var(--surface));
+  color: var(--accent-on-light, var(--accent));
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ai-inl-marker:hover { background: var(--accent-soft-strong, var(--surface-3)); }
+@media (forced-colors: active) {
+  .ai-inl-box, .ai-inl-marker { border-color: CanvasText; }
+}

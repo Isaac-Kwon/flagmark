@@ -590,6 +590,27 @@ test("quick access: the AI button next to a PDF selection appears only when its 
   await expect(page.locator('[data-testid="ai-quick-item"][data-action="explain"]')).toBeVisible();
 });
 
+test("quick access: the AI button next to a selection in the Markdown notes opens the menu (and stays away while it is open)", async ({ page }) => {
+  await seedProvider(page, OLLAMA, { quickAccess: { contextMenu: false, selection: true } });
+  await mockOllama(page, "Which statistical test was used?");
+  await openFixture(page, "en-lineno.pdf");
+  await writeComment(page);
+  // Select the comment line ("which test??"; the note ends with a newline) with the keyboard, as a drag would.
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+Home");
+  const btn = page.getByTestId("ai-quick-notes-btn");
+  await expect(btn).toBeVisible();
+  // A real pointer press on the button: it must not vanish before its click (regression).
+  await btn.click();
+  const menu = page.getByTestId("ai-quick-menu");
+  await expect(menu).toBeVisible();
+  await expect(btn).toHaveCount(0);
+  await menu.locator('[data-testid="ai-quick-item"][data-action="polish"]').click();
+  await expect(menu).toBeHidden();
+  await expect(strip(page, "polish")).toHaveCount(1);
+});
+
 test("AI panel window: mirrors the jobs (collapsed cards show summary + primary), acts on them from there, and the dock shows a notice meanwhile", async ({ page, context }) => {
   await seedProvider(page, OLLAMA);
   await mockOllama(page, "Please state which statistical test was used.");
@@ -634,4 +655,120 @@ test("AI panel window: mirrors the jobs (collapsed cards show summary + primary)
   await win.getByTestId("ai-panel-dockback").click();
   await expect(dock).not.toHaveAttribute("data-state", "window", { timeout: 15_000 });
   await expect(job(page, "polish")).toHaveCount(1);
+});
+
+test("markdown editor: floating change suggestion accept / reject", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  await mockOllama(page, "Polished.");
+  await page.setViewportSize({ width: 1280, height: 1500 }); // all three comments visible in the textarea
+  await openFixture(page, "en-lineno.pdf");
+  const q = (n: number) => `line ${n}\n\`\`\`\nQuote ${n}\n\`\`\`\n\n`;
+  const note = `${q(1)}first ??\n\n${q(2)}second ??\n\n${q(3)}third ??\n`;
+  await ta(page).fill(note);
+  const caretAt = async (needle: string) => {
+    await ta(page).evaluate((el: HTMLTextAreaElement, at: number) => {
+      el.focus();
+      el.setSelectionRange(at, at);
+    }, note.indexOf(needle) + needle.length);
+  };
+  for (const [i, needle] of ["first ??", "second ??", "third ??"].entries()) {
+    await caretAt(needle);
+    await runMenu(page, "ai", "ai.polish");
+    await expect(strip(page, "polish")).toHaveCount(i + 1);
+  }
+  const box = page.getByTestId("ai-inline-box");
+  const after = (a: string, b: string, c: string) => `${q(1)}${a}\n\n${q(2)}${b}\n\n${q(3)}${c}\n`;
+
+  // Caret in the first comment: its box shows the suggestion; the other two are gutter markers.
+  await caretAt("first ??");
+  await expect(box).toBeVisible();
+  await expect(box).toContainText("Polished.");
+  await expect(box).toContainText("first ??");
+  await expect(page.getByTestId("ai-inline-marker")).toHaveCount(2);
+
+  // A marker moves the caret into its comment and opens that box; Esc rejects it, the note stays.
+  const firstId = await box.getAttribute("data-id");
+  await page.getByTestId("ai-inline-marker").last().click();
+  await expect(box).not.toHaveAttribute("data-id", firstId!);
+  await expect(ta(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(ta(page)).toHaveValue(note);
+  await expect(strip(page)).toHaveCount(2);
+
+  // Alt+Enter accepts the second one.
+  await caretAt("second ??");
+  await expect(box).toBeVisible();
+  await page.keyboard.press("Alt+Enter");
+  await expect(ta(page)).toHaveValue(after("first ??", "Polished.", "third ??"));
+
+  // The button accepts the first one; one Ctrl+Z restores it.
+  await caretAt("first ??");
+  await expect(box).toBeVisible();
+  await page.getByTestId("ai-inline-accept").click();
+  await expect(ta(page)).toHaveValue(after("Polished.", "Polished.", "third ??"));
+  await expect(strip(page)).toHaveCount(0);
+  await ta(page).focus();
+  await page.keyboard.press("Control+Z");
+  await expect(ta(page)).toHaveValue(after("first ??", "Polished.", "third ??"));
+});
+
+test("formatted editor: inline change suggestion accept / reject", async ({ page }) => {
+  await seedProvider(page, OLLAMA);
+  // One answer per request, in order.
+  const answers = ["Polished A.", "Polished B.", "Polished C."];
+  await page.route("http://localhost:11434/v1/**", async (route: Route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (req.url().endsWith("/models")) return route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ data: [{ id: "llama-test" }] }) });
+    return route.fulfill({ status: 200, headers: { ...CORS, "Content-Type": "text/event-stream" }, body: openAiSse(answers.shift() ?? "?") });
+  });
+  await openFixture(page, "en-lineno.pdf");
+  const note = (a: string, b: string) => `line 1\n\`\`\`\nSome quoted text\n\`\`\`\n\n${a}\n\nline 2\n\`\`\`\nOther quoted text\n\`\`\`\n\n${b}\n`;
+  await ta(page).fill(note("which test??", "why so??"));
+  await page.getByTestId("notes-pretty").click();
+  const cmContent = page.locator(".notes-cm .cm-content");
+  await expect(cmContent).toBeVisible({ timeout: 10_000 });
+  const sug = page.getByTestId("ai-cm-suggestion");
+  const caretIn = async (text: string) => {
+    await cmContent.locator(".cm-line", { hasText: text }).click({ position: { x: 24, y: 6 } });
+    await page.keyboard.press("End");
+  };
+
+  // Polish the first comment; the suggestion shows under it (original struck through) and the button accepts it.
+  await caretIn("which test??");
+  await page.keyboard.press("Alt+P");
+  await expect(sug).toHaveCount(1);
+  await expect(sug).toContainText("Polished A.");
+  await expect(sug).toHaveAttribute("role", "group");
+  await expect(cmContent.locator(".cm-ai-sug-del")).toHaveText("which test??");
+  await sug.getByTestId("ai-inline-accept").click();
+  await expect(sug).toHaveCount(0);
+  await expect(cmContent).toContainText("Polished A.");
+  await expect(cmContent).not.toContainText("which test??");
+
+  // The second one: the caret is in it, so Alt+Enter accepts; one Ctrl+Z undoes just that.
+  await caretIn("why so??");
+  await page.keyboard.press("Alt+P");
+  await expect(sug).toHaveCount(1);
+  await expect(sug).toContainText("Polished B.");
+  await expect(sug).toHaveClass(/cm-ai-sug--active/);
+  await page.keyboard.press("Alt+Enter");
+  await expect(sug).toHaveCount(0);
+  await expect(cmContent).toContainText("Polished B.");
+  await page.keyboard.press("Control+Z");
+  await expect(cmContent).toContainText("why so??");
+  await expect(cmContent).toContainText("Polished A.");
+  await expect(cmContent).not.toContainText("Polished B.");
+
+  // A third suggestion is rejected with Esc: it goes away and the note stays as it is.
+  await caretIn("why so??");
+  await page.keyboard.press("Alt+P");
+  await expect(sug).toContainText("Polished C.");
+  await page.keyboard.press("Escape");
+  await expect(sug).toHaveCount(0);
+  await expect(cmContent).toContainText("why so??");
+
+  // Decorations only: the note text is exactly the accepted change.
+  await page.getByTestId("notes-pretty").click();
+  await expect(ta(page)).toHaveValue(note("Polished A.", "why so??"));
 });

@@ -81,7 +81,7 @@ export function ResultStrip(props: { jobs: readonly AiJob[]; act: (job: AiJob, a
             </span>
           )}
           <IconButton icon="more" size="sm" data-testid="ai-strip-details" label={t("ai.sum.details", "Details")} onClick={() => openJobCard(job.id)} />
-          <IconButton icon="x" size="sm" data-testid="ai-strip-dismiss" label={t("ai.sum.dismiss", "Put away (stays in the AI panel)")} onClick={() => props.act(job, { type: "seen" })} />
+          <IconButton icon="x" size="sm" data-testid="ai-strip-dismiss" label={t("ai.sum.dismiss", "Put away (stays in the AI panel)")} onClick={() => props.act(job, sum.dismiss ?? { type: "seen" })} />
         </li>
       ))}
       {more > 0 && (

@@ -12,6 +12,8 @@ import { isPhone } from "../mobile/device";
 import { sheetSnap } from "../mobile/sheetState";
 /** Bumped when notes were changed from outside the editor (import, out-of-range moves) so the editor reloads. */
 export const externalRevision = signal(0);
+/** Bumped when an editor attaches or detaches (plain <-> pretty mode switch): views tied to the editor re-bind. */
+export const editorRevision = signal(0);
 
 let editor: NotesEditor | null = null;
 /** Page whose text is currently in the editor. */
@@ -56,6 +58,7 @@ function onEditorChange(value: string): void {
 
 export function attachEditor(e: NotesEditor): () => void {
   editor = e;
+  editorRevision.value++;
   editorPage = currentPage.peek().page;
   e.setPage?.(editorPage);
   e.setValue(notes.peek().get(editorPage) ?? "");
@@ -77,6 +80,7 @@ export function attachEditor(e: NotesEditor): () => void {
     offs.forEach((f) => f());
     notesEditorFocused.value = false;
     if (editor === e) editor = null;
+    editorRevision.value++;
   };
 }
 
