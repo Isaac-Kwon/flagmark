@@ -10,6 +10,7 @@ import { Outline } from "./Outline";
 import { isCoarsePointer, PdfOpenCancelled } from "./pdfjs";
 import { quoteSelection, textLayerSelectionRange } from "./quote";
 import { lineOverlayEnabled, PdfViewerController } from "./viewer";
+import { DetachButton } from "../session/DetachButton";
 import "./pdf.css";
 
 if (import.meta.env.DEV) void import("./testHooks").then((m) => m.installTestHooks());
@@ -365,6 +366,9 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
             {t("pdf.noText", "This page has no text: page notes only")}
           </span>
         )}
+        <span class="detach-slot">
+          <DetachButton pane="pdf" />
+        </span>
       </div>
 
       <div class="prPdf__body">

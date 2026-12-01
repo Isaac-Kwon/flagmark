@@ -1,0 +1,14 @@
+/* Pane detachment controls and the single-pane layouts (§5). Uses the theme variables from app.css. */
+.app--single { grid-template-columns: 1fr; }
+.detach-slot { margin-left: auto; display: inline-flex; }
+.detach-btn {
+  min-width: 28px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px;
+  background: var(--pane-bg); color: var(--fg); cursor: pointer; font-size: 14px; line-height: 1;
+}
+.detach-btn:hover { border-color: var(--accent); }
+.detach-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Desktop only (§2.3): no detaching on touch / phone-width screens. Attach stays available in popups. */
+@media (pointer: coarse), (max-width: 767px) {
+  .detach-btn--detach { display: none; }
+}
+.detach-wait { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; color: var(--muted); }

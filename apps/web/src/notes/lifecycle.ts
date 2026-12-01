@@ -11,6 +11,7 @@ import { copyOutput, importReview, saveOutput } from "./exporting";
 import { installKeyboard } from "./keyboardShortcuts";
 import { flush, initPersistence } from "./persistence";
 import { recordToNotes } from "./pure";
+import { openInNewWindow } from "../session/newWindow";
 
 let opening = false;
 let heldSha: string | null = null;
@@ -51,37 +52,43 @@ export async function openHandle(handle: PdfHandle): Promise<void> {
   try {
     const blob = await handle.getBlob();
     const sha256 = await sha256Hex(blob);
-    // TODO(§5): opening a different PDF while one is open should go to a new window/tab. For now replace
-    // the current document after flushing its notes.
-    await flush();
-    const writable = await acquireDocLock(sha256);
-    const stored = await notesStore.loadNotes(sha256, DEFAULT_REVIEW_ID).catch((e) => {
-      console.error(e);
-      return null;
-    });
-    const meta = await notesStore.getDocMeta(sha256).catch(() => null);
-    batch(() => {
-      notes.value = recordToNotes(stored?.pages);
-      history.value = stored?.history ?? [];
-      dirtySinceExport.value = false;
-      notesReadOnly.value = !writable;
-      currentPage.value = { page: Math.max(1, meta?.lastPage ?? 1), source: "notes" };
-      doc.value = {
-        sessionId: crypto.randomUUID(),
-        fileName: handle.fileName,
-        sha256,
-        blob,
-        numPages: 0,
-      };
-    });
-    if (!writable) {
-      showStatus(t("open.lockedElsewhere", "This PDF is already open in another tab. Notes are read-only here."), "error");
-    }
+    await installDocument({ blob, fileName: handle.fileName, sha256 });
   } catch (err) {
     console.error(err);
     showStatus(t("open.failed", "Could not open the file: {msg}", { msg: String((err as Error)?.message ?? err) }), "error");
   } finally {
     opening = false;
+  }
+}
+
+/**
+ * Make `d` this window's document: flush the previous one, take the Web Lock, restore notes from IndexedDB.
+ * `patch` runs inside the same batch after the restore (used when a reloaded main window takes the
+ * document back from its detached window, §5). Callers handle errors.
+ */
+export async function installDocument(
+  d: { blob: Blob; fileName: string; sha256: string; sessionId?: string },
+  patch?: () => void,
+): Promise<void> {
+  const { blob, fileName, sha256 } = d;
+  await flush();
+  const writable = await acquireDocLock(sha256);
+  const stored = await notesStore.loadNotes(sha256, DEFAULT_REVIEW_ID).catch((e) => {
+    console.error(e);
+    return null;
+  });
+  const meta = await notesStore.getDocMeta(sha256).catch(() => null);
+  batch(() => {
+    notes.value = recordToNotes(stored?.pages);
+    history.value = stored?.history ?? [];
+    dirtySinceExport.value = false;
+    notesReadOnly.value = !writable;
+    currentPage.value = { page: Math.max(1, meta?.lastPage ?? 1), source: "notes" };
+    doc.value = { sessionId: d.sessionId ?? crypto.randomUUID(), fileName, sha256, blob, numPages: 0 };
+    patch?.();
+  });
+  if (!writable) {
+    showStatus(t("open.lockedElsewhere", "This PDF is already open in another tab. Notes are read-only here."), "error");
   }
 }
 
@@ -92,6 +99,12 @@ function isPdf(f: File): boolean {
 export async function openFile(file: File): Promise<void> {
   if (!isPdf(file)) {
     showStatus(t("open.notPdf", "{name} is not a PDF file.", { name: file.name }), "error");
+    return;
+  }
+  // §5: another PDF never replaces the open one; it gets its own window and session. Runs synchronously
+  // up to window.open so a user gesture (if any) still counts.
+  if (doc.peek()) {
+    openInNewWindow(file);
     return;
   }
   await openHandle(pdfSource.fromFile(file));

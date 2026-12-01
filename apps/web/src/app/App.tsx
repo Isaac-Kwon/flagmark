@@ -6,6 +6,9 @@ import { PdfPane } from "../pdf/PdfPane";
 import { NotesPane } from "../notes/NotesPane";
 import { OpenScreen } from "../notes/OpenScreen";
 import { OfflineBadge } from "../pwa/OfflineBadge";
+import { DialogHost } from "../notes/dialog";
+import { detachedPane, windowRole } from "../session";
+import { DetachedWaiting } from "../session/DetachButton";
 
 export function App() {
   const [leftPct, setLeftPct] = useState(55);
@@ -33,6 +36,37 @@ export function App() {
   };
 
   const status = statusMessage.value;
+  const statusEl = status && <div class={`status status--${status.kind}`} role="status">{status.text}</div>;
+
+  // One pane only (§5): a detached pane window, or the main window while the other pane is detached.
+  const single = windowRole.kind === "detached" ? windowRole.pane : detachedPane.value === "notes" ? "pdf" : detachedPane.value === "pdf" ? "notes" : null;
+  if (windowRole.kind === "detached" && !doc.value) {
+    return (
+      <div class="app app--empty">
+        <DetachedWaiting />
+        {statusEl}
+      </div>
+    );
+  }
+  if (single && doc.value) {
+    return (
+      <div class="app app--single">
+        {single === "pdf" ? (
+          <section class="pane pane--pdf" aria-label="PDF">
+            <PdfPane />
+          </section>
+        ) : (
+          <section class="pane pane--notes" aria-label="Notes">
+            <NotesPane />
+          </section>
+        )}
+        {/* NotesPane hosts the dialogs; without it they are rendered here. */}
+        {single === "pdf" && <DialogHost />}
+        {statusEl}
+        <OfflineBadge />
+      </div>
+    );
+  }
 
   if (!doc.value) {
     return (

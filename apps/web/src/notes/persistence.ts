@@ -9,6 +9,7 @@ import { t } from "../app/i18n";
 import { notesStore } from "../storage";
 import { clearPending, writePending } from "../storage/pending";
 import { notesToRecord } from "./pure";
+import { isStateOwner } from "../session/role";
 
 const DEBOUNCE_MS = 500;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -20,7 +21,8 @@ let uncommittedAll = false;
 
 /** Mark notes/history as changed and schedule a debounced save. `page`: the changed page (omit = anything). */
 export function scheduleSave(page?: number): void {
-  if (notesReadOnly.peek() || !doc.peek()) return;
+  // Detached pane windows mirror the main window, which alone persists (§5).
+  if (!isStateOwner() || notesReadOnly.peek() || !doc.peek()) return;
   if (page === undefined) uncommittedAll = true;
   else uncommitted.add(page);
   notesDirty = true;
@@ -31,7 +33,7 @@ export function scheduleSave(page?: number): void {
 /** Synchronously mirror unsaved pages to localStorage; called when the page may be torn down. */
 export function writePendingSync(): void {
   const d = doc.peek();
-  if (!d || notesReadOnly.peek() || (!notesDirty && !uncommittedAll && uncommitted.size === 0)) return;
+  if (!d || !isStateOwner() || notesReadOnly.peek() || (!notesDirty && !uncommittedAll && uncommitted.size === 0)) return;
   const cur = notes.peek();
   const pages: Record<number, string> = {};
   if (uncommittedAll) Object.assign(pages, notesToRecord(cur));
@@ -46,7 +48,7 @@ export async function flush(): Promise<void> {
     timer = null;
   }
   const d = doc.peek();
-  if (!d || notesReadOnly.peek()) return;
+  if (!d || !isStateOwner() || notesReadOnly.peek()) return;
   const writeNotes = notesDirty;
   notesDirty = false;
   const wasAll = uncommittedAll;
