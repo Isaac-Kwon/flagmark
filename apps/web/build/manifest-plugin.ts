@@ -9,9 +9,12 @@ export function buildManifest(base: string): Record<string, unknown> {
     short_name: "PDF Reviewer",
     start_url: b,
     scope: b,
+    // Desktop Chromium: the menubar doubles as the title bar (menu.css "Window Controls Overlay"); the user can
+    // fold it back to a native title bar from the chevron, which falls back to "standalone".
+    display_override: ["window-controls-overlay"],
     display: "standalone",
     background_color: "#2e333a",
-    theme_color: "#2e333a",
+    theme_color: "#262a30", // Professional menubar colour (theme.ts keeps the live value in step)
     launch_handler: { client_mode: "navigate-new" },
     file_handlers: [{ action: b, accept: { "application/pdf": [".pdf"] } }],
     icons: [

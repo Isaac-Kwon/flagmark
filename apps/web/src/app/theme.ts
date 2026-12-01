@@ -16,11 +16,36 @@ export function cycleTheme(): void {
   updateSettings({ theme: nextThemeMode(settings.peek().theme) });
 }
 
-/** Keep <meta name="theme-color"> (browser / PWA title bar) in step with the toolbar colour. */
-function syncThemeColor(root: HTMLElement): void {
+/** "rgb(r, g, b)" → "#rrggbb"; anything else (color(srgb …), keywords) goes through a 1×1 canvas. */
+function toHex(css: string): string | null {
+  const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(css);
+  let rgb: number[] | null = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  if (!rgb) {
+    const ctx = document.createElement("canvas").getContext?.("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.fillStyle = css;
+    ctx.fillRect(0, 0, 1, 1);
+    rgb = Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  }
+  return `#${rgb.map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+}
+
+let probe: HTMLElement | null = null;
+/**
+ * Keep <meta name="theme-color"> (browser / PWA title bar, window buttons over the Window Controls Overlay, iOS
+ * status bar) in step with the menubar, the topmost strip of the app, so the title bar and the menubar read as one
+ * band. The token may be a color-mix(), so it is resolved through a probe element.
+ */
+function syncThemeColor(): void {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (!meta) return;
-  const v = getComputedStyle(root).getPropertyValue("--toolbar-bg").trim();
+  if (!meta || !document.body) return;
+  if (!probe) {
+    probe = document.createElement("span");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position:fixed;width:0;height:0;visibility:hidden;pointer-events:none;background:var(--menubar-bg-solid,var(--menubar-bg))";
+  }
+  if (!probe.isConnected) document.body.append(probe);
+  const v = toHex(getComputedStyle(probe).backgroundColor);
   if (v) meta.content = v;
 }
 
@@ -37,10 +62,10 @@ export function initAppearance(): void {
     root.style.setProperty("--font-scale", String(s.fontScale));
     if (s.highContrast) root.dataset.contrast = "high";
     else delete root.dataset.contrast;
-    syncThemeColor(root);
+    syncThemeColor();
   });
   // "system": the OS switching light/dark changes the toolbar colour too.
-  if (typeof matchMedia === "function") matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => syncThemeColor(root));
+  if (typeof matchMedia === "function") matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => syncThemeColor());
 }
 
 initAppearance();

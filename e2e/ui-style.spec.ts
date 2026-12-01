@@ -20,12 +20,13 @@ test("style tiles switch data-style, persist across reload and recolour the tool
   await page.goto("./");
   await expect(html(page)).toHaveAttribute("data-style", "professional");
   expect(await css(page, ".pane-bar", "backgroundColor")).toBe("rgb(46, 51, 58)"); // dark Professional bar
+  await expect.poll(() => themeColor(page)).toBe("#262a30"); // Professional menubar (82% toolbar, 18% black)
   const dlg = await openSettings(page);
   await expect(dlg.getByTestId("settings-style-professional")).toBeChecked();
   await dlg.getByTestId("settings-style-fancy").check();
   await expect(html(page)).toHaveAttribute("data-style", "fancy");
   expect(await css(page, ".pane-bar", "backgroundColor")).toBe("rgb(236, 236, 239)"); // light Fancy bar
-  await expect.poll(() => themeColor(page)).toBe("#ececef");
+  await expect.poll(() => themeColor(page)).toBe("#f6f6f8"); // Fancy menubar (title bar + menubar read as one band)
   await dlg.getByTestId("settings-style-minimal").check();
   await expect(html(page)).toHaveAttribute("data-style", "minimal");
   expect(await css(page, ".pane-bar", "backgroundColor")).toBe("rgb(255, 255, 255)"); // no band

@@ -188,6 +188,38 @@
 .menu-sheet-sub { padding: var(--space-2) var(--space-2) 2px calc(var(--space-2) + var(--depth, 0) * 16px + 22px); color: var(--menu-fg-muted); font-size: var(--fs-sm); }
 .menu-sheet .menu-item { min-height: 40px; padding-left: calc(var(--space-1) + var(--depth, 0) * 16px); }
 
+/* ---- Installed desktop app (PWA) --------------------------------------------------------------------------- */
+/* Window Controls Overlay (manifest display_override): no OS title bar; the menubar takes its place, between the
+   titlebar-area insets (app icon on the left on some platforms, window buttons on the right), and is the drag
+   handle. Interactive children opt out of dragging. theme.ts gives the window buttons the menubar colour. */
+@media (display-mode: window-controls-overlay) {
+  .menubar {
+    --menubar-wco-h: max(var(--menubar-h), env(titlebar-area-height, 0px));
+    height: var(--menubar-wco-h);
+    padding-left: calc(env(titlebar-area-x, 0px) + var(--space-2));
+    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + var(--space-2));
+    background: var(--menubar-bg-solid, var(--menubar-bg));
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+  .menubar > :not(.menubar-brand), .menubar .menu, .menu-sheet-backdrop, [aria-modal="true"] {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+  .menubar--phone { height: var(--menubar-wco-h); padding-top: 0; }
+  .menubar--phone ~ .app { margin-top: max(var(--menubar-h), env(titlebar-area-height, 0px)); }
+  .menu.menu-sheet {
+    top: calc(max(var(--menubar-h), env(titlebar-area-height, 0px)) + 4px);
+    max-height: calc(100dvh - max(var(--menubar-h), env(titlebar-area-height, 0px)) - 16px);
+  }
+}
+/* Installed with a native title bar (overlay folded back, or a browser without it): the title bar already shows
+   the app icon and name, so the bar drops its own. Fine pointer only: phone / tablet standalone apps have no
+   title bar and keep the brand. */
+@media (display-mode: standalone) and (hover: hover) and (pointer: fine) {
+  .menubar-brand { display: none; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .menubar-item, .menu-item { transition: background-color var(--dur-fast) var(--ease); }
 }

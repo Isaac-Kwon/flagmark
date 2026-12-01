@@ -16,7 +16,8 @@ function measureInsets(): void {
     probe.setAttribute("aria-hidden", "true");
     probe.style.cssText =
       "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
-      "padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)";
+      // Window Controls Overlay (desktop PWA): the title bar strip is as off-limits as a notch.
+      "padding-top:max(env(safe-area-inset-top,0px),env(titlebar-area-height,0px));padding-bottom:env(safe-area-inset-bottom,0px)";
     document.body.append(probe);
   }
   const cs = getComputedStyle(probe);
