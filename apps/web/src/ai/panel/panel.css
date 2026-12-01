@@ -114,3 +114,23 @@
 @media (prefers-reduced-motion: reduce) {
   .aip-resize::after { transition: none; }
 }
+
+/* ---- Installed desktop app (PWA), Window Controls Overlay ----
+   The AI panel window (?view=ai) has no menubar, so its header is the title bar, as in the full-view window
+   (notes/fullView.css): at least the titlebar-area height, clear of the window buttons / app-menu button (and the
+   app icon on some platforms), and the drag handle. Buttons opt out of dragging; title and counts stay draggable.
+   theme.ts gives the window buttons the toolbar colour in this window. */
+@media (display-mode: window-controls-overlay) {
+  .aipw-head.tb {
+    min-height: max(var(--toolbar-h), env(titlebar-area-height, 0px));
+    padding-left: calc(env(titlebar-area-x, 0px) + var(--space-2));
+    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + var(--space-2));
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+  .aipw-head.tb > :not(.aipw-title, .aipw-summary, .tb-spacer),
+  .aipw [aria-modal="true"] {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+}
