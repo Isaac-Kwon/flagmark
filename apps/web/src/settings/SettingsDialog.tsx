@@ -248,6 +248,17 @@ function SettingsBody(props: { close: () => void }) {
           <Row label={t("settings.mono", "Monospace font in Notes")} labelFor="set-mono">
             <input id="set-mono" class="switch" type="checkbox" role="switch" data-testid="set-mono" checked={s.monospace} onChange={(e) => updateSettings({ monospace: (e.currentTarget as HTMLInputElement).checked })} />
           </Row>
+          <Row label={t("settings.formatToolbar", "Formatting toolbar above the notes")} labelFor="set-fmt-toolbar">
+            <input
+              id="set-fmt-toolbar"
+              class="switch"
+              type="checkbox"
+              role="switch"
+              data-testid="set-fmt-toolbar"
+              checked={s.formatToolbar}
+              onChange={(e) => updateSettings({ formatToolbar: (e.currentTarget as HTMLInputElement).checked })}
+            />
+          </Row>
           {/* Full view (§8): its own default mode, independent of the per-page editor's switch. */}
           <Row
             label={t("settings.fullViewMode", "Full view opens in")}

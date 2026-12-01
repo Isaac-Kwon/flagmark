@@ -1,0 +1,96 @@
+// Formatting commands for the notes editor: the toolbar above the editor, the editor shortcuts (NotesPane) and
+// the Edit menu all run runFormat(). The edit itself is computed by ./mdFormat.ts (DOM-free) and applied by the
+// editor as one undoable change, so plain and formatted mode produce the same text.
+import { signal } from "@preact/signals";
+import { notesReadOnly } from "../app/state";
+import { t } from "../app/i18n";
+import { IconButton } from "../app/IconButton";
+import type { IconName } from "../app/Icon";
+import { formatShortcut } from "../menu/registry";
+import { SHORTCUTS } from "../menu/shortcuts";
+import { getEditor } from "./controller";
+import type { NotesEditor } from "./editor";
+import { isMac } from "./keys";
+import { activeFormats, applyFormat, type FormatKind } from "./mdFormat";
+
+export interface FormatDef {
+  kind: FormatKind;
+  icon: IconName;
+  label: () => string;
+  shortcut?: string;
+}
+
+export const FORMATS: FormatDef[] = [
+  { kind: "bold", icon: "bold", label: () => t("format.bold", "Bold"), shortcut: SHORTCUTS.bold },
+  { kind: "italic", icon: "italic", label: () => t("format.italic", "Italic"), shortcut: SHORTCUTS.italic },
+  { kind: "strike", icon: "strikethrough", label: () => t("format.strike", "Strikethrough"), shortcut: SHORTCUTS.strike },
+  { kind: "code", icon: "code", label: () => t("format.code", "Inline code"), shortcut: SHORTCUTS.code },
+  { kind: "heading", icon: "heading", label: () => t("format.heading", "Heading") },
+  { kind: "bullet", icon: "list", label: () => t("format.bullet", "Bulleted list"), shortcut: SHORTCUTS.bullet },
+  { kind: "numbered", icon: "list-ordered", label: () => t("format.numbered", "Numbered list"), shortcut: SHORTCUTS.numbered },
+];
+
+/** Formats active at the editor's selection (pressed toolbar buttons). */
+const active = signal<ReadonlySet<FormatKind>>(new Set());
+
+/** Apply `kind` to the notes editor's selection (commits an IME composition first, §6). */
+export async function runFormat(kind: FormatKind): Promise<void> {
+  const ed = getEditor();
+  if (!ed || notesReadOnly.peek()) return;
+  if (ed.isComposing()) await ed.commitComposition();
+  const edit = applyFormat(ed.getValue(), ed.getSelection(), kind);
+  if (!edit) {
+    ed.focus();
+    return;
+  }
+  ed.replaceRange(edit.from, edit.to, edit.insert, edit.selFrom, edit.selTo);
+}
+
+/** Keep the toolbar's pressed state in sync with `ed` (one recompute per frame). Returns an unsubscribe function. */
+export function trackFormats(ed: NotesEditor): () => void {
+  let frame = 0;
+  const update = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const next = activeFormats(ed.getValue(), ed.getSelection());
+      const prev = active.peek();
+      if (next.size !== prev.size || [...next].some((k) => !prev.has(k))) active.value = next;
+    });
+  };
+  const off = ed.onSelectionChange(update);
+  update();
+  return () => {
+    off();
+    if (frame) cancelAnimationFrame(frame);
+    active.value = new Set();
+  };
+}
+
+export function FormatToolbar() {
+  const mac = isMac();
+  const readOnly = notesReadOnly.value;
+  const on = active.value;
+  return (
+    <div class="notes-fmt" role="toolbar" aria-label={t("format.toolbar", "Formatting")} data-testid="notes-format-toolbar">
+      {FORMATS.map((f, i) => (
+        <>
+          {(i === 4 || i === 5) && <span class="notes-fmt__sep" aria-hidden="true" />}
+          <IconButton
+            icon={f.icon}
+            size="sm"
+            class="btn--toggle"
+            label={f.label()}
+            title={f.shortcut ? `${f.label()} (${formatShortcut(f.shortcut, mac)})` : f.label()}
+            aria-pressed={on.has(f.kind)}
+            data-format={f.kind}
+            disabled={readOnly}
+            // Keep the focus (and the selection) in the editor while clicking.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => void runFormat(f.kind)}
+          />
+        </>
+      ))}
+    </div>
+  );
+}

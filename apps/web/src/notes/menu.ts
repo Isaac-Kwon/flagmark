@@ -1,5 +1,5 @@
-// Notes commands in the menubar (§2.1): File (import, save, copy, full view), Edit (undo / redo), View (editor mode,
-// monospace), Go (page navigation, out-of-range pages), Help (shortcut table). Key handling stays where it was
+// Notes commands in the menubar (§2.1): File (import, save, copy, full view), Edit (undo / redo, formatting), View
+// (editor mode, monospace, formatting toolbar), Go (page navigation, out-of-range pages), Help (shortcut table). Key handling stays where it was
 // (keyboardShortcuts.tsx, NotesPane); the menu only shows the same shortcuts (menu/shortcuts.ts).
 import { actions } from "../app/actions";
 import { currentPage, doc, notes, notesReadOnly, pagesWithNotes } from "../app/state";
@@ -12,6 +12,7 @@ import { isPhone } from "../mobile/device";
 import { settings, updateSettings } from "../settings/store";
 import { prettyEditorOn, prettySupported, setPrettyEditor } from "../editor-cm/prefs";
 import { getEditor, goPageDelta, goPageWithNotes } from "./controller";
+import { FORMATS, runFormat } from "./FormatToolbar";
 import { openShortcutsDialog } from "./keyboardShortcuts";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
 import { fullViewJumpRequest, fullViewSplitShown, fullViewSplitToggleAvailable, setFullViewSplit } from "./FullView";
@@ -56,6 +57,12 @@ export function registerNotesMenu(): void {
   registerCommand({ id: "edit.undo", label: () => t("menu.undo", "Undo"), shortcut: SHORTCUTS.undo, enabled: canEdit, run: () => editHistory("undo") });
   registerCommand({ id: "edit.redo", label: () => t("menu.redo", "Redo"), shortcut: SHORTCUTS.redo, enabled: canEdit, run: () => editHistory("redo") });
   registerMenuItems(MENU.edit, ["edit.undo", "edit.redo"], { group: "history", order: 10 });
+  // Formatting (same commands as the toolbar above the editor and the editor shortcuts).
+  for (const f of FORMATS) {
+    registerCommand({ id: `edit.format.${f.kind}`, label: f.label, shortcut: f.shortcut, enabled: () => canEdit() && !!getEditor(), run: () => runFormat(f.kind) });
+  }
+  registerMenuItems(MENU.edit, ["edit.format.bold", "edit.format.italic", "edit.format.strike", "edit.format.code"], { group: "format", order: 20 });
+  registerMenuItems(MENU.edit, ["edit.format.heading", "edit.format.bullet", "edit.format.numbered"], { group: "format-block", order: 21 });
 
   // ---- View ----------------------------------------------------------------------------------------
   // Formatted mode is not offered on iPhone-class devices (§2.3): hidden there, like the toolbar switch.
@@ -81,7 +88,13 @@ export function registerNotesMenu(): void {
     checked: () => settings.value.monospace,
     run: () => updateSettings({ monospace: !settings.peek().monospace }),
   });
-  registerMenuItems(MENU.view, ["view.markdown", "view.formatted", "-", "view.monospace"], { group: "editor", order: 10 });
+  registerCommand({
+    id: "view.formatToolbar",
+    label: () => t("menu.formatToolbar", "Formatting toolbar"),
+    checked: () => settings.value.formatToolbar,
+    run: () => updateSettings({ formatToolbar: !settings.peek().formatToolbar }),
+  });
+  registerMenuItems(MENU.view, ["view.markdown", "view.formatted", "-", "view.monospace", "view.formatToolbar"], { group: "editor", order: 10 });
   // Full view beside the editor: inside Notes-only windows (detached Notes, or main while the PDF is detached),
   // or as the third pane of a window with both panes (PDF | page notes | full view).
   registerCommand({

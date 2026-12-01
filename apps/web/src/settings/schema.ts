@@ -44,6 +44,8 @@ export interface Settings {
   /** null = device default (on, except small touch devices). */
   lineOverlay: boolean | null;
   monospace: boolean;
+  /** Formatting toolbar (bold, italic, code, lists…) above the notes editor. */
+  formatToolbar: boolean;
   /** UI + editor font scale. */
   fontScale: number;
   highContrast: boolean;
@@ -68,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   threePane: false,
   lineOverlay: null,
   monospace: false,
+  formatToolbar: true,
   fontScale: 1,
   highContrast: false,
   pdfStorage: "copy",
@@ -114,6 +117,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     threePane: bool(raw.threePane, d.threePane),
     lineOverlay: typeof raw.lineOverlay === "boolean" ? raw.lineOverlay : null,
     monospace: bool(raw.monospace, d.monospace),
+    formatToolbar: bool(raw.formatToolbar, d.formatToolbar),
     fontScale: scale,
     highContrast: bool(raw.highContrast, d.highContrast),
     pdfStorage: raw.pdfStorage === "session" || raw.pdfStorage === "handle" ? raw.pdfStorage : "copy",

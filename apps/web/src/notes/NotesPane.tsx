@@ -9,7 +9,9 @@ import { attachEditor, goPageDelta, goPageWithNotes, goToPage } from "./controll
 import { DialogHost } from "./dialog";
 import { TextareaEditor } from "./editor";
 import type { NotesEditor } from "./editor";
-import { keyName } from "./keys";
+import { isMac, keyName } from "./keys";
+import { formatForKey } from "./mdFormat";
+import { FormatToolbar, runFormat, trackFormats } from "./FormatToolbar";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
 import { openAbout } from "../about/About";
 import { openSettings } from "../settings/SettingsDialog";
@@ -39,8 +41,16 @@ function toggleMono(): void {
   updateSettings({ monospace: !settings.peek().monospace });
 }
 
-/** PageDown/PageUp (and Alt variants) inside the editor (§6). */
+/** Formatting shortcuts (Mod+B / I / E, Mod+Shift+X / 7 / 8) and PageDown/PageUp (+Alt) inside the editor (§6). */
 function onEditorKey(e: KeyboardEvent): void {
+  const fmt = formatForKey(e, isMac());
+  if (fmt) {
+    // Also keeps the browser's own Ctrl+B / Ctrl+I (contenteditable bold) and Ctrl+E (address bar) away.
+    e.preventDefault();
+    e.stopPropagation();
+    void runFormat(fmt);
+    return;
+  }
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;
   const name = keyName(e);
   if (name !== "PageDown" && name !== "PageUp") return;
@@ -77,7 +87,7 @@ export function NotesPane() {
     const mount = (e: NotesEditor) => {
       ed = e;
       editorRef.current = e;
-      off = [e.onKeyDown(onEditorKey), attachEditor(e)];
+      off = [e.onKeyDown(onEditorKey), attachEditor(e), trackFormats(e)];
       if (handoff) {
         e.setCursor(Math.min(handoff.cursor, e.getValue().length));
         if (handoff.focused) e.focus();
@@ -199,6 +209,8 @@ export function NotesPane() {
           {t("notes.unclosedFence", "This note has an unclosed code fence. It will be closed automatically on export.")}
         </div>
       )}
+
+      {settings.value.formatToolbar && <FormatToolbar />}
 
       <textarea
         ref={taRef}

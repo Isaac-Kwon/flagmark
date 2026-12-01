@@ -155,3 +155,13 @@
 .tb .btn.mode-switch:hover:not(:disabled) { background: var(--toolbar-field-bg); border-color: var(--toolbar-fg-muted); }
 .mode-switch__opt { padding: 0 8px; border-radius: var(--radius-sm); line-height: calc(var(--control-h-sm) - 4px); }
 .mode-switch__opt.is-on { background: var(--accent); color: var(--accent-fg); }
+
+/* Formatting toolbar above the editor (FormatToolbar.tsx): a quiet light strip, icon buttons only. */
+.notes-fmt {
+  flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 3px var(--space-2);
+  border-bottom: 1px solid var(--border); background: var(--surface-2);
+}
+.notes-fmt .btn--icon { color: var(--text-muted); }
+.notes-fmt .btn--icon:hover:not(:disabled) { color: var(--text); }
+.notes-fmt .btn--toggle[aria-pressed="true"] { color: var(--accent-text); }
+.notes-fmt__sep { flex: none; width: 1px; height: 16px; margin: 0 var(--space-1); background: var(--border-strong); }

@@ -3,10 +3,13 @@
 //
 //   * Quote blocks (§4.3, parsed by core parseNote: head line + fence + optional latex fence) become one card
 //     each, unless a selection touches the block (then it is shown raw for editing).
-//   * Headings, emphasis, strong emphasis, inline code and list markers are rendered (markers hidden) on lines
-//     that no selection touches; lines with the cursor keep their raw Markdown.
-// Inline syntax comes from @lezer/markdown (CommonMark, same fence rules as the core parser).
-import { parser } from "@lezer/markdown";
+//   * Semi-WYSIWYG: emphasis, strong emphasis, ~~strikethrough~~, inline code and list markers are rendered
+//     (markers hidden) unless a selection touches that element itself, so only the span being edited shows its
+//     raw Markdown; a heading shows its "## " while a selection is on its line.
+// Inline syntax comes from @lezer/markdown (CommonMark + GFM strikethrough, same fence rules as the core parser).
+import { Strikethrough, parser as baseParser } from "@lezer/markdown";
+
+const parser = baseParser.configure([Strikethrough]);
 import { parseNote, type QuoteHead } from "@pdf-reviewer/core";
 
 export interface SelRange {
@@ -78,6 +81,14 @@ export function quoteCards(text: string): CardSpec[] {
 
 const touches = (s: SelRange, from: number, to: number) => s.from <= to && s.to >= from;
 
+/** Inline elements rendered in place: lezer node name -> CSS class and the child node holding the markers. */
+const INLINE: Record<string, { cls: string; mark: string }> = {
+  Emphasis: { cls: "cm-md-em", mark: "EmphasisMark" },
+  StrongEmphasis: { cls: "cm-md-strong", mark: "EmphasisMark" },
+  Strikethrough: { cls: "cm-md-strike", mark: "StrikethroughMark" },
+  InlineCode: { cls: "cm-md-code", mark: "CodeMark" },
+};
+
 /**
  * Compute the live preview for `text` given the editor selections (empty list = editor not focused: render
  * everything).
@@ -97,6 +108,12 @@ export function computeLivePreview(text: string, selections: SelRange[]): LivePr
   const allCardLines = new Set<number>();
   for (const c of allCards) for (let l = c.headLine; l <= c.endLine; l++) allCardLines.add(l);
   for (const l of allCardLines) raw.add(l);
+  const cardSpan = (from: number, to: number) => {
+    const a = lineAt(starts, from);
+    const b = lineAt(starts, Math.max(from, to - 1));
+    for (let l = a; l <= b; l++) if (allCardLines.has(l)) return true;
+    return false;
+  };
   const rawSpan = (from: number, to: number) => {
     const a = lineAt(starts, from);
     const b = lineAt(starts, Math.max(from, to - 1));
@@ -128,16 +145,20 @@ export function computeLivePreview(text: string, selections: SelRange[]): LivePr
         });
         return true;
       }
-      if (name === "Emphasis" || name === "StrongEmphasis" || name === "InlineCode") {
-        if (rawSpan(n.from, n.to)) return false;
-        const markName = name === "InlineCode" ? "CodeMark" : "EmphasisMark";
-        const cls = name === "Emphasis" ? "cm-md-em" : name === "StrongEmphasis" ? "cm-md-strong" : "cm-md-code";
-        inline.push({ type: "mark", from: n.from, to: n.to, cls });
-        for (const m of n.node.getChildren(markName)) if (m.to > m.from) inline.push({ type: "hide", from: m.from, to: m.to });
+      const inlineKind = INLINE[name];
+      if (inlineKind) {
+        if (cardSpan(n.from, n.to)) return false;
+        // Only the element a selection touches (edges included, so typing at either end keeps it raw) shows its
+        // markers; nested elements inside it are still considered on their own.
+        if (!selections.some((s) => touches(s, n.from, n.to))) {
+          inline.push({ type: "mark", from: n.from, to: n.to, cls: inlineKind.cls });
+          for (const m of n.node.getChildren(inlineKind.mark)) if (m.to > m.from) inline.push({ type: "hide", from: m.from, to: m.to });
+        }
         return name !== "InlineCode";
       }
       if (name === "ListMark") {
-        if (rawSpan(n.from, n.to)) return false;
+        // The marker (and the space after it) shows raw only while a selection touches it.
+        if (cardSpan(n.from, n.to) || selections.some((s) => touches(s, n.from, n.to + 1))) return false;
         const list = n.node.parent?.parent?.name;
         if (list === "BulletList") inline.push({ type: "bullet", from: n.from, to: n.to });
         else inline.push({ type: "mark", from: n.from, to: n.to, cls: "cm-md-olmark" });

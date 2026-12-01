@@ -14,7 +14,7 @@
 .notes-cm .cm-editor.cm-focused .cm-activeLine { background: color-mix(in srgb, var(--text) 5%, transparent); }
 .notes-cm .cm-activeLine { background: transparent; }
 
-/* Rendered Markdown (lines without the cursor). */
+/* Rendered Markdown (semi-WYSIWYG: every element except the one being edited). */
 :is(.notes-cm, .fv-cm) .cm-md-h1, :is(.notes-cm, .fv-cm) .cm-md-h2, :is(.notes-cm, .fv-cm) .cm-md-h3, :is(.notes-cm, .fv-cm) .cm-md-h4, :is(.notes-cm, .fv-cm) .cm-md-h5, :is(.notes-cm, .fv-cm) .cm-md-h6 {
   font-weight: var(--fw-bold); line-height: var(--lh-tight); padding-top: 0.35em; padding-bottom: 0.1em;
 }
@@ -24,6 +24,7 @@
 :is(.notes-cm, .fv-cm) .cm-md-h5, :is(.notes-cm, .fv-cm) .cm-md-h6 { color: var(--text-muted); }
 :is(.notes-cm, .fv-cm) .cm-md-strong { font-weight: var(--fw-bold); }
 :is(.notes-cm, .fv-cm) .cm-md-em { font-style: italic; }
+:is(.notes-cm, .fv-cm) .cm-md-strike { text-decoration: line-through; text-decoration-color: var(--text-muted); }
 :is(.notes-cm, .fv-cm) .cm-md-code {
   font-family: var(--font-mono); font-size: 0.9em; padding: 0.05em 0.35em; border-radius: var(--radius-sm);
   background: var(--surface-3); border: 1px solid var(--border);

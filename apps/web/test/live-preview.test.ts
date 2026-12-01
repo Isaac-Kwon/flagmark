@@ -66,11 +66,37 @@ describe("computeLivePreview", () => {
     expect(lp.inline).toContainEqual({ type: "mark", from: at(12), to: at(12, 2), cls: "cm-md-olmark" });
   });
 
-  it("the cursor line keeps raw markers", () => {
-    const lp = computeLivePreview(NOTE, [{ from: at(2, 3), to: at(2, 3) }]);
-    expect(hidden(lp)).toEqual(["# "]);
-    expect(lp.inline.some((s) => s.type === "mark" && s.cls === "cm-md-strong")).toBe(false);
-    expect(lp.cards).toHaveLength(2);
+  it("semi-WYSIWYG: only the element under the cursor shows its markers", () => {
+    // Caret in plain text of the line: every element on it stays rendered.
+    const plain = computeLivePreview(NOTE, [{ from: at(2, 3), to: at(2, 3) }]);
+    expect(hidden(plain)).toEqual(["# ", "**", "**", "*", "*", "`", "`"]);
+    // Caret inside **bold**: that span is raw, *em* and `code` stay rendered.
+    const inBold = computeLivePreview(NOTE, [{ from: at(2, 8), to: at(2, 8) }]);
+    expect(hidden(inBold)).toEqual(["# ", "*", "*", "`", "`"]);
+    expect(inBold.inline.some((s) => s.type === "mark" && s.cls === "cm-md-strong")).toBe(false);
+    // Right after the closing delimiter still counts (typing continues the span).
+    const after = computeLivePreview(NOTE, [{ from: at(2, 13), to: at(2, 13) }]);
+    expect(hidden(after)).toEqual(["# ", "*", "*", "`", "`"]);
+    expect(plain.cards).toHaveLength(2);
+  });
+
+  it("a heading shows its marker while the cursor is on its line", () => {
+    const lp = computeLivePreview(NOTE, [{ from: at(0, 4), to: at(0, 4) }]);
+    expect(hidden(lp)[0]).toBe("**");
+    expect(lp.inline.some((s) => s.type === "line" && s.cls === "cm-md-h1")).toBe(false);
+  });
+
+  it("a list marker is raw only while the cursor touches it", () => {
+    const near = computeLivePreview(NOTE, [{ from: at(11, 2), to: at(11, 2) }]);
+    expect(near.inline.some((s) => s.type === "bullet")).toBe(false);
+    const far = computeLivePreview(NOTE, [{ from: at(11, 5), to: at(11, 5) }]);
+    expect(far.inline).toContainEqual({ type: "bullet", from: at(11), to: at(11, 1) });
+  });
+
+  it("renders ~~strikethrough~~", () => {
+    const lp = computeLivePreview("a ~~gone~~ b", []);
+    expect(lp.inline).toContainEqual({ type: "mark", from: 2, to: 10, cls: "cm-md-strike" });
+    expect(lp.inline.filter((s) => s.type === "hide")).toHaveLength(2);
   });
 
   it("a cursor inside (or at the edge of) a quote block expands that card only", () => {

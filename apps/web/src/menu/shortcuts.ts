@@ -17,4 +17,11 @@ export const SHORTCUTS = {
   undo: "Mod+Z",
   redo: "Mod+Shift+Z",
   menubar: "F10",
+  // Notes editor formatting (notes/mdFormat.ts formatForKey decides the keys).
+  bold: "Mod+B",
+  italic: "Mod+I",
+  strike: "Mod+Shift+X",
+  code: "Mod+E",
+  bullet: "Mod+Shift+8",
+  numbered: "Mod+Shift+7",
 } as const;

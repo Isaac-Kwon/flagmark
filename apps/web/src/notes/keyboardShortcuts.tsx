@@ -28,6 +28,9 @@ export function openShortcutsDialog(): void {
         [k(SHORTCUTS.nextPage, SHORTCUTS.prevPage), t("keys.page", "Notes editor: next / previous page (PDF follows)")],
         [k(SHORTCUTS.nextNotes, SHORTCUTS.prevNotes), t("keys.pageNotes", "Notes editor: next / previous page that has notes")],
         [k(SHORTCUTS.undo, SHORTCUTS.redo), t("keys.undo", "Undo / redo")],
+        [k(SHORTCUTS.bold, SHORTCUTS.italic, SHORTCUTS.strike), t("keys.formatText", "Bold / italic / strikethrough (toggle)")],
+        [k(SHORTCUTS.code), t("keys.formatCode", "Inline code (toggle)")],
+        [k(SHORTCUTS.bullet, SHORTCUTS.numbered), t("keys.formatList", "Bulleted / numbered list (toggle)")],
       ],
     },
     {

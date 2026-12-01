@@ -123,6 +123,7 @@ export class CodeMirrorEditor implements NotesEditor {
   private changeCbs = new Set<(v: string) => void>();
   private focusCbs = new Set<(f: boolean) => void>();
   private keyCbs = new Set<(e: KeyboardEvent) => void>();
+  private selCbs = new Set<() => void>();
   private cleanup: Array<() => void> = [];
   private flashTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -195,7 +196,7 @@ export class CodeMirrorEditor implements NotesEditor {
           ]),
         ),
         history(),
-        // The cursor line is shown raw (Markdown markers visible); a faint band marks it (cm.css .cm-activeLine).
+        // Semi-WYSIWYG: only the element being edited shows its Markdown markers; a faint band marks the cursor line.
         highlightActiveLine(),
         keymap.of([...standardKeymap, ...historyKeymap]),
         EditorView.lineWrapping,
@@ -204,6 +205,7 @@ export class CodeMirrorEditor implements NotesEditor {
         this.field,
         EditorView.updateListener.of((u) => {
           if (u.docChanged) this.emit();
+          if (u.docChanged || u.selectionSet) this.selCbs.forEach((cb) => cb());
         }),
       ],
     });
@@ -271,6 +273,30 @@ export class CodeMirrorEditor implements NotesEditor {
       scrollIntoView: true,
     });
     this.emit();
+  }
+
+  getSelection(): { from: number; to: number } {
+    const r = this.view.state.selection.main;
+    return { from: r.from, to: r.to };
+  }
+
+  replaceRange(from: number, to: number, insert: string, selFrom: number, selTo: number): void {
+    const len = this.view.state.doc.length;
+    const clamp = (p: number) => Math.max(0, Math.min(p, len));
+    this.view.dispatch({
+      changes: { from: clamp(from), to: clamp(to), insert },
+      selection: { anchor: selFrom, head: selTo },
+      annotations: isolateHistory.of("full"),
+      userEvent: "input.format",
+      scrollIntoView: true,
+    });
+    this.view.focus();
+    this.emit();
+  }
+
+  onSelectionChange(cb: () => void): () => void {
+    this.selCbs.add(cb);
+    return () => this.selCbs.delete(cb);
   }
 
   revealQuote(from: number): void {
@@ -370,6 +396,7 @@ export class CodeMirrorEditor implements NotesEditor {
     this.changeCbs.clear();
     this.focusCbs.clear();
     this.keyCbs.clear();
+    this.selCbs.clear();
     this.view.destroy();
   }
 }

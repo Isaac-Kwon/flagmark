@@ -33,6 +33,15 @@ export interface NotesEditor {
    * pretty mode scrolls to the card and flashes it without expanding it.
    */
   revealQuote?(from: number, headEnd: number, to: number): void;
+  /** Current selection (from <= to). */
+  getSelection(): { from: number; to: number };
+  /**
+   * Replace [from, to) with `insert` as ONE undoable edit, then select [selFrom, selTo) and focus the editor
+   * (formatting commands: toolbar, shortcuts, Edit menu).
+   */
+  replaceRange(from: number, to: number, insert: string, selFrom: number, selTo: number): void;
+  /** Called when the selection or the text changes (formatting toolbar state). Returns an unsubscribe function. */
+  onSelectionChange(cb: () => void): () => void;
   /** Edit ▸ Undo / Redo (menubar): focus the editor and step its own history. */
   undo?(): void;
   redo?(): void;
@@ -45,6 +54,7 @@ export class TextareaEditor implements NotesEditor {
   private changeCbs = new Set<(v: string) => void>();
   private focusCbs = new Set<(f: boolean) => void>();
   private keyCbs = new Set<(e: KeyboardEvent) => void>();
+  private selCbs = new Set<() => void>();
   private cleanup: Array<() => void> = [];
   /** While true, focus/blur events are not reported (temporary focus for insertion). */
   private quiet = false;
@@ -67,6 +77,9 @@ export class TextareaEditor implements NotesEditor {
     on("focus", () => !this.quiet && this.focusCbs.forEach((cb) => cb(true)));
     on("blur", () => !this.quiet && this.focusCbs.forEach((cb) => cb(false)));
     on("keydown", (e: KeyboardEvent) => this.keyCbs.forEach((cb) => cb(e)));
+    // A textarea has no selection event of its own in every browser: these cover keyboard, pointer and edits.
+    const sel = () => this.selCbs.forEach((cb) => cb());
+    for (const type of ["select", "selectionchange", "keyup", "pointerup", "input", "focus"]) on(type, sel);
   }
 
   private emit(): void {
@@ -130,6 +143,35 @@ export class TextareaEditor implements NotesEditor {
       }
       this.quiet = false;
     }
+  }
+
+  getSelection(): { from: number; to: number } {
+    const a = this.el.selectionStart ?? 0;
+    const b = this.el.selectionEnd ?? a;
+    return { from: Math.min(a, b), to: Math.max(a, b) };
+  }
+
+  replaceRange(from: number, to: number, insert: string, selFrom: number, selTo: number): void {
+    const el = this.el;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(from, to);
+    let ok = false;
+    try {
+      // execCommand keeps the edit on the browser's undo stack (one Ctrl+Z reverts it).
+      ok = insert === "" ? from === to || document.execCommand("delete") : document.execCommand("insertText", false, insert);
+    } catch {
+      ok = false;
+    }
+    // Fallback: not on the browser's undo stack, but never loses the edit.
+    if (!ok) el.setRangeText(insert, from, to, "end");
+    el.setSelectionRange(selFrom, selTo);
+    this.emit();
+    this.selCbs.forEach((cb) => cb());
+  }
+
+  onSelectionChange(cb: () => void): () => void {
+    this.selCbs.add(cb);
+    return () => this.selCbs.delete(cb);
   }
 
   revealQuote(from: number, headEnd: number): void {
@@ -242,5 +284,6 @@ export class TextareaEditor implements NotesEditor {
     this.changeCbs.clear();
     this.focusCbs.clear();
     this.keyCbs.clear();
+    this.selCbs.clear();
   }
 }
