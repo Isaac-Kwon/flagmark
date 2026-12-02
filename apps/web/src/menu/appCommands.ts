@@ -10,7 +10,8 @@ import { doc } from "../app/state";
 import { t } from "../app/i18n";
 import { themeModeLabel } from "../app/ThemeToggle";
 import { UI_STYLES, currentUiStyle, setUiStyle, uiStyleLabel } from "../app/uiStyle";
-import { ISSUES_URL, openAbout } from "../about/About";
+import { openAbout } from "../about/About";
+import { bugReportUrl } from "../about/issueReport";
 import { openDebugInfo } from "../debug/DebugDialog";
 import { logConfig, startLogRecording, stopLogRecording } from "../debug/log";
 import { openGuide } from "../onboarding/Guide";
@@ -204,7 +205,7 @@ export function registerAppCommands(): void {
     id: "help.reportIssue",
     label: () => t("menu.reportIssue", "Report a problem…"),
     run: () => {
-      window.open(ISSUES_URL, "_blank", "noopener,noreferrer");
+      window.open(bugReportUrl(), "_blank", "noopener,noreferrer");
     },
   });
   registerMenuItems(MENU.help, ["help.reportIssue"], { group: "help", order: 13 });

@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.21.1",
+    "date": "2026-12-02",
+    "en": "Help ▸ Report a problem… now opens the GitHub bug report form with the environment already filled in (app type, versions, browser, OS, language, screen), so you only describe the problem. Nothing from your PDFs or notes is included, and you see everything before you submit. The form is in English and Korean.",
+    "ko": "도움말 ▸ 문제 신고…가 환경 정보(앱 종류, 버전, 브라우저, OS, 언어, 화면)를 채운 GitHub 버그 신고 양식을 엽니다. 문제만 적으면 됩니다. PDF나 노트 내용은 들어가지 않고, 제출하기 전에 모두 확인할 수 있습니다. 양식은 영어와 한국어로 되어 있습니다."
+  },
+  {
     "version": "0.21.0",
     "date": "2026-12-02",
     "en": "The debug log is now off by default. Start and stop it in Help ▸ Debug information… or with Help ▸ Record debug log, and choose how much it keeps: errors only, warnings and errors, info, or everything (verbose). Recording continues across reloads and in every window until you stop it, and the desktop app's own log follows the same setting.",
