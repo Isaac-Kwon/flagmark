@@ -291,3 +291,43 @@ test("no badge when the PDF matches the review", async ({ page }) => {
   await page.waitForTimeout(500);
   await expect(page.locator(".cm-quote-card-badge")).toHaveCount(0);
 });
+
+test("arrow up/down move one line at a time past quote cards (block widgets have no vertical margin)", async ({ page }) => {
+  await openFixture(page, "ko-xelatex.pdf");
+  // Comment lines start with inline code (hidden markers) and sit right next to the cards, like a real review.
+  const note = [
+    "line 1", "```", "alpha", "```", "`comment a`", "",
+    "line 2", "```", "bravo", "```", "`comment b`", "",
+    "line 3", "```", "charlie", "```", "`comment c`",
+  ].join("\n");
+  await page.locator("textarea.notes-editor").fill(note);
+  await enablePretty(page);
+  await expect(page.locator(".cm-quote-card")).toHaveCount(3);
+  await cm(page).focus();
+  await page.keyboard.press("Control+End");
+  const active = page.locator(".notes-cm .cm-activeLine");
+  await expect(active).toHaveText("`comment c`");
+  // Each card is skipped as one block; no text line next to it is.
+  const steps: [string, string][] = [
+    ["ArrowUp", ""],
+    ["ArrowUp", "`comment b`"],
+    ["ArrowUp", ""],
+    ["ArrowUp", "`comment a`"],
+    ["ArrowDown", ""],
+    ["ArrowDown", "`comment b`"],
+    ["ArrowDown", ""],
+    ["ArrowDown", "`comment c`"],
+  ];
+  for (const [key, want] of steps) {
+    await page.keyboard.press(key);
+    await expect(active).toHaveText(want);
+    await expect(page.locator(".cm-quote-card")).toHaveCount(3);
+  }
+  // Clicks below the cards land on the clicked line: the bottom of an inline-code chip under the 2nd / 3rd card.
+  for (const name of ["comment b", "comment c", "comment a"]) {
+    const chip = page.locator(".notes-cm .cm-md-code", { hasText: name });
+    const box = (await chip.boundingBox())!;
+    await chip.click({ position: { x: box.width / 2, y: box.height * 0.85 } });
+    await expect(active).toHaveText(`\`${name}\``);
+  }
+});

@@ -11,6 +11,17 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, t
   return e;
 }
 
+/**
+ * Outer box for a block widget whose vertical spacing comes from `cls` padding. CodeMirror measures a block
+ * widget's border box, so vertical margins on the widget root are not counted in its height map: positions below
+ * drift, and vertical cursor motion (which scans the height map to skip widgets) jumps over the lines next to it.
+ */
+export function blockGap(inner: HTMLElement, cls: string): HTMLElement {
+  const wrap = el("div", cls);
+  wrap.append(inner);
+  return wrap;
+}
+
 export interface CardBehavior {
   /** Card head clicked (the editor: recall in the PDF; the full view: go to the page and recall). */
   onHead(page: number, card: CardSpec): void;
@@ -84,6 +95,7 @@ export class CardWidget extends WidgetType {
     root.append(body);
     if (card.latex !== undefined) root.append(el("div", "cm-quote-card-latex", card.latex));
 
+    const wrap = blockGap(root, "cm-quote-card-wrap");
     if (behavior.editable) {
       // Clicking the quote itself opens the block for editing: caret on the first quote line.
       const edit = (e: MouseEvent) => {
@@ -91,7 +103,7 @@ export class CardWidget extends WidgetType {
         e.preventDefault();
         let pos: number;
         try {
-          pos = view.posAtDOM(root);
+          pos = view.posAtDOM(wrap);
         } catch {
           return;
         }
@@ -106,7 +118,7 @@ export class CardWidget extends WidgetType {
     } else {
       root.classList.add("cm-quote-card--view");
     }
-    return root;
+    return wrap;
   }
 
   ignoreEvent(): boolean {

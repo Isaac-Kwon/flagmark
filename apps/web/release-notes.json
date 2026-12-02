@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.11.4",
+    "date": "2026-12-02",
+    "en": "In the Formatted notes editor, the arrow keys no longer jump over several lines next to quote cards: ↑ and ↓ move one line at a time and skip each card as a whole. Clicks below a quote card also land on the line you clicked, instead of the line above it.",
+    "ko": "서식 보기 노트 편집기에서 화살표 키가 더 이상 인용 카드 근처의 여러 줄을 건너뛰지 않습니다. ↑와 ↓는 한 줄씩 움직이고 카드는 통째로 하나로 건너뜁니다. 인용 카드 아래 줄을 클릭해도 이제 윗줄이 아니라 클릭한 줄에 커서가 놓입니다."
+  },
+  {
     "version": "0.11.3",
     "date": "2026-12-02",
     "en": "Quoting text that runs over several lines of the PDF no longer breaks the quote where the PDF wrapped the line: the lines of a paragraph are joined with a space. Real breaks stay: a new paragraph, a heading, a list item or a displayed equation still starts on its own line. Card highlights in the PDF find these joined quotes too.",

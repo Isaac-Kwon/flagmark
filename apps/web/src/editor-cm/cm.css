@@ -47,8 +47,9 @@
 :is(.notes-cm, .fv-cm) .cm-md-olmark { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* Quote card (one widget per §4.3 quote block): header chips, then the quote on a subtle surface with an accent bar. */
+:is(.notes-cm, .fv-cm) .cm-quote-card-wrap { padding: var(--space-1) 0; }
 :is(.notes-cm, .fv-cm) .cm-quote-card {
-  margin: var(--space-1) var(--space-4); border: 1px solid var(--quote-card-border); border-left: 3px solid var(--quote-card-bar);
+  margin: 0 var(--space-4); border: 1px solid var(--quote-card-border); border-left: 3px solid var(--quote-card-bar);
   border-radius: var(--radius-md); background: var(--quote-card-bg); font-family: var(--font-ui); overflow: hidden;
   transition: box-shadow var(--dur-med) var(--ease);
 }
@@ -90,9 +91,10 @@
   border-radius: 2px;
 }
 .notes-cm .cm-ai-sug-del--active { background: color-mix(in srgb, var(--danger) 16%, transparent); }
+.notes-cm .cm-ai-sug-wrap { padding: var(--space-1) 0; }
 .notes-cm .cm-ai-sug {
   --sug-bar: var(--accent);
-  margin: var(--space-1) var(--space-4); border: 1px solid var(--border); border-left: 3px solid var(--sug-bar);
+  margin: 0 var(--space-4); border: 1px solid var(--border); border-left: 3px solid var(--sug-bar);
   border-radius: var(--radius-md); background: color-mix(in srgb, var(--sug-bar) 6%, var(--surface));
   font-family: var(--font-ui); transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }

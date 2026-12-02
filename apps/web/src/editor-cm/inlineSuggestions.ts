@@ -10,7 +10,7 @@ import { Prec, StateEffect, StateField, type ChangeDesc, type EditorState, type 
 import { Decoration, EditorView, WidgetType, keymap, type DecorationSet } from "@codemirror/view";
 import { t } from "../app/i18n";
 import type { InlineHandlers, InlineSuggestion } from "../ai/inline/model";
-import { el } from "./cards";
+import { blockGap, el } from "./cards";
 import { quoteCards } from "./livePreview";
 
 /** Per-editor context: the handlers of the latest list and the editor's composition flag. */
@@ -125,7 +125,7 @@ class SuggestionWidget extends WidgetType {
       view.focus();
     });
     root.append(text);
-    return root;
+    return blockGap(root, "cm-ai-sug-wrap");
   }
 
   ignoreEvent(): boolean {

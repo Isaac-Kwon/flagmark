@@ -12,7 +12,7 @@ import type { QuoteHead } from "@pdf-reviewer/core";
 import { t } from "../app/i18n";
 import { isQuoteUncertain } from "../recall/notesRecall";
 import { locatePage, type FullViewSection } from "../notes/fullViewSections";
-import { CardWidget, el, type CardBehavior } from "./cards";
+import { blockGap, CardWidget, el, type CardBehavior } from "./cards";
 import { TaskWidget } from "./taskWidget";
 import { computeFullViewPreview, type FullViewPreview } from "./fullViewPreview";
 import "./cm.css";
@@ -88,7 +88,7 @@ class PageHeadWidget extends WidgetType {
     root.addEventListener("mousedown", (e) => {
       if ((e.target as HTMLElement).closest("button")) e.preventDefault();
     });
-    return root;
+    return blockGap(root, "cm-fv-page-wrap");
   }
   ignoreEvent(): boolean {
     return true;

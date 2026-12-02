@@ -66,8 +66,9 @@
 .fv-cm .cm-quote-card--view .cm-quote-card-body, .fv-cm .cm-quote-card--view .cm-quote-card-latex { cursor: auto; }
 
 /* Page heading row (replaces the `---` + `[Np]` lines). */
+.fv-cm .cm-fv-page-wrap { padding: var(--space-4) 0 var(--space-1); }
 .fv-cm .cm-fv-page {
-  display: flex; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 var(--space-1); padding: 0 var(--space-2) 0 var(--space-4);
+  display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2) 0 var(--space-4);
   border-left: 3px solid transparent; font-family: var(--font-ui);
 }
 .fv-cm .cm-fv-page.is-current { border-left-color: var(--accent); background: var(--accent-soft); }
@@ -83,7 +84,9 @@
 .fv-cm .cm-fv-page-rule { flex: 1; height: 1px; background: var(--border); }
 .fv-cm .cm-fv-goto { flex: none; color: var(--text-muted); }
 .fv-cm .cm-fv-goto .icon { width: 14px; height: 14px; }
-.fv-cm .cm-fv-rule { height: 1px; margin: var(--space-5) var(--space-4) var(--space-2); background: var(--border-strong); }
+/* Padding, not margin: CodeMirror's height map only counts a block widget's border box (cards.ts blockGap). */
+.fv-cm .cm-fv-rule { padding: var(--space-5) var(--space-4) var(--space-2); }
+.fv-cm .cm-fv-rule::before { content: ""; display: block; height: 1px; background: var(--border-strong); }
 
 /* ---- Email mode: the email version (emailView.tsx EmailPane) ---- */
 .fv-email { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
