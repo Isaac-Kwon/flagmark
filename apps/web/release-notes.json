@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.18.1",
+    "date": "2026-12-02",
+    "en": "Help ▸ Report a problem… and a new link in About open the project's GitHub issue page, with forms for bug reports and feature requests. Issues are public, so leave out private PDFs, notes and API keys.",
+    "ko": "도움말 ▸ 문제 신고…와 정보 창의 새 링크로 GitHub 이슈 페이지를 엽니다. 버그 신고와 기능 요청 양식이 준비되어 있습니다. 이슈는 공개되므로 개인 PDF, 메모, API 키는 넣지 마세요."
+  },
+  {
     "version": "0.18.0",
     "date": "2026-12-02",
     "en": "Settings ▸ Advanced can now import settings: pick an exported JSON file and, after a confirmation, every setting and the AI providers are replaced by the ones in the file. Providers without a key in the file keep the key they already have. Export changes too: when an AI provider has an API key, an \"Include API keys\" box above the Export button chooses whether the keys go in (off by default), instead of a separate dialog. The desktop app says up front that keys are not included, and it now shows a single Save dialog instead of two.",

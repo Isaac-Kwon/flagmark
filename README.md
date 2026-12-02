@@ -6,6 +6,7 @@ PDF Reviewer lets you review any PDF in a browser. The PDF is on the left and a 
 
 - **Live app:** https://isaack.dev/pdf-reviewer/ (also https://isaac-kwon.github.io/pdf-reviewer/)
 - **Privacy:** There are no accounts and no app servers. Your PDFs and notes never leave your device. Optional AI features send only the text you choose, directly from your device to the AI provider you set up.
+- **Issues:** https://github.com/Isaac-Kwon/pdf-reviewer/issues
 - **License:** MIT
 
 ## What it does
@@ -70,6 +71,7 @@ What each element means:
 | Fenced block (```` ``` ````) | The quoted text from the PDF. |
 | Plain text after a quote | Your note about that quote. |
 | Plain text before the first quote | A page-level note about the whole page. |
+| Paragraph(s) between the header line and the first `---` | Optional overall comment about the whole PDF (not one page); left out when empty. Older app versions treat it as header text and ignore it on import. |
 | `## Export history` | Heading for the export log. Each line records a time, a person, and the PDF hash used at that time. Copy and Save both add an entry. |
 
 Notes are written in Markdown, and the file follows CommonMark/GFM rules. Each page note must be followed by one blank line before the next `---`. Without it, the last paragraph could become a heading.
@@ -81,6 +83,7 @@ If you are an LLM (or pasting this file into one), please read it this way:
 - The **quoted text is the primary reference**. `line N` is only a position hint within the page.
 - Each `[Np]` block is a note on the PDF's **physical page N**.
 - The header `sha256` identifies the PDF version that was reviewed. If you have a different version of the PDF, find quotes by their text rather than by line number.
+- Text between the header line and the first `---`, if any, is an overall comment about the whole PDF.
 - The export history at the end lists who exported the file and when.
 
 ## AI features (optional)
@@ -167,6 +170,13 @@ The PWA needs HTTPS or `localhost`. `file://` is not supported.
 ## UI languages
 
 English, Korean, Japanese, German, French, Italian, Spanish and Portuguese (`en`, `ko`, `ja`, `de`, `fr`, `it`, `es`, `pt`). The browser language is used by default, and English is used for unsupported languages. The output format is fixed and does not change with the UI language. These documents are written in English and Korean only.
+
+## Feedback and bug reports
+
+Report bugs and request features on [GitHub Issues](https://github.com/Isaac-Kwon/pdf-reviewer/issues/new/choose), which provides bug report and feature request forms. In the app, use **Help ▸ Report a problem…**.
+Include the web version and build from **Help ▸ About PDF Reviewer**.
+Issues are public. Do not attach private PDFs, review files, notes, or API keys or settings exports that contain keys. Describe the PDF, or share a public one that reproduces the problem.
+Korean is fine too.
 
 ## Repository layout
 

@@ -1,0 +1,71 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **GitHub issues are public. Please keep private content out of this report.**
+
+        - Do not attach PDFs, review files (.md), notes or screenshots that contain private or unpublished content.
+        - Do not paste API keys or settings exports that include keys.
+        - If a specific PDF triggers the bug, describe it (page count, made with LaTeX or Word, scanned, has line numbers, and so on), or share a public or minimal PDF that reproduces it.
+
+        Korean (한국어) is fine too.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem in a few sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a PDF
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: variant
+    attributes:
+      label: App variant
+      options:
+        - Web app in browser
+        - Installed web app (PWA)
+        - Desktop app (Windows)
+        - Desktop app (macOS)
+        - Desktop app (Linux)
+        - iPhone or iPad
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: 'Open Help > About PDF Reviewer and copy the "Version" and "Build" rows. For the desktop app, give both the web app version and the desktop app version.'
+      placeholder: "Version 0.18.0, Build ..."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and OS
+      placeholder: "Chrome 130 on Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Console errors or screenshots (optional)
+      description: Paste console errors (browser DevTools, F12) or add screenshots. Check them for private content first.

@@ -27,6 +27,8 @@ const NOTICES_URL = `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.txt`;
 
 const REPO_OWNER = "Isaac-Kwon";
 const REPO_NAME = "pdf-reviewer";
+/** GitHub issue chooser (bug report / feature request); used by the About dialog and Help > Report a problem. */
+export const ISSUES_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}/issues/new/choose`;
 const WEBSITE = "https://www.isaack.dev";
 // GitHub star button (ghbtns.com, allowed by frame-src in build/csp.ts). No count: its count request
 // (JSONP to api.github.com) is refused by GitHub, and leaving it out keeps the button to one request.
@@ -166,6 +168,11 @@ export function openAbout(): Promise<null | true> {
               </tbody>
             </table>
           </div>
+          <p>
+            <a class="about-link" href={ISSUES_URL} target="_blank" rel="noopener noreferrer" data-testid="about-report-issue">
+              {t("about.reportIssue", "Report a problem or request a feature on GitHub")}
+            </a>
+          </p>
           <p>
             <a class="about-link" href={NOTICES_URL} target="_blank" rel="noopener noreferrer">
               {t("about.notices", "Third-party notices (THIRD_PARTY_NOTICES.txt)")}
