@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.15.0",
+    "date": "2026-12-02",
+    "en": "New in Settings ▸ Advanced: Export settings saves every setting (appearance, editor, review tags, email format, AI providers and their task choices) as one JSON file. If any AI provider has an API key, you are asked first whether to include the keys; they would be written to the file as plain text. In the desktop app the keys stay in the system keychain and are never exported.",
+    "ko": "설정 ▸ 고급에 ‘설정 내보내기’가 생겼습니다. 모양, 편집기, 리뷰 태그, 이메일 형식, AI 제공자와 작업별 선택까지 모든 설정을 JSON 파일 하나로 저장합니다. API 키가 있는 AI 제공자가 있으면 키를 함께 넣을지 먼저 묻습니다(넣으면 파일에 평문으로 기록됩니다). 데스크톱 앱에서는 키가 시스템 키체인에 남고 내보내지지 않습니다."
+  },
+  {
     "version": "0.14.0",
     "date": "2026-12-02",
     "en": "The update window now lists the npm packages an update adds, updates or removes (including their dependencies), so you can review new third-party code before you install it. The desktop app shows the same list for its own update. You will see it from the update after this one: the window that shows an update is the one from the version you are running.",
