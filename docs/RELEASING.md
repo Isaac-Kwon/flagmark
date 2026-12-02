@@ -65,7 +65,7 @@ Neither creates a GitHub Release (Releases are only for the Electron shell, tag 
   `latex/reviewable/reviewable.sty`. Bump it (and the date), merge, then tag `sty-v<version>`; the tag
   deploys Pages (`pages.yml`), failing if it differs from the `.sty` version. Every Pages deploy (any push to
   `main`, `web-v*`, `sty-v*`) also builds `latex/reviewable/build-zip.mjs` into the artifact:
-  `/pdf-reviewer/latex/reviewable-<version>.zip`, `latest.zip` and `index.json`. Because Pages replaces the whole
+  `/latex/reviewable-<version>.zip`, `latest.zip` and `index.json`. Because Pages replaces the whole
   site, `scripts/pages-retain-latex.mjs` first downloads every archive listed in the live `latex/index.json`
   (SHA-256 verified) and re-publishes it, so old versions stay downloadable; `latest.zip` is always the highest
   version. Archives are reproducible, so republishing an unchanged version does not change it.
@@ -177,7 +177,7 @@ rules `web-v*` and `sty-v*` (otherwise tag-triggered deploys are rejected; the `
 - **reviewable.sty** (`sty-v<버전>`). 버전은 `latex/reviewable/reviewable.sty`의
   `ProvidesPackage{reviewable}[… v<버전> …]` 줄이다. 버전(과 날짜)을 올리고 병합한 뒤 `sty-v<버전>` 태그를
   붙이면 Pages가 배포되며(`pages.yml`), `.sty` 버전과 다르면 실패한다. 모든 Pages 배포(`main` push,
-  `web-v*`, `sty-v*`)는 `latex/reviewable/build-zip.mjs`로 산출물에 `/pdf-reviewer/latex/reviewable-<버전>.zip`,
+  `web-v*`, `sty-v*`)는 `latex/reviewable/build-zip.mjs`로 산출물에 `/latex/reviewable-<버전>.zip`,
   `latest.zip`, `index.json`을 넣는다. Pages는 사이트 전체를 교체하므로 `scripts/pages-retain-latex.mjs`가 먼저
   현재 사이트의 `latex/index.json`에 있는 모든 아카이브를 받아(SHA-256 확인) 다시 올려, 이전 버전도 계속
   내려받을 수 있다. `latest.zip`은 항상 가장 높은 버전이다. 아카이브는 재현 가능해서 같은 버전을 다시

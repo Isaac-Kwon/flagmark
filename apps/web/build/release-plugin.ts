@@ -70,7 +70,8 @@ export function gitCommit(env = process.env.GITHUB_SHA, cwd = process.cwd()): st
 export function releasedStamp(now = new Date(), env = process.env.RELEASE_DATE): string {
   return env?.trim() || `${now.toISOString().slice(0, 16)}Z`;
 }
-export const MIN_SHELL = 1;
+/** Shell API level a release needs: 5 = the shell serves web layers built for the site root ("/"). */
+export const MIN_SHELL = 5;
 const MAX_NOTES = 10;
 /** Never listed: the manifest itself, its signature, the retired C1 precache list, dotfiles, source maps. */
 const SKIP = new Set([RELEASE_MANIFEST, `${RELEASE_MANIFEST}.sig`, "precache-manifest.json"]);

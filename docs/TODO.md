@@ -44,7 +44,7 @@
 
 혼자 쓰는 동안은 main에 올리면 바로 배포하는 지금 방식으로 충분합니다. 다른 사용자가 생기면 다시 검토합니다.
 
-- [ ] 배포 전 승인 단계 (GitHub Environments의 Required reviewers) 또는 베타 경로(`/pdf-reviewer/next`)
+- [ ] 배포 전 승인 단계 (GitHub Environments의 Required reviewers) 또는 베타 경로(`/next`)
 - [ ] 검수 끝난 버전에 태그(`reviewed-x.y.z`)를 붙이고 compare 링크로 다음 검수 범위 보기
 - [ ] 배포마다 Actions Job Summary에 버전, 커밋, 테스트 결과, 스크린샷 요약
 - [ ] 배포 직후 실제 사이트 smoke test와 실패 알림

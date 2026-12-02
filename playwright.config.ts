@@ -9,12 +9,12 @@ export default defineConfig({
   // "github" turns failures into public check-run annotations (job logs need auth to read).
   reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: "http://localhost:4173/pdf-reviewer/",
+    baseURL: "http://localhost:4173/",
     trace: "retain-on-failure",
   },
   webServer: {
     command: "npm run build && npm run preview",
-    url: "http://localhost:4173/pdf-reviewer/",
+    url: "http://localhost:4173/",
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },

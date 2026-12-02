@@ -6,7 +6,7 @@
 //   dist/shell-packages.json        the same package list, uploaded as a Release asset (release-shell.yml) so
 //                                   older shells can show the package changes before updating
 //
-// Run `npm run build` (web, BASE_PATH=/pdf-reviewer/) first. Usage: node apps/electron/scripts/build.mjs
+// Run `npm run build` (web, BASE_PATH=/) first. Usage: node apps/electron/scripts/build.mjs
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -31,8 +31,8 @@ if (!existsSync(manifestPath)) fail(`${manifestPath} not found. Build the web ap
 const manifestBytes = readFileSync(manifestPath);
 const manifest = JSON.parse(manifestBytes.toString("utf8"));
 const index = readFileSync(join(webDist, "index.html"), "utf8");
-// The shell serves the web layer at app://pdf-reviewer/pdf-reviewer/ (permanent origin + path, §12.4).
-if (!index.includes('src="/pdf-reviewer/assets/')) fail("apps/web/dist was not built with BASE_PATH=/pdf-reviewer/");
+// The shell serves the web layer at app://pdf-reviewer/ (permanent origin, site-root base, §12.4).
+if (!index.includes('src="/assets/')) fail("apps/web/dist was not built with BASE_PATH=/");
 
 rmSync(out, { recursive: true, force: true });
 const webOut = join(out, "web");

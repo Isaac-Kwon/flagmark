@@ -11,7 +11,7 @@
 // Robust by design: an empty site / 404 (first deploy), a live C1 build (precache-manifest.json, no
 // release-manifest.json) and network errors never fail the deploy; they only reduce what is retained.
 //
-// Usage: node scripts/pages-retain.mjs --dist apps/web/dist --live https://<owner>.github.io/pdf-reviewer/
+// Usage: node scripts/pages-retain.mjs --dist apps/web/dist --live https://<site>/
 //        [--strict]  exit 1 when a listed file cannot be retained
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";

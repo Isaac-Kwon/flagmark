@@ -27,16 +27,16 @@ jobs:
       # The build also copies pdf.js into apps/web/public/pdfjs (gitignored) and writes dist/.
       - run: npm run build
         env:
-          BASE_PATH: /pdf-reviewer/
+          BASE_PATH: /
       # §12.3: an app-only change must not change vendor-* chunk or pdfjs/ hashes.
       - name: Hash stability check
         run: node scripts/check-hash-stability.mjs
         env:
-          BASE_PATH: /pdf-reviewer/
+          BASE_PATH: /
       - name: Install Playwright browsers
         # Retry once: apt mirrors / browser CDN downloads occasionally fail transiently.
         run: npx playwright install --with-deps chromium webkit || (sleep 20 && npx playwright install --with-deps chromium webkit)
-      # playwright.config.ts starts `npm run build && npm run preview` (port 4173, base /pdf-reviewer/).
+      # playwright.config.ts starts `npm run build && npm run preview` (port 4173, base /).
       - run: npm run e2e
         env:
           CI: "true"

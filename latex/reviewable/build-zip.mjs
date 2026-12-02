@@ -11,7 +11,7 @@
 // reviewable.sty, README.md and LICENSE.  The version comes from the
 // \ProvidesPackage line.  The archive is reproducible: entries are stored in
 // a fixed order with the package date as their time stamp.  A CI step
-// publishes the files to GitHub Pages under /pdf-reviewer/latex/.
+// publishes the files to GitHub Pages under /latex/.
 
 import fs from "node:fs";
 import path from "node:path";

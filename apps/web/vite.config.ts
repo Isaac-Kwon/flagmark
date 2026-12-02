@@ -17,7 +17,7 @@ const PDFJS_VERSION: string = JSON.parse(
   readFileSync(require.resolve("pdfjs-dist/package.json"), "utf8"),
 ).version;
 const APP_VERSION: string = JSON.parse(readFileSync(resolve(here, "package.json"), "utf8")).version;
-const BASE_PATH = process.env.BASE_PATH ?? "/pdf-reviewer/";
+const BASE_PATH = process.env.BASE_PATH ?? "/";
 // npm packages this release ships (transitive, from package-lock.json): compiled in for the running app and
 // written to release-manifest.json, so the update modal can list package changes between two releases.
 const APP_PACKAGES: string[] = webPackages();

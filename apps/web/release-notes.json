@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.25.2",
+    "date": "2026-12-02",
+    "en": "The app moved to https://flagmark.isaack.dev/ (the old isaack.dev/pdf-reviewer/ and github.io addresses redirect there) and now runs at the root of that site. Notes saved in the browser at the old address are not carried over to the new one. The desktop app needs shell 0.6.0 or later for this web version.",
+    "ko": "앱 주소가 https://flagmark.isaack.dev/ 로 옮겨졌고(예전 isaack.dev/pdf-reviewer/, github.io 주소는 이리로 넘어옵니다), 이제 그 사이트의 루트에서 실행됩니다. 예전 주소에서 브라우저에 저장된 메모는 새 주소로 옮겨지지 않습니다. 데스크톱 앱에서 이 웹 버전을 쓰려면 셸 0.6.0 이상이 필요합니다."
+  },
+  {
     "version": "0.25.1",
     "date": "2026-12-02",
     "en": "The overall comment pane follows the Markdown / Formatted switch like the page notes (bold, lists, headings and tags are shown formatted) and has its own formatting toolbar, which acts only on the overall comment.",

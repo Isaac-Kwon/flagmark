@@ -41,7 +41,7 @@ export function makeRelease(opts: { version: string; minShell?: number; broken?:
     .replace(/(<meta name="app-version" content=")[^"]*(")/, `$1${opts.version}$2`)
     .replace(/(<meta name="app-build" content=")[^"]*(")/, `$1${build}$2`);
   // A release that cannot boot: its entry script does not exist.
-  if (opts.broken) html = html.replace('src="/pdf-reviewer/assets/app-core.', 'src="/pdf-reviewer/assets/missing-app-core.');
+  if (opts.broken) html = html.replace('src="/assets/app-core.', 'src="/assets/missing-app-core.');
   const index = Buffer.from(html);
   const extra = Buffer.from(`// e2e extra file ${build}\n${"x".repeat(5000)}\n`);
   const extraPath = `assets/e2e-extra.${build}.js`;
@@ -97,7 +97,7 @@ export async function startHost(): Promise<Host> {
   };
   const server: Server = createServer((req, res) => {
     const u = new URL(req.url ?? "/", "http://x");
-    const rel = decodeURIComponent(u.pathname.replace(/^\/pdf-reviewer\//, ""));
+    const rel = decodeURIComponent(u.pathname.replace(/^\//, ""));
     const r = host.release;
     const send = (status: number, body?: Buffer | string) => {
       res.writeHead(status, { "content-type": "application/octet-stream" });
@@ -120,6 +120,6 @@ export async function startHost(): Promise<Host> {
     }
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-  host.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/pdf-reviewer/`;
+  host.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
   return host;
 }

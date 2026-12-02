@@ -2,14 +2,14 @@
 
 *[한국어 설명은 아래에 있습니다.](#한국어)*
 
-`reviewable.sty` makes a LaTeX PDF *reviewable* by [PDF Reviewer](https://isaack.dev/pdf-reviewer/):
+`reviewable.sty` makes a LaTeX PDF *reviewable* by [PDF Reviewer](https://flagmark.isaack.dev/):
 it embeds an invisible source map in the PDF, so that a quote taken from the PDF can be
 cited with its source range (`line 12 · src chapters/ch07.tex:140-147`) without a separate
 SyncTeX file. The package adds no visible output and does not change the layout (except for the
 review marks that `reviewable-merge --mark` inserts and the review comments that the option
 `comments` shows, both on request).
 
-- Download: <https://isaac-kwon.github.io/pdf-reviewer/latex/latest.zip>
+- Download: <https://flagmark.isaack.dev/latex/latest.zip>
   (versioned archives: `…/latex/reviewable-<version>.zip`)
 - License: MIT (see `LICENSE`)
 
@@ -311,13 +311,13 @@ repository root; (h) builds `packages/merge` when its `dist/` is missing.
 
 ## 한국어
 
-`reviewable.sty`는 LaTeX로 만든 PDF를 [PDF Reviewer](https://isaack.dev/pdf-reviewer/)에서
+`reviewable.sty`는 LaTeX로 만든 PDF를 [PDF Reviewer](https://flagmark.isaack.dev/)에서
 "리뷰 가능한 PDF"로 만들어 줍니다. PDF 안에 보이지 않는 원본 위치 지도를 넣어, PDF에서 긁어 온
 인용문에 synctex 파일 없이도 원본 범위(`line 12 · src chapters/ch07.tex:140-147`)를 붙일 수
 있게 합니다. 보이는 출력은 하나도 더하지 않고 레이아웃도 바꾸지 않습니다(`reviewable-merge --mark`로
 요청해 넣은 리뷰 표식과 `comments` 옵션으로 요청해 보이게 한 리뷰 코멘트는 예외).
 
-- 내려받기: <https://isaac-kwon.github.io/pdf-reviewer/latex/latest.zip>
+- 내려받기: <https://flagmark.isaack.dev/latex/latest.zip>
   (버전별: `…/latex/reviewable-<버전>.zip`)
 - 라이선스: MIT (`LICENSE` 참고)
 

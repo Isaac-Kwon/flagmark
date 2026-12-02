@@ -30,7 +30,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Live site used to carry over the previous release's files (the custom domain redirects from here).
+  # Live site used to carry over the previous release's files. The github.io project URL redirects to the
+  # repo's custom domain (https://flagmark.isaack.dev/), so it keeps working whatever that domain is.
   PAGES_URL: https://isaac-kwon.github.io/pdf-reviewer/
 
 jobs:
@@ -61,7 +62,7 @@ jobs:
           fi
       - run: npm run build
         env:
-          BASE_PATH: /pdf-reviewer/
+          BASE_PATH: /
           # Optional ed25519 key (PEM or base64 PKCS#8 DER): writes release-manifest.json.sig (§12.3).
           WEB_SIGNING_KEY: ${{ secrets.WEB_SIGNING_KEY }}
       # Keep the files of the release that is live right now (never fails the deploy; see the script).
@@ -69,9 +70,8 @@ jobs:
       # LaTeX add-on archives: the sty version in the repo plus the ones already published.
       - run: node latex/reviewable/build-zip.mjs --out apps/web/dist/latex
       - run: node scripts/pages-retain-latex.mjs --dist apps/web/dist --live "$PAGES_URL"
-      # Served at https://<owner>.github.io/pdf-reviewer/ (and the owner's custom domain); the repo
-      # itself needs no CNAME. .nojekyll comes from apps/web/public.
-      # The artifact root is dist/, which is published under the repo's /pdf-reviewer/ path.
+      # Served at the root of the repo's custom domain, https://flagmark.isaack.dev/ (set in the repo's Pages
+      # settings; an Actions deploy needs no CNAME file). .nojekyll comes from apps/web/public.
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/dist

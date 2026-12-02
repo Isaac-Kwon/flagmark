@@ -2,7 +2,7 @@
 // UI style x theme x accent x contrast combination. Text pairs need >= 4.5:1, UI pairs (focus ring, field outline) >= 3:1.
 // Usage: npm run build && npm run preview   (then, in another shell)   node scripts/check-contrast.mjs
 import { chromium } from "@playwright/test";
-const BASE = "http://localhost:4173/pdf-reviewer/";
+const BASE = "http://localhost:4173/";
 const TEXT = [
   ["--text", "--surface"], ["--text", "--surface-2"], ["--text", "--bg"], ["--text-muted", "--surface"], ["--text-muted", "--surface-2"],
   ["--toolbar-fg", "--toolbar-bg"], ["--toolbar-fg-muted", "--toolbar-bg"], ["--toolbar-fg", "--toolbar-field-bg"], ["--toolbar-fg-muted", "--toolbar-field-bg"],

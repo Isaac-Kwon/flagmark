@@ -12,7 +12,7 @@
 const ASSETS = "pdf-reviewer-assets";
 const DB_NAME = "pdf-reviewer-app";
 const DB_VERSION = 1;
-const SCOPE = self.registration.scope; // e.g. https://host/pdf-reviewer/
+const SCOPE = self.registration.scope; // e.g. https://host/ (the base path)
 const SCOPE_PATH = new URL(SCOPE).pathname;
 const BLOB_PREFIX = SCOPE + "__blob/";
 const MANIFEST = "release-manifest.json";

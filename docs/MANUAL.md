@@ -10,7 +10,7 @@ Status: **design only, nothing implemented** (web 0.25.1). Owner decisions of 20
 
 Users can learn the app in two ways that share one source of truth:
 
-- **A. Manual subpage**: static pages at `/pdf-reviewer/manual/<lang>/`, in every UI language, available
+- **A. Manual subpage**: static pages at `/manual/<lang>/`, in every UI language, available
   offline. You can read them, search them with the browser, link to them and print them. They are the
   reference: every feature, setting and shortcut, plus the LaTeX add-on.
 - **B. In-app tutorial (trial)**: a guided tour inside the real app on a bundled sample PDF. The user really
@@ -232,7 +232,7 @@ into all 9 UI languages (`npm run i18n:check`). The review output stays untransl
 - E2E (Playwright, desktop + mobile viewport):
   - run the full core path on the sample PDF; the copied output matches a snapshot;
   - the IndexedDB, Recent list and OPFS are untouched after the run;
-  - with the SW active, `/pdf-reviewer/manual/<lang>/` is served as the manual, not the app;
+  - with the SW active, `/manual/<lang>/` is served as the manual, not the app;
   - the manual of the UI language opens **offline** (context set offline after precache).
   Before running: `npm run build`, and test on :4174 because :4173 may be another session's preview.
 - Manual build in CI: fails on broken internal links, missing images, or a language over budget.
@@ -251,7 +251,7 @@ into all 9 UI languages (`npm run i18n:check`). The review output stays untransl
 ### 6. Decisions (owner, 2026-12-02)
 
 1. Manual languages: **all UI languages**.
-2. Path: `/pdf-reviewer/manual/` (no objection to the proposal).
+2. Path: `/manual/` (no objection to the proposal).
 3. LaTeX add-on: **included** in the manual, as its own chapter.
 4. iPhone/iPad Safari tab: **deferred**. The install gate stays as it is.
 5. Tutorial notes: **discarded**. Copy / Save is the way to keep them.
@@ -270,7 +270,7 @@ need CJK fonts in the TeX build.
 `apps/web/src/manual/topics.ts`에 등록하고, 앱은 `manualUrl(topicId, lang)`으로만 매뉴얼 주소를 만든다.
 모든 언어에서 깨진 링크가 없는지 단위 테스트가 확인한다.
 
-**A. 매뉴얼 하위 페이지** (`/pdf-reviewer/manual/<lang>/`)
+**A. 매뉴얼 하위 페이지** (`/manual/<lang>/`)
 - 원본은 `apps/web/manual/<lang>/*.md`. Vite 플러그인이 빌드 때 JS 없는 정적 HTML과 CSS 하나로 만든다.
   CSS는 `tokens.css`를 재사용해 테마가 앱과 같다.
 - **언어: UI 언어 9개 전부.** en이 원본이다. 번역본은 어느 en 원본에서 번역했는지 해시를 기록한다.

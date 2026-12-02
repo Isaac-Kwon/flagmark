@@ -99,11 +99,11 @@ async function fakeRelease(
 /** Serve `r` as the live release. `fail` makes those paths fail like a dropped connection. */
 async function serveRelease(context: BrowserContext, r: FakeRelease, fail: Set<string> = new Set()) {
   await context.unrouteAll({ behavior: "ignoreErrors" });
-  await context.route(/\/pdf-reviewer\/release-manifest\.json(\?|$)/, (route) =>
+  await context.route(/\/release-manifest\.json(\?|$)/, (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify(r.next) }),
   );
-  await context.route(/\/pdf-reviewer\/[^?]+\?pr-dl=/, (route) => {
-    const path = decodeURIComponent(new URL(route.request().url()).pathname.replace(/^\/pdf-reviewer\//, ""));
+  await context.route(/\/[^?]+\?pr-dl=/, (route) => {
+    const path = decodeURIComponent(new URL(route.request().url()).pathname.replace(/^\//, ""));
     const body = r.bodies.get(path);
     if (!body) return route.fallback();
     if (fail.has(path)) return route.abort("internetdisconnected");
@@ -202,7 +202,7 @@ async function cachedBlobs(page: Page): Promise<Set<string>> {
  * after a deploy. Requests the worker itself makes to the network are routed too (Chromium). */
 async function serveNetworkIndex(context: BrowserContext, r: FakeRelease) {
   await context.route(
-    (url) => url.pathname === "/pdf-reviewer/" || url.pathname === "/pdf-reviewer/index.html",
+    (url) => url.pathname === "/" || url.pathname === "/index.html",
     (route) => route.fulfill({ contentType: "text/html", body: r.bodies.get("index.html")! }),
   );
 }
@@ -227,7 +227,7 @@ test.describe("PWA update (C2)", () => {
     const caches = await page.evaluate(async (base) => {
       const c = await self.caches.open("pdf-reviewer-assets");
       return { names: await self.caches.keys(), keys: (await c.keys()).map((r) => r.url.slice(location.origin.length + base.length)) };
-    }, "/pdf-reviewer/");
+    }, "/");
     expect(caches.names).toEqual(["pdf-reviewer-assets"]);
     expect(caches.keys.every((k) => /^__blob\/[0-9a-f]{64}$/.test(k))).toBe(true);
     expect(new Set(caches.keys).size).toBe(new Set(m.files.map((f) => f.sha256)).size);
@@ -401,7 +401,7 @@ test.describe("PWA update (C2)", () => {
     });
     await modal.getByTestId("update-start").click();
     await expect(modal.getByTestId("update-apply")).toBeVisible({ timeout: 30_000 });
-    expect(downloads).toEqual([`/pdf-reviewer/${extra}`]);
+    expect(downloads).toEqual([`/${extra}`]);
   });
 
   test("reload switches the whole session (main + detached window) and leaves other sessions alone", async ({ page, context, request, browserName }) => {

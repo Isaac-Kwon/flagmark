@@ -9,7 +9,7 @@ The desktop app is a thin **shell** (this folder) around the **same web app** th
 
 | Line | Tag | What | Updated from |
 |---|---|---|---|
-| Web layer | `web-v1.5.0` | static web files + `release-manifest.json` (+ `.sig`) | the PWA host (`WEB_UPDATE_URL`, default `https://isaac-kwon.github.io/pdf-reviewer/`) |
+| Web layer | `web-v1.5.0` | static web files + `release-manifest.json` (+ `.sig`) | the PWA host (`WEB_UPDATE_URL`, default `https://flagmark.isaack.dev/`) |
 | Shell | `v1.2.0` | installers (with an embedded web layer) | GitHub Releases of this repository (electron-updater) |
 
 ### Architecture
@@ -26,7 +26,7 @@ src/keys.ts          trusted web-signing public keys
 scripts/build.mjs    bundles main/preload (rolldown) + copies apps/web/dist into dist/web (embedded layer)
 ```
 
-- **Permanent origin.** Windows load `app://pdf-reviewer/pdf-reviewer/`. The scheme is registered privileged
+- **Permanent origin.** Windows load `app://pdf-reviewer/`. The scheme is registered privileged
   (standard, secure, fetch, CORS, stream) before `ready`; `protocol.handle` maps a request path to the served
   layer's `path → sha256 → file`. Navigation requests (the base, `?pane=…`, `?open=…`, extensionless paths) get
   `index.html`. `file://` is never used. **Never change the scheme, host or base path**: IndexedDB (the notes)
@@ -114,7 +114,7 @@ Rotation (both keys are accepted during a transition):
 ### Building locally
 
 ```sh
-npm run build                       # web app (BASE_PATH=/pdf-reviewer/) -> apps/web/dist
+npm run build                       # web app (BASE_PATH=/) -> apps/web/dist
 npm run build:electron              # -> apps/electron/dist (main.js, preload.js, web/)
 npx electron apps/electron          # run unpackaged (userData of the unpackaged app)
 npm run e2e:electron                # Playwright Electron tests (e2e-electron/)
@@ -135,12 +135,12 @@ A packaged app ignores all of them (except `PDF_REVIEWER_WEB_UPDATE_URL`, which 
 
 | 계열 | 태그 | 내용 | 업데이트 출처 |
 |---|---|---|---|
-| 웹 층 | `web-v1.5.0` | 웹 정적 파일 + `release-manifest.json`(+ `.sig`) | PWA 배포 호스트(`WEB_UPDATE_URL`, 기본 `https://isaac-kwon.github.io/pdf-reviewer/`) |
+| 웹 층 | `web-v1.5.0` | 웹 정적 파일 + `release-manifest.json`(+ `.sig`) | PWA 배포 호스트(`WEB_UPDATE_URL`, 기본 `https://flagmark.isaack.dev/`) |
 | 셸 | `v1.2.0` | 설치본(내장 웹 층 포함) | 이 저장소의 GitHub Releases(electron-updater) |
 
 ### 구조
 
-- **영구 origin.** 창은 `app://pdf-reviewer/pdf-reviewer/`를 엽니다. 스킴은 `ready` 전에 privileged(standard,
+- **영구 origin.** 창은 `app://pdf-reviewer/`를 엽니다. 스킴은 `ready` 전에 privileged(standard,
   secure, fetch, CORS, stream)로 등록하고, `protocol.handle`이 요청 경로를 활성 웹 층의 `path → sha256 → 파일`로
   매핑합니다. 내비게이션 요청(기본 경로, `?pane=…`, `?open=…`, 확장자 없는 경로)은 `index.html`을 받습니다.
   `file://`은 쓰지 않습니다. **스킴, 호스트, 기본 경로를 절대 바꾸지 마세요.** 메모(IndexedDB)가 origin에
@@ -217,7 +217,7 @@ A packaged app ignores all of them (except `PDF_REVIEWER_WEB_UPDATE_URL`, which 
 ### 로컬 빌드
 
 ```sh
-npm run build                       # 웹 앱(BASE_PATH=/pdf-reviewer/) -> apps/web/dist
+npm run build                       # 웹 앱(BASE_PATH=/) -> apps/web/dist
 npm run build:electron              # -> apps/electron/dist (main.js, preload.js, web/)
 npx electron apps/electron          # 패키징 없이 실행
 npm run e2e:electron                # Playwright Electron 테스트(e2e-electron/)

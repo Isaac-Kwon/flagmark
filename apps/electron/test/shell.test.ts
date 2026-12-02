@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { isSafeRelPath, parseReleaseManifest, verifyManifestSignature } from "../src/manifestCheck";
-import { normalizeRelPath, resolveRequest } from "../src/routing";
+import { appPath, normalizeRelPath, resolveRequest } from "../src/routing";
 import { WebStore, isNewer, type VersionRecord } from "../src/webStore";
 
 const sha = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");
@@ -105,17 +105,32 @@ describe("app:// routing", () => {
       const x = resolveRequest(s, method, url, dest);
       return x.file ? `${x.status}:${x.file.path}${x.navigation ? ":nav" : ""}` : `${x.status}${x.location ? `>${x.location}` : ""}`;
     };
-    expect(r("app://pdf-reviewer/pdf-reviewer/")).toBe("200:index.html:nav");
-    expect(r("app://pdf-reviewer/pdf-reviewer/?pane=notes&session=x")).toBe("200:index.html:nav");
-    expect(r("app://pdf-reviewer/pdf-reviewer/some/route")).toBe("200:index.html:nav");
-    expect(r("app://pdf-reviewer/pdf-reviewer/assets/app.js")).toBe("200:assets/app.js");
-    expect(r("app://pdf-reviewer/pdf-reviewer/THIRD_PARTY_NOTICES.txt", "document")).toBe("200:THIRD_PARTY_NOTICES.txt");
-    expect(r("app://pdf-reviewer/pdf-reviewer/assets/missing.js")).toBe("404");
-    expect(r("app://pdf-reviewer/pdf-reviewer")).toBe("301>app://pdf-reviewer/pdf-reviewer/");
+    expect(r("app://pdf-reviewer/")).toBe("200:index.html:nav");
+    expect(r("app://pdf-reviewer")).toBe("200:index.html:nav");
+    expect(r("app://pdf-reviewer/?pane=notes&session=x")).toBe("200:index.html:nav");
+    expect(r("app://pdf-reviewer/some/route")).toBe("200:index.html:nav");
+    expect(r("app://pdf-reviewer/assets/app.js")).toBe("200:assets/app.js");
+    expect(r("app://pdf-reviewer/THIRD_PARTY_NOTICES.txt", "document")).toBe("200:THIRD_PARTY_NOTICES.txt");
+    expect(r("app://pdf-reviewer/assets/missing.js")).toBe("404");
     expect(r("app://pdf-reviewer/other/index.html")).toBe("404");
-    expect(r("app://evil/pdf-reviewer/index.html")).toBe("404");
+    expect(r("app://evil/index.html")).toBe("404");
+    expect(r("app://pdf-reviewer/a%2f..%2fb.js")).toBe("400");
+    expect(r("app://pdf-reviewer/assets/app.js", null, "POST")).toBe("405");
+  });
+
+  it("serves a layer built for the legacy /pdf-reviewer/ base from the same files", () => {
+    const s = storeWith(["index.html", "assets/app.js"]);
+    const r = (url: string) => {
+      const x = resolveRequest(s, "GET", url, null);
+      return x.file ? `${x.status}:${x.file.path}${x.navigation ? ":nav" : ""}` : `${x.status}`;
+    };
+    expect(r("app://pdf-reviewer/pdf-reviewer/")).toBe("200:index.html:nav");
+    expect(r("app://pdf-reviewer/pdf-reviewer")).toBe("200:index.html:nav");
+    expect(r("app://pdf-reviewer/pdf-reviewer/?pane=notes&session=x")).toBe("200:index.html:nav");
+    expect(r("app://pdf-reviewer/pdf-reviewer/assets/app.js")).toBe("200:assets/app.js");
     expect(r("app://pdf-reviewer/pdf-reviewer/a%2f..%2fb.js")).toBe("400");
-    expect(r("app://pdf-reviewer/pdf-reviewer/assets/app.js", null, "POST")).toBe("405");
+    expect(appPath("/pdf-reviewer/assets/app.js")).toBe("assets/app.js");
+    expect(appPath("/pdf-reviewerx/app.js")).toBe("pdf-reviewerx/app.js");
   });
 });
 

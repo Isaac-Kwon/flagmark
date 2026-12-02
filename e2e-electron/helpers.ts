@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const ELECTRON = require("electron") as unknown as string;
 export const APP_DIR = resolve(import.meta.dirname, "../apps/electron");
 export const FIX = (name: string) => resolve(import.meta.dirname, "../fixtures", name);
-export const APP_URL = "app://pdf-reviewer/pdf-reviewer/";
+export const APP_URL = "app://pdf-reviewer/";
 
 export function newProfile(): string {
   return mkdtempSync(join(tmpdir(), "pdf-reviewer-e2e-"));

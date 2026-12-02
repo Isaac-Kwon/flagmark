@@ -1,17 +1,17 @@
 // Multi-window protocol for pane detachment (§5, §11 C1-5, §12.1). DOM-free so it can be unit tested.
 //
 // ROLES (decided once from the URL at load, see parseRole):
-//   main      /pdf-reviewer/                       owns the document state and persistence (IndexedDB,
+//   main      /                                    owns the document state and persistence (IndexedDB,
 //                                                  Web Lock). Exactly one per session.
-//   detached  /pdf-reviewer/?pane=notes|pdf&session=<sessionId>
+//   detached  /?pane=notes|pdf&session=<sessionId>
 //                                                  shows one pane; keeps a MIRROR of the state, edits it
 //                                                  locally (so typing/IME never wait for a round trip) and
 //                                                  forwards every change to main. Never persists.
-//   viewer    /pdf-reviewer/?view=full&session=<sessionId>
+//   viewer    /?view=full&session=<sessionId>
 //                                                  the full view (§8) in its own window: a READ-ONLY mirror of
 //                                                  notes / history / current page. Never edits or persists;
 //                                                  its only requests are view-goto (and recall).
-//   incoming  /pdf-reviewer/?open=<nonce>          a new document window (another PDF, §5 "PDF 여러 개");
+//   incoming  /?open=<nonce>                       a new document window (another PDF, §5 "PDF 여러 개");
 //                                                  becomes a main window with its own session after it
 //                                                  received the File from its opener.
 //

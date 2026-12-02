@@ -4,7 +4,7 @@
 
 PDF Reviewer는 브라우저에서 PDF를 검토하는 도구입니다. 왼쪽에 PDF, 오른쪽에 페이지별 Markdown 메모를 두고, PDF에서 텍스트를 드래그해 선택하면 줄 번호와 함께 메모에 인용으로 들어갑니다. 완성된 결과는 사람도 LLM도 그대로 읽을 수 있는 Markdown 파일 하나입니다.
 
-- **온라인 앱:** https://isaack.dev/pdf-reviewer/ (https://isaac-kwon.github.io/pdf-reviewer/ 에서도 열 수 있습니다)
+- **온라인 앱:** https://flagmark.isaack.dev/ (예전 주소 isaack.dev/pdf-reviewer/, isaac-kwon.github.io/pdf-reviewer/ 는 이 주소로 넘어갑니다)
 - **개인정보:** 계정도, 앱 서버도 없습니다. PDF와 메모는 사용자의 기기 밖으로 나가지 않습니다. 선택 기능인 AI를 쓰면, 고른 텍스트만 이 기기에서 사용자가 설정한 AI 제공자에게 직접 전송됩니다.
 - **이슈:** https://github.com/Isaac-Kwon/pdf-reviewer/issues
 - **라이선스:** MIT
@@ -105,7 +105,7 @@ LLM이 이 파일을 읽거나 이 파일을 채팅에 붙여 넣는 경우 다�
 
 키: 브라우저에서는 `localStorage`에 저장되며, 같은 도메인의 다른 앱도 읽을 수 있습니다. 사용 한도를 설정한 키를 쓰세요. 데스크톱 앱에서는 OS 키체인으로 암호화됩니다.
 
-웹 앱에서 로컬 서버를 쓰려면 서버가 이 사이트의 origin을 허용해야 합니다. Ollama는 `OLLAMA_ORIGINS=https://isaack.dev`, LocalAI는 `CORS=true`와 `CORS_ALLOW_ORIGINS=https://isaack.dev`를 설정합니다. 평문 `http`로는 `http://localhost`와 `127.0.0.1`만 연결됩니다. 데스크톱 앱에는 이런 제약이 없습니다.
+웹 앱에서 로컬 서버를 쓰려면 서버가 이 사이트의 origin을 허용해야 합니다. Ollama는 `OLLAMA_ORIGINS=https://flagmark.isaack.dev`, LocalAI는 `CORS=true`와 `CORS_ALLOW_ORIGINS=https://flagmark.isaack.dev`를 설정합니다. 평문 `http`로는 `http://localhost`와 `127.0.0.1`만 연결됩니다. 데스크톱 앱에는 이런 제약이 없습니다.
 
 Ollama는 기본 문맥 길이가 짧아서, 긴 문서는 여러 번의 요청으로 나눠 보냅니다(설정 ▸ AI ▸ 요청당 최대 글자 수).
 
@@ -145,10 +145,10 @@ PDF 보관 방식 설정:
 
 ## 같은 도메인의 앱은 격리되지 않습니다
 
-GitHub Pages에서는 같은 계정의 다른 프로젝트들이 같은 origin(`<owner>.github.io`)을 공유합니다. 경로는 다르지만 **저장소는 경로 단위로 나뉘지 않습니다.** Cache Storage, IndexedDB, localStorage, BroadcastChannel, Web Locks가 모두 origin 단위로 공유됩니다.
+온라인 앱은 전용 호스트를 씁니다. 이 절은 빌드를 GitHub Pages 프로젝트 경로(`<owner>.github.io/<repo>/`, `BASE_PATH=/<repo>/`로 빌드)에 올릴 때 해당합니다. 같은 계정의 다른 프로젝트들이 같은 origin(`<owner>.github.io`)을 공유합니다. 경로는 다르지만 **저장소는 경로 단위로 나뉘지 않습니다.** Cache Storage, IndexedDB, localStorage, BroadcastChannel, Web Locks가 모두 origin 단위로 공유됩니다.
 
 - 같은 `github.io` 도메인의 다른 앱은 이 앱의 저장소를 보거나 건드릴 수 있습니다. 이 앱은 `pdf-reviewer…` 접두어를 붙인 이름만 쓰고, 다른 데이터는 정리하지 않습니다.
-- 다른 앱이 루트(`/`) 범위로 service worker를 등록하면, `/pdf-reviewer/` 요청에 그 앱의 `index.html`이 응답할 수 있습니다. 서비스 워커가 있는 사용자 사이트(`<owner>.github.io`)를 운영한다면 범위를 확인하세요.
+- 다른 앱이 루트(`/`) 범위로 service worker를 등록하면, `/<repo>/` 요청에 그 앱의 `index.html`이 응답할 수 있습니다. 서비스 워커가 있는 사용자 사이트(`<owner>.github.io`)를 운영한다면 범위를 확인하세요.
 - 같은 도메인의 다른 앱에서 사이트 데이터를 지우면 이 앱의 메모도 지워집니다.
 
 ## 알려진 한계
@@ -197,7 +197,7 @@ Node.js가 필요합니다.
 
 ```sh
 npm install
-npm run dev      # http://localhost:5173/pdf-reviewer/
+npm run dev      # http://localhost:5173/
 npm test         # 단위 테스트
 npm run e2e      # 엔드투엔드 테스트 (Playwright)
 npm run build    # 프로덕션 빌드
@@ -207,7 +207,7 @@ npm run build    # 프로덕션 빌드
 
 제공 중입니다. `reviewable.sty`는 LaTeX로 빌드한 PDF에 위치 정보를 넣고, `reviewable-merge`는 리뷰 코멘트를 `.tex` 소스에 병합합니다.
 
-- **reviewable.sty:** [latest.zip](https://isaac-kwon.github.io/pdf-reviewer/latex/latest.zip)을 내려받으세요. 버전별 `reviewable-<version>.zip`과 목록 [index.json](https://isaac-kwon.github.io/pdf-reviewer/latex/index.json)도 같은 위치(https://isaack.dev/pdf-reviewer/latex/)에 있습니다. `latex/reviewable/README.md`를 보세요.
+- **reviewable.sty:** [latest.zip](https://flagmark.isaack.dev/latex/latest.zip)을 내려받으세요. 버전별 `reviewable-<version>.zip`과 목록 [index.json](https://flagmark.isaack.dev/latex/index.json)도 같은 위치(https://flagmark.isaack.dev/latex/)에 있습니다. `latex/reviewable/README.md`를 보세요.
 - **reviewable-merge:** `npm install -g reviewable-merge` (또는 `npx reviewable-merge`).
 
 ## 계획

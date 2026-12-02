@@ -10,7 +10,7 @@
 // `latest.zip` is the archive of the highest version (semver), which may be a retained one: publishing an
 // older sty tag never moves latest backwards. Network problems never fail the deploy (unless --strict).
 //
-// Usage: node scripts/pages-retain-latex.mjs --dist apps/web/dist --live https://<owner>.github.io/pdf-reviewer/ [--strict]
+// Usage: node scripts/pages-retain-latex.mjs --dist apps/web/dist --live https://<site>/ [--strict]
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

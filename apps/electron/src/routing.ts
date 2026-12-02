@@ -1,5 +1,5 @@
 // Request routing of the app:// protocol (pure; unit-tested in apps/electron/test). See protocol.ts.
-import { APP_HOST, APP_SCHEME, APP_URL, BASE_PATH } from "./constants";
+import { APP_HOST, APP_SCHEME, BASE_PATH, LEGACY_BASE_PATH } from "./constants";
 import type { ResolvedFile, WebStore } from "./webStore";
 
 const MIME: Record<string, string> = {
@@ -29,6 +29,18 @@ const MIME: Record<string, string> = {
 export function mimeType(path: string): string {
   const ext = /\.([0-9a-z]+)$/i.exec(path)?.[1]?.toLowerCase() ?? "";
   return MIME[ext] ?? "application/octet-stream";
+}
+
+/**
+ * The part of an app:// pathname after BASE_PATH, or null when it is outside the app. A layer built for
+ * LEGACY_BASE_PATH asks for `/pdf-reviewer/<path>`: that prefix is dropped, so both kinds of build are served
+ * from the same layer files.
+ */
+export function appPath(pathname: string): string | null {
+  // "" is the bare origin as Node's URL parses it (Chromium's standard scheme gives "/").
+  if (pathname === "" || pathname === LEGACY_BASE_PATH.slice(0, -1)) return "";
+  if (pathname.startsWith(LEGACY_BASE_PATH)) return pathname.slice(LEGACY_BASE_PATH.length);
+  return pathname.startsWith(BASE_PATH) ? pathname.slice(BASE_PATH.length) : null;
 }
 
 /**
@@ -79,9 +91,9 @@ export function resolveRequest(store: WebStore, method: string, urlStr: string, 
   }
   if (url.protocol !== `${APP_SCHEME}:` || url.host !== APP_HOST) return { status: 404 };
   if (method !== "GET" && method !== "HEAD") return { status: 405 };
-  if (url.pathname === BASE_PATH.slice(0, -1)) return { status: 301, location: `${APP_URL}${url.search}` };
-  if (!url.pathname.startsWith(BASE_PATH)) return { status: 404 };
-  const rel = normalizeRelPath(url.pathname.slice(BASE_PATH.length));
+  const path = appPath(url.pathname);
+  if (path === null) return { status: 404 };
+  const rel = normalizeRelPath(path);
   if (rel === null) return { status: 400 };
   const last = rel.split("/").pop() ?? "";
   const navigation = rel === "" || rel.endsWith("/") || dest === "document" || dest === "iframe" || !last.includes(".");

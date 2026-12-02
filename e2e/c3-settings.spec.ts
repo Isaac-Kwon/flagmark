@@ -340,13 +340,13 @@ test.describe("#pdf= links", () => {
 
   test("asks for confirmation with the host, then opens the PDF and clears the fragment", async ({ page }) => {
     const body = readFileSync(FIX(PDF));
-    await page.route("**/pdf-reviewer/__linked/doc.pdf", (r) =>
+    await page.route("**/__linked/doc.pdf", (r) =>
       r.fulfill({ status: 200, contentType: "application/pdf", body, headers: { "access-control-allow-origin": "*" } }),
     );
-    await page.goto("./#pdf=" + encodeURIComponent("http://localhost:4173/pdf-reviewer/__linked/doc.pdf"));
+    await page.goto("./#pdf=" + encodeURIComponent("http://localhost:4173/__linked/doc.pdf"));
     const dlg = page.getByRole("dialog", { name: "Open a PDF from a link" });
     await expect(dlg).toContainText("localhost:4173");
-    await expect(page.getByTestId("link-url")).toContainText("/pdf-reviewer/__linked/doc.pdf");
+    await expect(page.getByTestId("link-url")).toContainText("/__linked/doc.pdf");
     expect(page.url()).not.toContain("#pdf=");
     await dlg.getByRole("button", { name: "Open" }).click();
     await expect(page.locator("textarea.notes-editor")).toBeVisible({ timeout: 20_000 });
@@ -357,11 +357,11 @@ test.describe("#pdf= links", () => {
   test("cancel does not fetch; a failed download shows the drag-and-drop guidance", async ({ page, issues }) => {
     issues.allow.push(/Failed to load resource/, /status of 404/);
     let fetched = 0;
-    await page.route("**/pdf-reviewer/__linked/**", (r) => {
+    await page.route("**/__linked/**", (r) => {
       fetched++;
       return r.fulfill({ status: 404, body: "no" });
     });
-    const hash = "#pdf=" + encodeURIComponent("http://localhost:4173/pdf-reviewer/__linked/missing.pdf");
+    const hash = "#pdf=" + encodeURIComponent("http://localhost:4173/__linked/missing.pdf");
     await page.goto("./" + hash);
     await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
     expect(fetched).toBe(0);

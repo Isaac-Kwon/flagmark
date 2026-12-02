@@ -5,7 +5,7 @@ import { t } from "../app/i18n";
 import { openDialog } from "../notes/dialog";
 import "./latex.css";
 
-const STY_ZIP = "https://isaack.dev/pdf-reviewer/latex/latest.zip";
+const STY_ZIP = "https://flagmark.isaack.dev/latex/latest.zip";
 const STY_DOCS = "https://github.com/Isaac-Kwon/pdf-reviewer/tree/main/latex/reviewable#readme";
 const MERGE_DOCS = "https://github.com/Isaac-Kwon/pdf-reviewer/tree/main/packages/merge#readme";
 

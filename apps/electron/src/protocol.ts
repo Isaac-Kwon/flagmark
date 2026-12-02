@@ -1,4 +1,4 @@
-// app://pdf-reviewer/pdf-reviewer/… (spec §12.4 "웹 층 로드 방식"). The scheme is registered privileged before
+// app://pdf-reviewer/… (spec §12.4 "웹 층 로드 방식"). The scheme is registered privileged before
 // `ready` (standard + secure: a real, permanent origin with IndexedDB, crypto.subtle, module workers), and every
 // request is answered from the served web layer's `path -> sha256 -> file` map. file:// is never used, and no
 // service worker is ever registered for this origin (the scheme does not get `allowServiceWorkers`).

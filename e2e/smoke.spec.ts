@@ -38,11 +38,11 @@ test("iOS top-edge band: one empty element, hidden in a browser tab, fixed see-t
 test("manifest is valid and scoped", async ({ page, request }) => {
   await page.goto("./");
   const href = await page.locator('link[rel="manifest"]').getAttribute("href");
-  expect(href).toBe("/pdf-reviewer/manifest.webmanifest");
+  expect(href).toBe("/manifest.webmanifest");
   const m = await (await request.get(href!)).json();
-  expect(m.id).toBe("/pdf-reviewer/");
-  expect(m.start_url).toBe("/pdf-reviewer/");
-  expect(m.scope).toBe("/pdf-reviewer/");
+  expect(m.id).toBe("/");
+  expect(m.start_url).toBe("/");
+  expect(m.scope).toBe("/");
   expect(m.display).toBe("standalone");
   expect(m.launch_handler).toEqual({ client_mode: "navigate-new" });
   expect(m.file_handlers[0].accept["application/pdf"]).toContain(".pdf");
@@ -80,7 +80,7 @@ test("service worker registers and the app works offline", async ({ page, contex
     const r = await navigator.serviceWorker.getRegistration();
     return { scope: r!.scope, caches: await caches.keys() };
   });
-  expect(info.scope).toMatch(/\/pdf-reviewer\/$/);
+  expect(info.scope).toMatch(/^https?:\/\/[^/]+\/$/);
   expect(info.caches.every((n) => n.startsWith("pdf-reviewer-"))).toBe(true);
   // Reload once so the page is controlled, then go offline.
   // Without clients.claim() the first load stays uncontrolled; a later navigation is controlled.

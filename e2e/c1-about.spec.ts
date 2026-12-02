@@ -33,7 +33,7 @@ test("About dialog from the menubar (Help ▸ About) and the notes pane", async 
   await expect(oss.getByRole("row", { name: /^Pretendard/ })).toContainText("OFL-1.1");
   await expect(dlg.getByTestId("about-star")).toHaveAttribute("src", /^https:\/\/ghbtns\.com\/github-btn\.html\?user=Isaac-Kwon&repo=pdf-reviewer&type=star/);
   const href = await dlg.getByRole("link", { name: /Third-party notices/ }).getAttribute("href");
-  expect(href).toBe("/pdf-reviewer/THIRD_PARTY_NOTICES.txt");
+  expect(href).toBe("/THIRD_PARTY_NOTICES.txt");
   const txt = await (await request.get(href!)).text();
   for (const s of ["preact", "@preact/signals", "pdf.js", "cMaps", "Foxit", "Liberation", "OpenJPEG", "qcms", "JBIG2", "ICC"]) {
     expect(txt, s).toContain(s);

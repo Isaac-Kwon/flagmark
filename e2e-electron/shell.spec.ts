@@ -42,14 +42,14 @@ test("loads the web layer from app:// with the CSP header, no service worker and
     const probe = await page.evaluate(async () => {
       const st = async (u: string) => (await fetch(u).catch(() => null))?.status ?? -1;
       return {
-        dotdot: await st("/pdf-reviewer/%2e%2e/%2e%2e/package.json"),
-        enc: await st("/pdf-reviewer/assets%2f..%2fx.js"),
+        dotdot: await st("/%2e%2e/%2e%2e/package.json"),
+        enc: await st("/assets%2f..%2fx.js"),
         outside: await st("/package.json"),
-        nav: await st("/pdf-reviewer/some/route"),
-        missing: await st("/pdf-reviewer/assets/missing.js"),
+        nav: await st("/some/route"),
+        missing: await st("/assets/missing.js"),
       };
     });
-    // %2e%2e is resolved by the URL parser to a path outside /pdf-reviewer/ (404); an encoded separator is refused.
+    // %2e%2e is resolved by the URL parser to /package.json, not a layer file (404); an encoded separator is refused.
     expect(probe).toEqual({ dotdot: 404, enc: 400, outside: 404, nav: 200, missing: 404 });
     const webPrefs = await app.evaluate(({ BrowserWindow }) => {
       const w = BrowserWindow.getAllWindows()[0];
@@ -141,7 +141,7 @@ test("detaching a pane opens an app window with the same preload", async () => {
     await page.getByRole("button", { name: "Open Notes in a separate window" }).click();
     const popup = await popupP;
     await expect(popup.locator("textarea.notes-editor")).toBeVisible({ timeout: 15_000 });
-    expect(popup.url()).toMatch(/^app:\/\/pdf-reviewer\/pdf-reviewer\/\?pane=notes/);
+    expect(popup.url()).toMatch(/^app:\/\/pdf-reviewer\/\?pane=notes/);
     expect(await popup.evaluate(() => !!(window as unknown as { pdfReviewerShell?: unknown }).pdfReviewerShell)).toBe(true);
     // Quoting in the main window lands in the detached notes window (BroadcastChannel / opener in Electron).
     await selectSentence(page, SENTENCE);

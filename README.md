@@ -4,7 +4,7 @@ English · [한국어](README.ko.md)
 
 PDF Reviewer lets you review any PDF in a browser. The PDF is on the left and a Markdown note pane is on the right, with one note per page. Select text in the PDF and it is added to the note as a quote with its line number. When you are done, you get one Markdown file that people and LLMs can both read directly.
 
-- **Live app:** https://isaack.dev/pdf-reviewer/ (also https://isaac-kwon.github.io/pdf-reviewer/)
+- **Live app:** https://flagmark.isaack.dev/ (the old addresses isaack.dev/pdf-reviewer/ and isaac-kwon.github.io/pdf-reviewer/ redirect here)
 - **Privacy:** There are no accounts and no app servers. Your PDFs and notes never leave your device. Optional AI features send only the text you choose, directly from your device to the AI provider you set up.
 - **Issues:** https://github.com/Isaac-Kwon/pdf-reviewer/issues
 - **License:** MIT
@@ -105,7 +105,7 @@ Only the app's extracted, line-numbered text is sent, never the PDF file.
 
 Keys: in the browser they are stored in `localStorage`, which other apps on the same domain can read, so use a key with a spending limit. In the desktop app they are encrypted with the OS keychain.
 
-Local servers from the web app must allow this site's origin: `OLLAMA_ORIGINS=https://isaack.dev` for Ollama, or `CORS=true` and `CORS_ALLOW_ORIGINS=https://isaack.dev` for LocalAI. Over plain `http`, only `http://localhost` and `127.0.0.1` are reachable. The desktop app has no such limits.
+Local servers from the web app must allow this site's origin: `OLLAMA_ORIGINS=https://flagmark.isaack.dev` for Ollama, or `CORS=true` and `CORS_ALLOW_ORIGINS=https://flagmark.isaack.dev` for LocalAI. Over plain `http`, only `http://localhost` and `127.0.0.1` are reachable. The desktop app has no such limits.
 
 Ollama's default context window is small, so long documents are split into several requests (Settings ▸ AI ▸ max characters per request).
 
@@ -145,10 +145,10 @@ PDF storage has a setting:
 
 ## Same-origin apps are not isolated
 
-On GitHub Pages, other projects from the same account share one origin (`<owner>.github.io`). They are served from different paths, but **storage is not separated by path**. Cache Storage, IndexedDB, localStorage, BroadcastChannel and Web Locks are all shared per origin.
+The live app has its own host. This section applies when you serve a build from a GitHub Pages project path (`<owner>.github.io/<repo>/`, built with `BASE_PATH=/<repo>/`): other projects from the same account share one origin (`<owner>.github.io`). They are served from different paths, but **storage is not separated by path**. Cache Storage, IndexedDB, localStorage, BroadcastChannel and Web Locks are all shared per origin.
 
 - Other apps on the same `github.io` domain can see and affect this app's storage. This app uses its own prefixed names (`pdf-reviewer…`) and does not clean up anything else.
-- A service worker registered by another app at the root scope (`/`) can answer `/pdf-reviewer/` requests with that app's own `index.html`. If you run a user site (`<owner>.github.io`) with a service worker, check its scope.
+- A service worker registered by another app at the root scope (`/`) can answer `/<repo>/` requests with that app's own `index.html`. If you run a user site (`<owner>.github.io`) with a service worker, check its scope.
 - Deleting site data for the domain from another app also deletes this app's notes.
 
 ## Known limitation
@@ -197,7 +197,7 @@ Requires Node.js.
 
 ```sh
 npm install
-npm run dev      # http://localhost:5173/pdf-reviewer/
+npm run dev      # http://localhost:5173/
 npm test         # unit tests
 npm run e2e      # end-to-end tests (Playwright)
 npm run build    # production build
@@ -207,7 +207,7 @@ npm run build    # production build
 
 Available. `reviewable.sty` adds position information to PDFs built with LaTeX, and `reviewable-merge` merges review comments back into the `.tex` sources.
 
-- **reviewable.sty:** download [latest.zip](https://isaac-kwon.github.io/pdf-reviewer/latex/latest.zip) (a versioned `reviewable-<version>.zip` and the list in [index.json](https://isaac-kwon.github.io/pdf-reviewer/latex/index.json) are published next to it, also at https://isaack.dev/pdf-reviewer/latex/). See `latex/reviewable/README.md`.
+- **reviewable.sty:** download [latest.zip](https://flagmark.isaack.dev/latex/latest.zip) (a versioned `reviewable-<version>.zip` and the list in [index.json](https://flagmark.isaack.dev/latex/index.json) are published next to it, also at https://flagmark.isaack.dev/latex/). See `latex/reviewable/README.md`.
 - **reviewable-merge:** `npm install -g reviewable-merge` (or `npx reviewable-merge`).
 
 ## Planned

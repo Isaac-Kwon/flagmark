@@ -59,8 +59,8 @@
 - **Mixed content**: https 페이지 → `http://localhost`는 Chrome/Edge/Firefox에서 허용된다. Safari는 막을 수 있다(확인 필요).
 - **로컬 네트워크 권한**: Chromium은 공개 사이트가 localhost에 요청할 때 권한 프롬프트를 띄울 수 있다. 첫 연결 테스트 때 뜨는 것이 정상이라고 안내한다.
 - **CORS**: 로컬 서버가 이 앱의 origin을 허용해야 한다.
-  - Ollama: `OLLAMA_ORIGINS=https://isaack.dev`
-  - LocalAI: `CORS=true`, `CORS_ALLOW_ORIGINS=https://isaack.dev`
+  - Ollama: `OLLAMA_ORIGINS=https://flagmark.isaack.dev`
+  - LocalAI: `CORS=true`, `CORS_ALLOW_ORIGINS=https://flagmark.isaack.dev`
   - 연결 테스트가 CORS로 실패한 것으로 보이면(응답 없이 `TypeError`) 위 설정을 복사할 수 있게 보여 준다. 실제 origin은 `location.origin`으로 채운다.
 - **iPhone/iPad**: 기기 안에 localhost 서버가 없으므로, 같은 네트워크 PC의 Ollama를 쓰려면 https 주소(역방향 프록시, 터널)가 필요하다. 지원 범위 밖이고, 안내만 한다.
 
