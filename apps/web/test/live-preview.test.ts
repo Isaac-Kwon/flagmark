@@ -165,3 +165,53 @@ describe("computeLivePreview", () => {
     expect(lp.inline.filter((s) => s.type === "line")).toHaveLength(3);
   });
 });
+
+describe("free quotes (> and |)", () => {
+  const lines = (lp: ReturnType<typeof computeLivePreview>, text: string) =>
+    lp.inline.flatMap((s) => (s.type === "line" && s.cls.startsWith("cm-md-quote") ? [[lineAt(lineStarts(text), s.at), s.cls] as const] : []));
+  const hides = (lp: ReturnType<typeof computeLivePreview>, text: string) =>
+    lp.inline.flatMap((s) => (s.type === "hide" ? [text.slice(s.from, s.to)] : []));
+
+  it("decorates every line of a > blockquote and hides the markers", () => {
+    const text = "intro\n\n> one\n> two **b**\n\nafter";
+    const lp = computeLivePreview(text, []);
+    expect(lines(lp, text)).toEqual([
+      [2, "cm-md-quote cm-md-quote-first"],
+      [3, "cm-md-quote cm-md-quote-last"],
+    ]);
+    expect(hides(lp, text)).toEqual(["> ", "> ", "**", "**"]);
+  });
+
+  it("keeps the marker on the cursor line", () => {
+    const text = "> one\n> two";
+    const lp = computeLivePreview(text, [{ from: 8, to: 8 }]);
+    expect(hides(lp, text)).toEqual(["> "]);
+    expect(lines(lp, text)).toHaveLength(2);
+  });
+
+  it("hides nested markers", () => {
+    const text = "> > deep";
+    expect(hides(computeLivePreview(text, []), text)).toEqual(["> ", "> "]);
+  });
+
+  it("treats '| text' lines as one quote block but not table rows", () => {
+    const text = "| a\n| b\n\n| x | y |";
+    const lp = computeLivePreview(text, []);
+    expect(lines(lp, text)).toEqual([
+      [0, "cm-md-quote cm-md-quote-first"],
+      [1, "cm-md-quote cm-md-quote-last"],
+    ]);
+    expect(hides(lp, text)).toEqual(["| ", "| "]);
+  });
+
+  it("ignores > and | inside fenced code", () => {
+    const text = "```\n> no\n| no\n```";
+    expect(lines(computeLivePreview(text, []), text)).toEqual([]);
+  });
+
+  it("leaves PDF quote cards untouched", () => {
+    const lp = computeLivePreview(NOTE, []);
+    expect(lp.inline.filter((s) => s.type === "line" && s.cls.startsWith("cm-md-quote"))).toEqual([]);
+    expect(lp.cards).toHaveLength(2);
+  });
+});

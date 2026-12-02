@@ -48,6 +48,8 @@ export interface Settings {
   monospace: boolean;
   /** Formatting toolbar (bold, italic, code, lists…) above the notes editor. */
   formatToolbar: boolean;
+  /** Tab key in the notes editor: 2 or 4 = insert/indent that many spaces, 0 = move focus (browser default). */
+  tabIndent: 0 | 2 | 4;
   /** UI + editor font scale. */
   fontScale: number;
   /** Interface size: CSS zoom of the whole app except the PDF pages (app/zoom.ts). */
@@ -93,6 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lineOverlay: null,
   monospace: false,
   formatToolbar: true,
+  tabIndent: 2,
   fontScale: 1,
   uiScale: 1,
   highContrast: false,
@@ -150,6 +153,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     lineOverlay: typeof raw.lineOverlay === "boolean" ? raw.lineOverlay : null,
     monospace: bool(raw.monospace, d.monospace),
     formatToolbar: bool(raw.formatToolbar, d.formatToolbar),
+    tabIndent: raw.tabIndent === 0 || raw.tabIndent === 2 || raw.tabIndent === 4 ? raw.tabIndent : d.tabIndent,
     fontScale: scale,
     uiScale,
     highContrast: bool(raw.highContrast, d.highContrast),

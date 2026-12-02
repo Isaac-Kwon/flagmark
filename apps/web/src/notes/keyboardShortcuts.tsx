@@ -14,6 +14,9 @@ import { aiConfigured } from "../ai/store";
 import { can, startAsk, startPolish } from "../ai/entry";
 import { canToggleAiPanel } from "../ai/menu";
 import { toggleAiPanel } from "../ai/panel/panelState";
+import { focusAdjacentPane } from "../app/paneFocus";
+import { insertTag } from "./FormatToolbar";
+import { tagList } from "./tagStore";
 
 function isEditableTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
@@ -37,7 +40,10 @@ export function openShortcutsDialog(): void {
         [k(SHORTCUTS.bold, SHORTCUTS.italic, SHORTCUTS.strike), t("keys.formatText", "Bold / italic / strikethrough (toggle)")],
         [k(SHORTCUTS.code), t("keys.formatCode", "Inline code (toggle)")],
         [k(SHORTCUTS.bullet, SHORTCUTS.numbered, SHORTCUTS.task), t("keys.formatList2", "Bulleted / numbered list / checklist (toggle)")],
+        [k(SHORTCUTS.quoteBlock), t("keys.formatBlockquote", "Block quote (toggle > at line start)")],
         [k(SHORTCUTS.check), t("keys.check", "Check / uncheck a checklist item")],
+        ["Tab / Shift+Tab", t("keys.indent", "Indent / outdent (Esc then Tab moves focus)")],
+        [`${k(SHORTCUTS.tag)}…9 / ${k(SHORTCUTS.tagAlt)}…9`, t("keys.tag", "Insert review tag 1–9 (order in Settings ▸ Tags)")],
       ],
     },
     {
@@ -75,6 +81,7 @@ export function openShortcutsDialog(): void {
             ] as Array<[string, string]>)),
         [k(SHORTCUTS.help), t("keys.help", "Show this table (outside text fields)")],
         [mac ? k(SHORTCUTS.menubar) : `${k(SHORTCUTS.menubar)} / Alt`, t("keys.menubar", "Focus the menu bar (arrow keys move, Enter opens, Esc returns)")],
+        [k(SHORTCUTS.paneLeft, SHORTCUTS.paneRight), t("keys.pane", "Move to the pane on the left / right (PDF, notes, full view)")],
         ["Esc", t("keys.esc", "Close a dialog")],
       ],
     },
@@ -126,6 +133,24 @@ function onKeyDown(e: KeyboardEvent): void {
   const mac = isMac();
   const mod = mac ? e.metaKey : e.ctrlKey;
   const name = keyName(e);
+
+  // Ctrl+Alt+Left / Right: focus the pane on that side (Ctrl+Left / Right stay word moves in the editor).
+  if (e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+    if (isDialogOpen()) return;
+    if (focusAdjacentPane(e.key === "ArrowLeft" ? -1 : 1)) e.preventDefault();
+    return;
+  }
+  // Mod+1-9 / Alt+1-9: insert review tag N at the notes cursor (from the notes editor or a non-text control).
+  const digit = /^Digit([1-9])$/.exec(e.code);
+  if (digit && !e.shiftKey && !e.isComposing && ((mod && !e.altKey && !(mac ? e.ctrlKey : e.metaKey)) || (e.altKey && !e.ctrlKey && !e.metaKey))) {
+    if (!doc.peek() || isDialogOpen()) return;
+    if (isEditableTarget(e.target) && !(e.target as HTMLElement).closest(".notes")) return;
+    const tag = tagList.peek().filter((x) => x.label.trim())[Number(digit[1]) - 1];
+    if (!tag) return;
+    e.preventDefault();
+    void insertTag(tag.label.trim());
+    return;
+  }
 
   if (mod && !e.altKey && !e.shiftKey && name === "s") {
     if (!doc.peek()) return;

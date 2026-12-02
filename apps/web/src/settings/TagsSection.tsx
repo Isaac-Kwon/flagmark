@@ -7,6 +7,7 @@ import { tagList, resetTags, saveTags } from "../notes/tagStore";
 import { TAG_COLORS, TAG_MAX, TAG_PRESET_CSS, cleanTagLabel, tagCss, typedTagLabel, type TagColor, type TagDef, type TagStyle } from "../notes/tags";
 import { settings, updateSettings } from "./store";
 import { settingsSectionRequest } from "./UpdatesSection";
+import { isMac } from "../notes/keys";
 
 export function tagColorLabel(c: TagColor): string {
   switch (c) {
@@ -79,7 +80,11 @@ export function TagsSection() {
         {t(
           "tags.hint",
           "Write a tag in brackets, such as [Question], and Formatted mode and the full view show it in its colour. The saved review keeps the plain text.",
-        )}
+        )}{" "}
+        {t("tags.keysHint", "{mod}+1–9 or {alt}+1–9 insert the first nine tags, in this order.", {
+          mod: isMac() ? "Cmd" : "Ctrl",
+          alt: isMac() ? "Option" : "Alt",
+        })}
       </p>
       <div class="set-row">
         <div class="set-text">

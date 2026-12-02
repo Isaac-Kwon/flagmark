@@ -29,5 +29,13 @@ export const SHORTCUTS = {
   bullet: "Mod+Shift+8",
   numbered: "Mod+Shift+7",
   task: "Mod+Shift+9",
+  quoteBlock: "Mod+Shift+.",
   check: "Mod+Enter",
+  // Review tags 1-9 in Settings ▸ Tags order (notes/keyboardShortcuts.tsx). Browsers keep Ctrl/Cmd+1-9 for their
+  // tabs, so Alt+1-9 is the alternative there.
+  tag: "Mod+1",
+  tagAlt: "Alt+1",
+  // Pane focus (app/paneFocus.ts).
+  paneLeft: "Ctrl+Alt+←",
+  paneRight: "Ctrl+Alt+→",
 } as const;

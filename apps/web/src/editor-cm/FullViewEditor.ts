@@ -196,7 +196,8 @@ export class FullViewEditor {
           EditorState.readOnly.of(true),
           EditorView.editable.of(false),
           EditorView.lineWrapping,
-          EditorView.contentAttributes.of({ "aria-label": t("full.title", "Full view"), spellcheck: "false" }),
+          // Focusable although read-only, so the keyboard can reach and scroll it (Ctrl+Alt+Left / Right, app/paneFocus.ts).
+          EditorView.contentAttributes.of({ "aria-label": t("full.title", "Full view"), spellcheck: "false", tabindex: "0" }),
           field,
         ],
       }),

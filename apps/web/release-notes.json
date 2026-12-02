@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.17.0",
+    "date": "2026-12-02",
+    "en": "Notes editing keys. Ctrl+1–9 (Cmd on a Mac) or Alt+1–9 insert your review tags in the order set in Settings ▸ Tags. Tab inserts 2 spaces, or indents a list item and every selected line; Shift+Tab outdents; Settings ▸ Editor switches to 4 spaces or back to moving the focus (Esc, then Tab, always leaves the editor). Lines that start with > or | are shown as a quote in Formatted mode and the full view, and the new Block quote button (Ctrl+Shift+.) adds or removes the >. Ctrl+Alt+← / → move between the PDF, the notes and the full view.",
+    "ko": "노트 편집 키가 늘었습니다. Ctrl+1–9(Mac은 Cmd) 또는 Alt+1–9로 설정 ▸ 태그에 정한 순서대로 리뷰 태그를 넣습니다. Tab은 공백 2칸을 넣고, 목록 항목이나 선택한 여러 줄은 통째로 들여씁니다. Shift+Tab은 내어씁니다. 설정 ▸ 편집기에서 4칸이나 예전처럼 포커스 이동으로 바꿀 수 있습니다(Esc 다음 Tab은 언제나 편집기를 벗어납니다). > 나 | 로 시작하는 줄은 서식 모드와 전체 보기에서 인용으로 보이고, 새 인용 블록 버튼(Ctrl+Shift+.)으로 > 를 붙이거나 뗄 수 있습니다. Ctrl+Alt+← / → 로 PDF, 노트, 전체 보기 사이를 오갑니다."
+  },
+  {
     "version": "0.16.0",
     "date": "2026-12-02",
     "en": "Change the interface size from the keyboard: Ctrl+= makes the whole app larger, Ctrl+- smaller and Ctrl+0 returns to 100% (Cmd on a Mac). They work in every window, also while typing in the notes, and View ▸ Interface size has the same commands plus the list of sizes. The PDF keeps its own zoom.",

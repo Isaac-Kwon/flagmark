@@ -34,6 +34,7 @@ export const FORMATS: FormatDef[] = [
   { kind: "bullet", icon: "list", label: () => t("format.bullet", "Bulleted list"), shortcut: SHORTCUTS.bullet },
   { kind: "numbered", icon: "list-ordered", label: () => t("format.numbered", "Numbered list"), shortcut: SHORTCUTS.numbered },
   { kind: "task", icon: "list-checks", label: () => t("format.task", "Checklist"), shortcut: SHORTCUTS.task },
+  { kind: "quote", icon: "quote", label: () => t("format.blockquote", "Block quote"), shortcut: SHORTCUTS.quoteBlock },
 ];
 
 /** Formats active at the editor's selection (pressed toolbar buttons). */
@@ -95,18 +96,21 @@ export function trackFormats(ed: NotesEditor): () => void {
 
 /** Review tags (Settings ▸ Tags): one button per tag inserts it; the last button edits the list. */
 function TagButtons(props: { readOnly: boolean }) {
+  const mac = isMac();
   const tags = tagList.value.filter((x) => x.label.trim());
   return (
     <>
       <span class="notes-fmt__sep" aria-hidden="true" />
       <span class="notes-fmt__tags" role="group" aria-label={t("tags.insertGroup", "Insert tag")} data-testid="notes-format-tags">
-        {tags.map((tag) => {
+        {tags.map((tag, i) => {
           const label = tag.label.trim();
+          const insert = t("tags.insert", "Insert [{tag}]", { tag: label });
+          const keys = i < 9 ? `${formatShortcut(`Mod+${i + 1}`, mac)}, ${formatShortcut(`Alt+${i + 1}`, mac)}` : "";
           return (
             <button
               type="button"
               class="btn btn--ghost btn--sm notes-fmt__tag"
-              title={t("tags.insert", "Insert [{tag}]", { tag: label })}
+              title={keys ? `${insert} (${keys})` : insert}
               data-tag={label}
               disabled={props.readOnly}
               onMouseDown={(e) => e.preventDefault()}

@@ -212,3 +212,27 @@ describe("task lists", () => {
     expect(formatForKey({ ...ev, key: "Enter", code: "Enter", shiftKey: false }, false)).toBe("check");
   });
 });
+
+describe("quote format", () => {
+  it("toggles a > prefix over several lines", () => {
+    const on = run("[one\ntwo]", "quote");
+    expect(on).toBe("> [one\n> two]");
+    expect(run(on, "quote")).toBe("[one\ntwo]");
+  });
+
+  it("continues > and | lines and ends on an empty marker", () => {
+    const cont = (text: string, at: number) => {
+      const e = continueList(text, { from: at, to: at })!;
+      return text.slice(0, e.from) + e.insert + text.slice(e.to);
+    };
+    expect(cont("> hi", 4)).toBe("> hi\n> ");
+    expect(cont("| hi", 4)).toBe("| hi\n| ");
+    expect(cont("> ", 2)).toBe("");
+    expect(cont("a\n| ", 4)).toBe("a\n");
+    expect(continueList("| a | b |", { from: 9, to: 9 })).toBeNull();
+  });
+
+  it("maps Mod+Shift+. to quote", () => {
+    expect(formatForKey({ key: ">", code: "Period", ctrlKey: true, metaKey: false, altKey: false, shiftKey: true }, false)).toBe("quote");
+  });
+});

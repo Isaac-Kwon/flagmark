@@ -16,6 +16,13 @@ describe("settings schema", () => {
     expect(s.reviewerName).toBe("");
     expect(s.monospace).toBe(true);
   });
+  it("tabIndent defaults to 2 and accepts only 0, 2 and 4", () => {
+    expect(DEFAULT_SETTINGS.tabIndent).toBe(2);
+    expect(normalizeSettings({}).tabIndent).toBe(2);
+    for (const v of [0, 2, 4]) expect(normalizeSettings({ tabIndent: v }).tabIndent).toBe(v);
+    for (const v of [1, 3, 8, "4", null, true]) expect(normalizeSettings({ tabIndent: v }).tabIndent).toBe(2);
+  });
+
   it("uiScale (interface size) defaults to 1 and keeps 0.8–2", () => {
     expect(DEFAULT_SETTINGS.uiScale).toBe(1);
     expect(normalizeSettings({ uiScale: 1.5 }).uiScale).toBe(1.5);

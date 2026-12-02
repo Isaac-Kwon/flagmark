@@ -11,6 +11,7 @@ import { TextareaEditor } from "./editor";
 import type { NotesEditor } from "./editor";
 import { isMac, keyName } from "./keys";
 import { formatForKey } from "./mdFormat";
+import { handleTabKey } from "./tabKey";
 import { FormatToolbar, continueListInEditor, runFormat, trackFormats } from "./FormatToolbar";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
 import { openAbout } from "../about/About";
@@ -46,6 +47,7 @@ function toggleMono(): void {
 
 /** Formatting shortcuts (Mod+B / I / E, Mod+Shift+X / 7 / 8), list continuation on Enter and PageDown/PageUp (+Alt) inside the editor (§6). */
 function onEditorKey(e: KeyboardEvent): void {
+  if (handleTabKey(e)) return;
   const fmt = formatForKey(e, isMac());
   if (fmt) {
     // Also keeps the browser's own Ctrl+B / Ctrl+I (contenteditable bold) and Ctrl+E (address bar) away.

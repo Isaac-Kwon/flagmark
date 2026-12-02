@@ -36,6 +36,13 @@
 }
 :is(.notes-cm, .fv-cm) .cm-md-codeblock-first { border-top: 1px solid var(--border); border-top-left-radius: var(--radius-sm); border-top-right-radius: var(--radius-sm); }
 :is(.notes-cm, .fv-cm) .cm-md-codeblock-last { border-bottom: 1px solid var(--border); border-bottom-left-radius: var(--radius-sm); border-bottom-right-radius: var(--radius-sm); }
+/* Free quotes ("> text" / "| text"): a muted bar on the left, distinct from the PDF quote cards. */
+:is(.notes-cm, .fv-cm) .cm-md-quote {
+  border-left: 3px solid var(--border-strong); margin: 0 var(--space-4); padding-left: var(--space-3);
+  color: var(--text-muted); background: color-mix(in srgb, var(--surface-3) 50%, transparent);
+}
+:is(.notes-cm, .fv-cm) .cm-md-quote-first { border-top-right-radius: var(--radius-sm); }
+:is(.notes-cm, .fv-cm) .cm-md-quote-last { border-bottom-right-radius: var(--radius-sm); }
 :is(.notes-cm, .fv-cm) .cm-md-codeinfo { font-family: var(--font-ui); font-size: var(--fs-xs, 0.75em); color: var(--text-muted); text-transform: lowercase; }
 :is(.notes-cm, .fv-cm) .cm-md-bullet { display: inline-block; min-width: 0.9em; color: var(--text-muted); }
 :is(.notes-cm, .fv-cm) .cm-md-task { display: inline-flex; align-items: center; vertical-align: -0.1em; margin-right: 0.4em; }

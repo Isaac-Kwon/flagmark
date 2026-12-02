@@ -14,12 +14,12 @@
 import { fenceMask, parseNote, splitLines } from "@pdf-reviewer/core";
 
 export type InlineFormat = "bold" | "italic" | "strike" | "code";
-export type LineFormat = "heading" | "bullet" | "numbered" | "task";
+export type LineFormat = "heading" | "bullet" | "numbered" | "task" | "quote";
 /** "check" flips the boxes of the selected task items ([ ] <-> [x]); the other kinds toggle a format. */
 export type FormatKind = InlineFormat | LineFormat | "check";
 
 export const INLINE_FORMATS: readonly InlineFormat[] = ["bold", "italic", "strike", "code"];
-export const LINE_FORMATS: readonly LineFormat[] = ["heading", "bullet", "numbered", "task"];
+export const LINE_FORMATS: readonly LineFormat[] = ["heading", "bullet", "numbered", "task", "quote"];
 
 export interface Sel {
   from: number;
@@ -203,11 +203,12 @@ function wrap(line: string, s: number, e: number, selA: number, selB: number, ki
   return { line: out, a: s + open.length + shiftA, b: s + open.length + shiftB, changed: true };
 }
 
-const PREFIX_RE = /^( {0,3})(#{1,6}[ \t]+|[-*+][ \t]+\[[ xX]\][ \t]+|[-*+][ \t]+|\d{1,9}[.)][ \t]+)?/;
+const PREFIX_RE = /^( {0,3})(#{1,6}[ \t]+|>[ \t]?|[-*+][ \t]+\[[ xX]\][ \t]+|[-*+][ \t]+|\d{1,9}[.)][ \t]+)?/;
 
 function prefixKind(p: string | undefined): LineFormat | null {
   if (!p) return null;
   if (p[0] === "#") return "heading";
+  if (p[0] === ">") return "quote";
   if (/^\d/.test(p)) return "numbered";
   return /\[[ xX]\]/.test(p) ? "task" : "bullet";
 }
@@ -297,7 +298,7 @@ export function applyFormat(text: string, sel: Sel, kind: FormatKind): FormatEdi
       const indent = m[1];
       const oldLen = m[0].length;
       let prefix = "";
-      if (!all) prefix = k === "heading" ? "## " : k === "bullet" ? "- " : k === "task" ? "- [ ] " : `${n++}. `;
+      if (!all) prefix = k === "heading" ? "## " : k === "bullet" ? "- " : k === "task" ? "- [ ] " : k === "quote" ? "> " : `${n++}. `;
       // Keep the indentation of list items; headings start at the margin.
       const lead = k === "heading" && !all ? "" : indent;
       const next = lead + prefix + line.slice(oldLen);
@@ -338,10 +339,23 @@ export function continueList(text: string, sel: Sel): FormatEdit | null {
   const l = lineOf(info, from);
   if (info.locked[l] || lineOf(info, to) !== l) return null;
   const line = info.lines[l];
-  const m = LIST_ITEM_RE.exec(line);
-  if (!m) return null;
   const start = info.starts[l];
   const col = from - start;
+  // Free quote line ("> text" / "| text", not a table row): continue with the same marker; an empty one ends it.
+  const q = /^[ \t]{0,3}(?:(?:>[ \t]?)+|\|[ \t])/.exec(line);
+  if (q && !(q[0].trimEnd().endsWith("|") && line.includes("|", q[0].length))) {
+    if (col < q[0].length) return null;
+    if (line.slice(q[0].length).trim() === "" && to - start === line.length && col === q[0].length) {
+      return { from: start, to: start + line.length, insert: "", selFrom: start, selTo: start };
+    }
+    const marker = /\s$/.test(q[0]) ? q[0] : q[0] + " ";
+    const rest = text.slice(to, start + line.length);
+    const insert = text.slice(start, from) + "\n" + marker + rest;
+    const caret = from + 1 + marker.length;
+    return minimalEdit(start, text.slice(start, start + line.length), insert, caret, caret) ?? null;
+  }
+  const m = LIST_ITEM_RE.exec(line);
+  if (!m) return null;
   if (col < m[0].length) return null;
   const [, indent, bullet, num, delim, space, task] = m;
 
@@ -412,6 +426,7 @@ export function formatForKey(e: FormatKeyLike, mac: boolean): FormatKind | null 
     if (e.code === "Digit9") return "task";
     if (e.code === "Digit8") return "bullet";
     if (e.code === "Digit7") return "numbered";
+    if (e.code === "Period") return "quote";
   }
   let k = e.key.length === 1 && /^[a-zA-Z]$/.test(e.key) ? e.key.toLowerCase() : "";
   if (!k) {

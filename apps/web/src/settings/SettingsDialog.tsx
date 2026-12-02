@@ -311,6 +311,23 @@ function SettingsBody(props: { close: () => void }) {
               onChange={(e) => updateSettings({ formatToolbar: (e.currentTarget as HTMLInputElement).checked })}
             />
           </Row>
+          <Row
+            label={t("settings.tabIndent", "Tab key")}
+            labelFor="set-tab-indent"
+            hint={t("settings.tabIndentHint", "Press Esc, then Tab, to move focus out of the editor.")}
+          >
+            <select
+              id="set-tab-indent"
+              class="field"
+              data-testid="set-tab-indent"
+              value={String(s.tabIndent)}
+              onChange={(e) => updateSettings({ tabIndent: Number((e.currentTarget as HTMLSelectElement).value) as 0 | 2 | 4 })}
+            >
+              <option value="2">{t("settings.tabIndent2", "Insert 2 spaces")}</option>
+              <option value="4">{t("settings.tabIndent4", "Insert 4 spaces")}</option>
+              <option value="0">{t("settings.tabIndentFocus", "Move focus to the next control")}</option>
+            </select>
+          </Row>
           {/* Full view (§8): its own default mode, independent of the per-page editor's switch. */}
           <Row
             label={t("settings.fullViewMode", "Full view opens in")}

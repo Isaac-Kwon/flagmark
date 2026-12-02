@@ -135,6 +135,7 @@ export function computeLivePreview(text: string, selections: SelRange[], tags: r
   };
 
   const inline: InlineSpec[] = [];
+  const quoteLines = new Set<number>();
   const noTag: SelRange[] = [];
   const tree = parser.parse(text);
   tree.iterate({
@@ -210,10 +211,59 @@ export function computeLivePreview(text: string, selections: SelRange[], tags: r
         }
         return false;
       }
+      if (name === "Blockquote") {
+        // Free quote ("> text"): bar on every line, markers hidden except on raw (cursor) lines. Children (inline
+        // formatting, nested quotes) are still visited. PDF quote-card lines are never touched.
+        const a = lineAt(starts, n.from);
+        const b = lineAt(starts, Math.max(n.from, n.to - 1));
+        for (let l = a; l <= b; l++) {
+          if (allCardLines.has(l) || quoteLines.has(l)) continue;
+          quoteLines.add(l);
+          const first = l === a ? " cm-md-quote-first" : "";
+          const last = l === b ? " cm-md-quote-last" : "";
+          inline.push({ type: "line", at: starts[l], cls: `cm-md-quote${first}${last}` });
+        }
+        return true;
+      }
+      if (name === "QuoteMark") {
+        // Markers may sit inside nested nodes (e.g. Paragraph continuation lines), so they are visited on their own.
+        if (cardSpan(n.from, n.to) || rawSpan(n.from, n.to)) return false;
+        const to = text[n.to] === " " || text[n.to] === "\t" ? n.to + 1 : n.to;
+        if (to > n.from) inline.push({ type: "hide", from: n.from, to });
+        return false;
+      }
       if (name === "HTMLBlock" || name === "CommentBlock") return false;
       return true;
     },
   });
+  // "| text" quote lines (a table row "| a | b |" has more pipes and is not one). Skip code / HTML blocks, quote
+  // cards and lines already inside a ">" quote.
+  const codeLines = new Set<number>();
+  tree.iterate({
+    enter(n) {
+      if (n.name !== "FencedCode" && n.name !== "CodeBlock" && n.name !== "HTMLBlock" && n.name !== "CommentBlock") return true;
+      const a = lineAt(starts, n.from);
+      const b = lineAt(starts, Math.max(n.from, n.to - 1));
+      for (let l = a; l <= b; l++) codeLines.add(l);
+      return false;
+    },
+  });
+  const pipeLine = (l: number) => {
+    if (allCardLines.has(l) || codeLines.has(l) || quoteLines.has(l)) return false;
+    const end = l + 1 < starts.length ? starts[l + 1] - 1 : text.length;
+    const s = text.slice(starts[l], end);
+    return s.startsWith("| ") && !s.includes("|", 1);
+  };
+  for (let l = 0; l < starts.length; l++) {
+    if (!pipeLine(l)) continue;
+    let e = l;
+    while (e + 1 < starts.length && pipeLine(e + 1)) e++;
+    for (let k = l; k <= e; k++) {
+      inline.push({ type: "line", at: starts[k], cls: `cm-md-quote${k === l ? " cm-md-quote-first" : ""}${k === e ? " cm-md-quote-last" : ""}` });
+      if (!raw.has(k)) inline.push({ type: "hide", from: starts[k], to: starts[k] + 2 });
+    }
+    l = e;
+  }
   const matches = findTags(text, tags);
   if (matches.length)
     tree.iterate({
