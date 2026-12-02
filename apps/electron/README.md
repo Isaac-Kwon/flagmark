@@ -42,11 +42,14 @@ scripts/build.mjs    bundles main/preload (rolldown) + copies apps/web/dist into
   `apps/web/src/pwa/updates.ts` after start-up). Otherwise, or when a downloaded file fails its SHA-256 check on
   first read, the release is marked failed, the embedded layer is served and the affected windows reload with a
   notice.
-- **Debug log.** The main process mirrors `console.*` and key events (start-up versions, renderer / child process
-  crashes, failed loads, web layer fallbacks) into a ring buffer and `<userData>/logs/shell.log` (1 MB, then
-  `shell.old.log`; `%APPDATA%\PDF Reviewer\logs` on Windows, `~/Library/Application Support/PDF Reviewer/logs` on macOS,
-  `~/.config/PDF Reviewer/logs` on Linux). Secrets are redacted. **Help ▸ Debug information** in the app merges it with the
-  page log for export (`pdfReviewerShell.debug.shellLog()`, shellApi 4).
+- **Debug log.** Off by default. When recording is on, the main process mirrors `console.*` and key events (start-up
+  versions, renderer / child process crashes, failed loads, web layer fallbacks) into a ring buffer and
+  `<userData>/logs/shell.log` (1 MB, then `shell.old.log`; `%APPDATA%\PDF Reviewer\logs` on Windows,
+  `~/Library/Application Support/PDF Reviewer/logs` on macOS, `~/.config/PDF Reviewer/logs` on Linux). Secrets are
+  redacted. Recording is started, stopped and its level (debug, info, warn, error) chosen in **Help ▸ Debug information**;
+  the setting is shared with the web page (`pdfReviewerShell.debug.setLogging()`, shellApi 4) and stored in
+  `<userData>/logs/config.json`. The same dialog merges the shell log with the page log for export
+  (`pdfReviewerShell.debug.shellLog()`).
 - **PDFs from the OS** (file association, second launch, macOS `open-file`): each PDF opens in a new window
   (its own session); the page picks it up with `takeLaunchFiles()`.
 

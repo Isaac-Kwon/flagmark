@@ -1,3 +1,6 @@
 .debug-h { margin: var(--space-3, 12px) 0 var(--space-1, 4px); font-size: 1em; }
 .debug-pre { font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 40vh; overflow: auto; margin: var(--space-1, 4px) 0; padding: var(--space-2, 8px); border: 1px solid var(--border, #8884); border-radius: 4px; user-select: text; }
 .debug-actions { justify-content: flex-end; margin-top: var(--space-1, 4px); }
+.debug-rec { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 8px); margin: var(--space-1, 4px) 0; }
+.debug-rec-status { flex: 1 1 100%; margin: 0; }
+.debug-rec-level { display: inline-flex; align-items: center; gap: var(--space-1, 4px); }

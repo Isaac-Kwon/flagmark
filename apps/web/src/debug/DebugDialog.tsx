@@ -5,7 +5,7 @@ import { t } from "../app/i18n";
 import { choiceDialog, openDialog } from "../notes/dialog";
 import { saveTextFile } from "../storage/saveText";
 import { collectDebugReport, collectLogs } from "./collect";
-import { clearLog, formatLog, logVersion } from "./log";
+import { LOG_LEVELS, clearLog, formatLog, logConfig, logVersion, setLogLevel, startLogRecording, stopLogRecording, type LogLevel } from "./log";
 import { debugFileName, debugReportText, type DebugReport } from "./report";
 import { resetUsage } from "./usage";
 import "./debug.css";
@@ -40,11 +40,21 @@ function confirm(title: string, message: string, yes: string): Promise<boolean> 
   }).then((c) => c === "yes");
 }
 
+function levelLabel(level: LogLevel): string {
+  switch (level) {
+    case "error": return t("debug.levelError", "Errors only");
+    case "warn": return t("debug.levelWarn", "Warnings and errors");
+    case "info": return t("debug.levelInfo", "Info (recommended)");
+    case "debug": return t("debug.levelDebug", "Verbose (everything)");
+  }
+}
+
 function DebugBody({ close }: { close: () => void }) {
   const [report, setReport] = useState<DebugReport | null>(null);
   const [logText, setLogText] = useState({ shown: "", full: "", total: 0, error: 0, warn: 0 });
   const [usageTick, setUsageTick] = useState(0);
   const version = logVersion.value;
+  const cfg = logConfig.value;
 
   useEffect(() => {
     let live = true;
@@ -113,10 +123,37 @@ function DebugBody({ close }: { close: () => void }) {
           </button>
         </div>
         <h3 class="debug-h">{t("debug.logTitle", "Logs")}</h3>
+        <div class="debug-rec">
+          <p class="dlg-note debug-rec-status" data-testid="debug-log-status">
+            {cfg.recording
+              ? t("debug.recSince", "Recording since {time} · {level}", {
+                  time: cfg.since ? new Date(cfg.since).toLocaleString() : "-",
+                  level: cfg.level,
+                })
+              : t("debug.recOff", "Not recording. Logging is off until you start it.")}
+          </p>
+          <label class="debug-rec-level">
+            <span>{t("debug.level", "Level")}</span>
+            <select class="field" data-testid="debug-log-level" value={cfg.level} onChange={(e) => setLogLevel((e.currentTarget as HTMLSelectElement).value as LogLevel)}>
+              {LOG_LEVELS.map((l) => (
+                <option value={l} selected={l === cfg.level}>{levelLabel(l)}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            class={cfg.recording ? "btn" : "btn btn--primary"}
+            data-testid="debug-log-toggle"
+            onClick={() => (cfg.recording ? stopLogRecording() : startLogRecording())}
+          >
+            {cfg.recording ? t("debug.recStop", "Stop recording") : t("debug.recStart", "Start recording")}
+          </button>
+        </div>
+        <p class="set-hint">{t("debug.recHint", "While recording, console messages, errors and app events at the chosen level are kept on this device, also after a reload, until you stop. The desktop app records its own log with the same setting.")}</p>
         <p class="dlg-note" data-testid="debug-log-summary">
           {t("debug.logCounts", "{n} entries · {e} errors · {w} warnings", { n: String(counts.total), e: String(counts.error), w: String(counts.warn) })}
         </p>
-        <pre class="debug-pre debug-log" data-testid="debug-log-pre">{logText.shown || t("debug.logEmpty", "No log entries.")}</pre>
+        <pre class="debug-pre debug-log" data-testid="debug-log-pre">{logText.shown || t("debug.logEmptyRec", "No log entries. Start recording, reproduce the problem, then save the log.")}</pre>
         <div class="dlg-actions debug-actions">
           <button type="button" class="btn" data-testid="debug-clear-log" onClick={async () => {
             if (await confirm(t("debug.clearTitle", "Clear the log?"), t("debug.clearMessage", "All log entries are removed from this device."), t("debug.clear", "Clear"))) clearLog();

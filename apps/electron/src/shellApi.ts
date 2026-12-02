@@ -261,8 +261,16 @@ export interface PdfReviewerShell {
     request(req: AiHttpRequest, sink: (e: AiHttpEvent) => void): string;
     abort(requestId: string): void;
   };
-  /** Debug log of the main process (shellApi >= 4, absent in older shells). */
-  readonly debug?: { shellLog(): Promise<ShellLogEntry[]> };
+  /**
+   * Debug log of the main process (shellApi >= 4, absent in older shells). Recording is off by default. The web app
+   * starts / stops it and picks the level (Help > Debug information); the setting is stored in
+   * <userData>/logs/config.json and is only changed through `setLogging`.
+   */
+  readonly debug?: {
+    shellLog(): Promise<ShellLogEntry[]>;
+    /** Start (`recording: true`) or stop recording, and set the lowest level kept (error > warn > info > debug). */
+    setLogging(cfg: { recording: boolean; level: "debug" | "info" | "warn" | "error" }): Promise<void>;
+  };
 }
 
 /** IPC channel names (main <-> preload). */
@@ -295,4 +303,5 @@ export const IPC = {
   /** main -> preload: { id, event: AiHttpEvent } */
   aiEvent: "pr:ai-event",
   debugShellLog: "pr:debug-shell-log",
+  debugSetLogging: "pr:debug-set-logging",
 } as const;

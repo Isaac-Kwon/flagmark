@@ -55,6 +55,7 @@ const api: PdfReviewerShell = {
   },
   debug: {
     shellLog: () => ipcRenderer.invoke(IPC.debugShellLog),
+    setLogging: (cfg) => ipcRenderer.invoke(IPC.debugSetLogging, { recording: !!cfg?.recording, level: String(cfg?.level) }),
   },
   ai: {
     saveProvider: (p) => ipcRenderer.invoke(IPC.aiSave, { id: String(p?.id), baseUrl: String(p?.baseUrl), key: p?.key === undefined ? undefined : p.key === null ? null : String(p.key) }),

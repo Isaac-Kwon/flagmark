@@ -13,7 +13,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { APP_HOST, APP_SCHEME, APP_URL, BASE_PATH, SHELL_API, bootTimeoutMs, devMode, embeddedWebDir, webSigningKeys, webUpdateUrl } from "./config";
 import { abortAllFor, abortRequest, keyedProviders, removeProvider, request as aiRequest, saveProvider } from "./aiBridge";
 import { LatexMemory, detectMain, loadProject, readCommentsFile, writeCommentsFile, writeEdits, type LoadedProject, type MainCandidate } from "./latexProject";
-import { installShellLogCapture, shellLogEntries } from "./debugLog";
+import { installShellLogCapture, setShellLogConfig, shellLogEntries, type ShellLogConfig } from "./debugLog";
 import { installProtocolHandler, registerAppScheme } from "./protocol";
 import { IPC, type BootReply, type LatexFindResult, type LatexWriteEdit, type LaunchFile, type ShellEvent } from "./shellApi";
 import { ShellUpdater } from "./shellUpdater";
@@ -413,6 +413,8 @@ function installIpc(): void {
   // AI provider bridge (docs/LLM.md A.2-A.3)
   // Debug log of this process (read by the web app's Debug information dialog)
   handle(IPC.debugShellLog, () => shellLogEntries());
+  // Recording switch and level, pushed by the web app (persisted to <userData>/logs/config.json)
+  handle(IPC.debugSetLogging, (_e, cfg) => setShellLogConfig((cfg ?? {}) as ShellLogConfig));
 
   handle(IPC.aiSave, (_e, p) => saveProvider((p ?? {}) as Parameters<typeof saveProvider>[0]));
   handle(IPC.aiRemove, (_e, id) => removeProvider(id));

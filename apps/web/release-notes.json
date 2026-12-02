@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.21.0",
+    "date": "2026-12-02",
+    "en": "The debug log is now off by default. Start and stop it in Help ▸ Debug information… or with Help ▸ Record debug log, and choose how much it keeps: errors only, warnings and errors, info, or everything (verbose). Recording continues across reloads and in every window until you stop it, and the desktop app's own log follows the same setting.",
+    "ko": "디버그 로그는 이제 기본으로 꺼져 있습니다. 도움말 ▸ 디버그 정보… 또는 도움말 ▸ 디버그 로그 기록에서 기록을 시작하고 멈출 수 있고, 남길 수준(오류만, 경고와 오류, 정보, 상세(모든 항목))을 고를 수 있습니다. 기록은 멈출 때까지 새로 고침과 모든 창에 걸쳐 이어지며, 데스크톱 앱 자체 로그도 같은 설정을 따릅니다."
+  },
+  {
     "version": "0.20.0",
     "date": "2026-12-02",
     "en": "Help ▸ Debug information… shows usage info and logs you can copy or save when reporting a problem. Usage info (JSON) lists versions, browser and screen, settings, AI providers without their keys, and how often each menu command was used. The log keeps recent console messages, errors and app events on this device, across reloads and windows; the desktop app adds its own log. Neither contains PDFs, notes, file names or API keys, and nothing is sent anywhere.",

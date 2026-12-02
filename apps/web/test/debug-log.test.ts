@@ -14,6 +14,15 @@ function stubStorage(initial: Record<string, string> = {}, opts: { failAbove?: n
   return m;
 }
 
+const CFG = "pdf-reviewer:debug-log-config";
+const REC = JSON.stringify({ recording: true, level: "debug", since: 1 });
+
+/** Start recording and drop the start marker so tests see only their own entries. */
+function on(m: Awaited<ReturnType<typeof fresh>>, level: "error" | "warn" | "info" | "debug" = "debug") {
+  m.startLogRecording(level);
+  m.clearLog();
+}
+
 async function fresh() {
   vi.resetModules();
   return await import("../src/debug/log");
@@ -67,6 +76,7 @@ describe("capture", () => {
     (globalThis as { console: unknown }).console = fake;
     try {
       const m = await fresh();
+      on(m);
       m.installLogCapture();
       m.installLogCapture(); // idempotent
       const wrapped = fake.log;
@@ -97,6 +107,7 @@ describe("capture", () => {
     (globalThis as { console: unknown }).console = fake;
     try {
       const m = await fresh();
+      on(m);
       const origLog = fake.log;
       fake.log = () => fake.log("again"); // would loop if unguarded
       m.installLogCapture();
@@ -111,6 +122,7 @@ describe("capture", () => {
   });
   it("truncates long messages", async () => {
     const m = await fresh();
+    on(m);
     m.logEvent("info", "app", "x".repeat(10000));
     expect(m.logEntries()[0].msg.length).toBeLessThanOrEqual(4001);
   });
@@ -121,6 +133,7 @@ describe("capture", () => {
     (globalThis as { console: unknown }).console = fake;
     try {
       const m = await fresh();
+      on(m);
       m.installLogCapture();
       fake.log({ bytes: new Uint8Array(5_000_000), buf: new ArrayBuffer(8) });
       fake.log({ rows: Array.from({ length: 100_000 }, (_, i) => ({ i })) });
@@ -137,7 +150,7 @@ describe("capture", () => {
 describe("persistence", () => {
   it("merges with other windows, sorts by time and trims to 1000", async () => {
     const other = Array.from({ length: 1200 }, (_, i) => ({ t: 1000 + i, level: "info", src: "app", win: "pdf", msg: `o${i}` }));
-    const store = stubStorage({ "pdf-reviewer:debug-log": JSON.stringify(other) });
+    const store = stubStorage({ "pdf-reviewer:debug-log": JSON.stringify(other), [CFG]: REC });
     const m = await fresh();
     m.logEvent("warn", "app", "mine");
     expect(m.logEntries().at(-1)!.msg).toBe("mine"); // pending visible before flush
@@ -150,7 +163,7 @@ describe("persistence", () => {
   });
   it("flushes on a debounce timer", async () => {
     vi.useFakeTimers();
-    const store = stubStorage();
+    const store = stubStorage({ [CFG]: REC });
     const m = await fresh();
     m.logEvent("info", "app", "a");
     expect(store.has("pdf-reviewer:debug-log")).toBe(false);
@@ -158,7 +171,7 @@ describe("persistence", () => {
     expect(JSON.parse(store.get("pdf-reviewer:debug-log")!)).toHaveLength(1);
   });
   it("survives corrupt storage and quota errors", async () => {
-    const store = stubStorage({ "pdf-reviewer:debug-log": "not json" });
+    const store = stubStorage({ "pdf-reviewer:debug-log": "not json", [CFG]: REC });
     const m = await fresh();
     m.logEvent("info", "app", "a");
     expect(() => m.flushLog()).not.toThrow();
@@ -168,7 +181,7 @@ describe("persistence", () => {
     expect(() => m.flushLog()).not.toThrow();
   });
   it("clearLog empties everything", async () => {
-    const store = stubStorage();
+    const store = stubStorage({ [CFG]: REC });
     const m = await fresh();
     m.logEvent("info", "app", "a");
     m.flushLog();
@@ -177,3 +190,113 @@ describe("persistence", () => {
     expect(store.has("pdf-reviewer:debug-log")).toBe(false);
   });
 });
+
+describe("recording config", () => {
+  it("is off by default and records nothing without formatting", async () => {
+    const orig = globalThis.console;
+    const nop = (..._a: unknown[]) => {};
+    const calls: unknown[][] = [];
+    const fake = { debug: nop, log: (...a: unknown[]) => void calls.push(a), info: nop, warn: nop, error: nop };
+    (globalThis as { console: unknown }).console = fake;
+    try {
+      const m = await fresh();
+      expect(m.logConfig.value).toEqual({ recording: false, level: "info", since: null });
+      m.installLogCapture();
+      let touched = 0;
+      const spy = {
+        toJSON() {
+          touched++;
+          return 1;
+        },
+        get boom(): string {
+          touched++;
+          throw new Error("formatted");
+        },
+      };
+      const err = { get stack() { touched++; return "s"; }, name: "E", message: "m" };
+      fake.log(spy, err);
+      fake.error(spy);
+      m.logEvent("error", "app", "nope");
+      expect(calls).toHaveLength(1); // original still called
+      expect(touched).toBe(0);
+      expect(m.logEntries()).toEqual([]);
+    } finally {
+      (globalThis as { console: unknown }).console = orig;
+    }
+  });
+  it("filters by threshold for each level", async () => {
+    const expected = {
+      error: ["error"],
+      warn: ["error", "warn"],
+      info: ["error", "warn", "info"],
+      debug: ["error", "warn", "info", "debug"],
+    } as const;
+    for (const th of m_levels()) {
+      const m = await fresh();
+      on(m, th);
+      for (const l of ["debug", "info", "warn", "error"] as const) m.logEvent(l, "app", l);
+      expect(m.logEntries().map((e) => e.msg).sort()).toEqual([...expected[th]].sort());
+      expect(m.levelEnabled("error")).toBe(true);
+      expect(m.levelEnabled("debug")).toBe(th === "debug");
+    }
+  });
+  it("writes markers on start, level change and stop, bypassing the gate", async () => {
+    const store = stubStorage();
+    const m = await fresh();
+    m.startLogRecording("error");
+    m.setLogLevel("debug");
+    m.stopLogRecording();
+    expect(m.logConfig.value).toEqual({ recording: false, level: "debug", since: null });
+    expect(m.logEntries().map((e) => [e.src, e.level, e.msg])).toEqual([
+      ["app", "info", "log recording started (level: error)"],
+      ["app", "info", "log level: debug"],
+      ["app", "info", "log recording stopped"],
+    ]);
+    // Stopping flushed and kept the entries.
+    expect(JSON.parse(store.get("pdf-reviewer:debug-log")!)).toHaveLength(3);
+    m.logEvent("error", "app", "after stop");
+    expect(m.logEntries()).toHaveLength(3);
+  });
+  it("persists config and falls back to defaults on invalid stored config", async () => {
+    const store = stubStorage();
+    const m = await fresh();
+    m.startLogRecording("warn");
+    const saved = JSON.parse(store.get(CFG)!);
+    expect(saved).toMatchObject({ recording: true, level: "warn" });
+    expect(typeof saved.since).toBe("number");
+    const m2 = await fresh(); // "reload"
+    expect(m2.logConfig.value).toEqual(saved);
+    expect(m2.levelEnabled("warn")).toBe(true);
+    expect(m2.levelEnabled("info")).toBe(false);
+    for (const bad of ["not json", '{"recording":true,"level":"loud"}', "null", "[]"]) {
+      stubStorage({ [CFG]: bad });
+      const m3 = await fresh();
+      expect(m3.logConfig.value.level).toBe("info");
+      expect(m3.logConfig.value.recording).toBe(bad.includes('"recording":true'));
+    }
+    stubStorage({ [CFG]: "not json" });
+    expect((await fresh()).logConfig.value).toEqual({ recording: false, level: "info", since: null });
+  });
+  it("follows config changes made in another window via storage events", async () => {
+    stubStorage();
+    const handlers: Record<string, (ev: unknown) => void> = {};
+    (globalThis as { window?: unknown }).window = { addEventListener: (n: string, h: (ev: unknown) => void) => void (handlers[n] = h) };
+    try {
+      const m = await fresh();
+      const v = m.logVersion.value;
+      handlers.storage({ key: "other", newValue: REC });
+      expect(m.logConfig.value.recording).toBe(false);
+      handlers.storage({ key: CFG, newValue: JSON.stringify({ recording: true, level: "warn", since: 5 }) });
+      expect(m.logConfig.value).toEqual({ recording: true, level: "warn", since: 5 });
+      expect(m.logVersion.value).toBeGreaterThan(v);
+      handlers.storage({ key: CFG, newValue: null });
+      expect(m.logConfig.value.recording).toBe(false);
+    } finally {
+      delete (globalThis as { window?: unknown }).window;
+    }
+  });
+});
+
+function m_levels() {
+  return ["error", "warn", "info", "debug"] as const;
+}

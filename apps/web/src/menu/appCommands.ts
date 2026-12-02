@@ -12,6 +12,7 @@ import { themeModeLabel } from "../app/ThemeToggle";
 import { UI_STYLES, currentUiStyle, setUiStyle, uiStyleLabel } from "../app/uiStyle";
 import { ISSUES_URL, openAbout } from "../about/About";
 import { openDebugInfo } from "../debug/DebugDialog";
+import { logConfig, startLogRecording, stopLogRecording } from "../debug/log";
 import { openGuide } from "../onboarding/Guide";
 import { openLatexAddon } from "../about/LatexAddon";
 import { latexSendAvailable, openLatexSend } from "../latex/LatexSend";
@@ -209,6 +210,15 @@ export function registerAppCommands(): void {
   registerMenuItems(MENU.help, ["help.reportIssue"], { group: "help", order: 13 });
   registerMenuItems(MENU.help, ["help.updates"], { group: "updates", order: 20 });
   registerCommand({ id: "help.debug", label: () => t("menu.debugInfo", "Debug information…"), run: () => openDebugInfo() });
+  registerCommand({
+    id: "help.debugRecord",
+    label: () => t("menu.debugRecord", "Record debug log"),
+    kind: "checkbox",
+    checked: () => logConfig.value.recording,
+    // Starting keeps the level chosen in the Debug information dialog.
+    run: () => (logConfig.value.recording ? stopLogRecording() : startLogRecording()),
+  });
+  registerMenuItems(MENU.help, ["help.debugRecord"], { group: "about", order: 28 });
   registerMenuItems(MENU.help, ["help.debug"], { group: "about", order: 29 });
   registerMenuItems(MENU.help, ["help.about"], { group: "about", order: 30 });
 }

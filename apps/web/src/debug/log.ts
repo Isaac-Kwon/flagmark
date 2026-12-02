@@ -1,6 +1,8 @@
 // Debug log: a small ring buffer fed by console.*, window errors and logEvent(), persisted in localStorage so
 // it survives reloads and is shared by every window of the app. Redacted at capture time. Node-safe (unit tests).
-import { signal } from "@preact/signals";
+// Recording is OFF by default: the user starts/stops it and picks a verbosity threshold (logConfig, persisted and
+// synced across windows). Everything is gated on levelEnabled() before any formatting work is done.
+import { signal, type Signal } from "@preact/signals";
 import { windowRole } from "../session/role";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -16,6 +18,16 @@ export interface LogEntry {
 }
 
 export const LOG_KEY = "pdf-reviewer:debug-log";
+export const LOG_CONFIG_KEY = "pdf-reviewer:debug-log-config";
+/** Least to most verbose. */
+export const LOG_LEVELS: readonly LogLevel[] = ["error", "warn", "info", "debug"];
+export interface LogConfig {
+  recording: boolean;
+  /** Threshold: entries at or above this severity are recorded ("warn" records warn + error). */
+  level: LogLevel;
+  /** Epoch ms when recording started, null when stopped. */
+  since: number | null;
+}
 const MAX_PERSISTED = 1000;
 const MAX_MEMORY = 1000;
 const MAX_MSG = 4000;
@@ -38,6 +50,51 @@ function storage(): Storage | null {
   } catch {
     return null;
   }
+}
+
+// ---- config -------------------------------------------------------------------------------------------------
+
+const DEFAULT_CONFIG: LogConfig = { recording: false, level: "info", since: null };
+
+function parseConfig(raw: unknown): LogConfig {
+  try {
+    const o = (typeof raw === "string" ? JSON.parse(raw) : raw) as Partial<LogConfig> | null;
+    if (!o || typeof o !== "object") return { ...DEFAULT_CONFIG };
+    const level = LOG_LEVELS.includes(o.level as LogLevel) ? (o.level as LogLevel) : DEFAULT_CONFIG.level;
+    const recording = o.recording === true;
+    const since = recording && typeof o.since === "number" && Number.isFinite(o.since) ? o.since : null;
+    return { recording, level, since };
+  } catch {
+    return { ...DEFAULT_CONFIG };
+  }
+}
+
+function readConfig(): LogConfig {
+  try {
+    const raw = storage()?.getItem(LOG_CONFIG_KEY);
+    return raw ? parseConfig(raw) : { ...DEFAULT_CONFIG };
+  } catch {
+    return { ...DEFAULT_CONFIG };
+  }
+}
+
+/** Current recording state; read from storage at import, kept in sync with other windows. */
+export const logConfig: Signal<LogConfig> = signal(readConfig());
+
+function setConfig(next: LogConfig): void {
+  logConfig.value = next;
+  try {
+    storage()?.setItem(LOG_CONFIG_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+  logVersion.value++;
+}
+
+/** True when recording is on and `level` is within the chosen threshold. Cheap; call before any formatting. */
+export function levelEnabled(level: LogLevel): boolean {
+  const c = logConfig.value;
+  return c.recording && LOG_LEVELS.indexOf(level) <= LOG_LEVELS.indexOf(c.level);
 }
 
 function winKind(): string {
@@ -186,7 +243,7 @@ function push(level: LogLevel, src: string, raw: string): void {
 
 /** Record an app-level event. Never throws. */
 export function logEvent(level: LogLevel, src: string, msg: string): void {
-  if (busy) return;
+  if (busy || !levelEnabled(level)) return;
   busy = true;
   try {
     push(level, src, String(msg));
@@ -195,6 +252,47 @@ export function logEvent(level: LogLevel, src: string, msg: string): void {
   } finally {
     busy = false;
   }
+}
+
+/** Marker entry (src "app"): written regardless of the threshold so the saved log shows where recording changes. */
+function marker(msg: string): void {
+  if (busy) return;
+  busy = true;
+  try {
+    push("info", "app", msg);
+  } catch {
+    /* never throw from logging */
+  } finally {
+    busy = false;
+  }
+}
+
+/** Start recording (optionally choosing the level; unchanged if omitted). */
+export function startLogRecording(level?: LogLevel): void {
+  const cur = logConfig.value;
+  const lv = level && LOG_LEVELS.includes(level) ? level : cur.level;
+  if (cur.recording) {
+    setLogLevel(lv);
+    return;
+  }
+  setConfig({ recording: true, level: lv, since: Date.now() });
+  marker(`log recording started (level: ${lv})`);
+}
+
+/** Stop recording; the entries stay so the user can save them. */
+export function stopLogRecording(): void {
+  const cur = logConfig.value;
+  if (!cur.recording) return;
+  marker("log recording stopped");
+  setConfig({ ...cur, recording: false, since: null });
+  flushLog();
+}
+
+export function setLogLevel(level: LogLevel): void {
+  const cur = logConfig.value;
+  if (!LOG_LEVELS.includes(level) || cur.level === level) return;
+  if (cur.recording) marker(`log level: ${level}`);
+  setConfig({ ...cur, level });
 }
 
 /** All entries, oldest first (earlier page loads and other windows included). */
@@ -253,7 +351,7 @@ export function installLogCapture(): void {
           } catch {
             /* ignore */
           }
-          if (busy) return;
+          if (busy || !levelEnabled(level)) return;
           busy = true;
           try {
             push(level, "console", args.map(formatArg).join(" "));
@@ -285,4 +383,17 @@ export function installLogCapture(): void {
   } catch {
     /* never throw */
   }
+}
+
+// Another window started/stopped/changed recording: follow it (no write-back, the key is already stored).
+try {
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("storage", (ev: StorageEvent) => {
+      if (ev.key !== null && ev.key !== LOG_CONFIG_KEY) return;
+      logConfig.value = parseConfig(ev.key === null ? null : ev.newValue);
+      logVersion.value++;
+    });
+  }
+} catch {
+  /* never throw */
 }
