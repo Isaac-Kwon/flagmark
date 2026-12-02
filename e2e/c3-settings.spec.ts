@@ -138,6 +138,26 @@ test("interface size zooms the app: menus open under their title, the PDF canvas
   expect(backing / (shown * dpr)).toBeLessThan(1.03);
 });
 
+test("Ctrl+= / Ctrl+- / Ctrl+0 step the interface size, also while typing in the notes", async ({ page }) => {
+  await openFixture(page, PDF);
+  const ta = page.locator("textarea.notes-editor");
+  await ta.click();
+  const zoom = page.locator("html");
+  await page.keyboard.press("ControlOrMeta+Equal");
+  await expect(zoom).toHaveCSS("zoom", "1.1");
+  await page.keyboard.press("ControlOrMeta+Equal");
+  await expect(zoom).toHaveCSS("zoom", "1.25");
+  await page.keyboard.press("ControlOrMeta+Minus");
+  await expect(zoom).toHaveCSS("zoom", "1.1");
+  await page.keyboard.press("ControlOrMeta+Digit0");
+  await expect(zoom).toHaveCSS("zoom", "1");
+  await expect(ta).toHaveValue("");
+  // The setting remembers the last size.
+  await page.keyboard.press("ControlOrMeta+Minus");
+  await page.reload();
+  await expect(zoom).toHaveCSS("zoom", "0.9");
+});
+
 test("legacy monospace key is migrated into the settings JSON", async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded")) {

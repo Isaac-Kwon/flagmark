@@ -7,6 +7,8 @@ import { isDialogOpen, openDialog } from "./dialog";
 import { isMac, isQuestionMark, keyName } from "./keys";
 import { formatShortcut } from "../menu/registry";
 import { SHORTCUTS } from "../menu/shortcuts";
+import { UI_SCALE_KEYS } from "../app/uiScaleKeys";
+import { coarsePointer } from "../mobile/device";
 import { windowRole } from "../session/role";
 import { aiConfigured } from "../ai/store";
 import { can, startAsk, startPolish } from "../ai/entry";
@@ -65,6 +67,12 @@ export function openShortcutsDialog(): void {
         [k(SHORTCUTS.save), t("keys.save", "Save the review as .md")],
         [k(SHORTCUTS.copy), t("keys.copy", "Copy the review output")],
         [k(SHORTCUTS.update), t("keys.update", "Open the update dialog (when an update is available)")],
+        ...(coarsePointer.peek()
+          ? []
+          : ([
+              [k(UI_SCALE_KEYS.larger, UI_SCALE_KEYS.smaller), t("keys.uiScale", "Larger / smaller interface (Settings ▸ Appearance ▸ Interface size)")],
+              [k(UI_SCALE_KEYS.reset), t("keys.uiScaleReset", "Interface size back to 100%")],
+            ] as Array<[string, string]>)),
         [k(SHORTCUTS.help), t("keys.help", "Show this table (outside text fields)")],
         [mac ? k(SHORTCUTS.menubar) : `${k(SHORTCUTS.menubar)} / Alt`, t("keys.menubar", "Focus the menu bar (arrow keys move, Enter opens, Esc returns)")],
         ["Esc", t("keys.esc", "Close a dialog")],

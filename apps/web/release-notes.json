@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.16.0",
+    "date": "2026-12-02",
+    "en": "Change the interface size from the keyboard: Ctrl+= makes the whole app larger, Ctrl+- smaller and Ctrl+0 returns to 100% (Cmd on a Mac). They work in every window, also while typing in the notes, and View ▸ Interface size has the same commands plus the list of sizes. The PDF keeps its own zoom.",
+    "ko": "키보드로 화면 크기를 바꿀 수 있습니다. Ctrl+=는 앱 전체를 크게, Ctrl+-는 작게, Ctrl+0은 100%로 되돌립니다(Mac은 Cmd). 노트를 입력하는 중을 포함해 모든 창에서 동작하고, 보기 ▸ 화면 크기 메뉴에서도 같은 명령과 크기 목록을 고를 수 있습니다. PDF는 자체 확대/축소를 그대로 유지합니다."
+  },
+  {
     "version": "0.15.0",
     "date": "2026-12-02",
     "en": "New in Settings ▸ Advanced: Export settings saves every setting (appearance, editor, review tags, email format, AI providers and their task choices) as one JSON file. If any AI provider has an API key, you are asked first whether to include the keys; they would be written to the file as plain text. In the desktop app the keys stay in the system keychain and are never exported.",

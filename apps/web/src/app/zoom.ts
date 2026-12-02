@@ -4,6 +4,7 @@
 // the zoom. Code that places a fixed / absolute element from those coordinates converts them with these helpers
 // ("layout px"). The PDF scroll container and the area-select layer undo the zoom (pdf.css), so pdf.js and code
 // that works only inside them keep plain viewport pixels.
+import { UI_SCALES } from "../settings/schema";
 
 /** The zoom factor of <html> (1 when unset or unsupported). */
 export function uiZoom(): number {
@@ -44,4 +45,19 @@ export function layoutPoint(x: number, y: number, z = uiZoom()): { x: number; y:
 /** The window's size in layout px. */
 export function layoutViewport(z = uiZoom()): { width: number; height: number } {
   return { width: window.innerWidth / z, height: window.innerHeight / z };
+}
+
+/** The next listed size above (dir 1) or below (dir -1) `cur`; `cur` itself at either end. */
+export function stepScale(cur: number, dir: 1 | -1): number {
+  if (dir > 0) return UI_SCALES.find((s) => s > cur + 1e-6) ?? cur;
+  return [...UI_SCALES].reverse().find((s) => s < cur - 1e-6) ?? cur;
+}
+
+/** Which action a keydown asks for (layout-independent for the digit row / numpad, `key` for the rest). */
+export function uiScaleKeyAction(e: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey">, mac: boolean): "larger" | "smaller" | "reset" | null {
+  if (e.altKey || !(mac ? e.metaKey : e.ctrlKey)) return null;
+  if (e.key === "=" || e.key === "+" || e.code === "Equal" || e.code === "NumpadAdd") return "larger";
+  if (e.key === "-" || e.key === "_" || e.code === "Minus" || e.code === "NumpadSubtract") return "smaller";
+  if (e.code === "Digit0" || e.code === "Numpad0" || e.key === "0") return "reset";
+  return null;
 }

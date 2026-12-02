@@ -13,6 +13,8 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./app/app.css";
 import { initPwa } from "./pwa";
 import { initSession } from "./session";
+// Ctrl/Cmd+= / - / 0 and View ▸ Interface size, in every window kind (the full-view window has no menubar).
+import "./app/uiScaleKeys";
 
 render(<App />, document.getElementById("app")!);
 initSession();
