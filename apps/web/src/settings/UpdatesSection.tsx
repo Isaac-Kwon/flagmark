@@ -10,8 +10,8 @@ import { updateActionText as actionText } from "../pwa/UpdateButton";
 import { openUpdateModal, updateProvider } from "../pwa/updates";
 
 /** Section to reveal when the Settings dialog opens next. */
-export const settingsSectionRequest = signal<"updates" | null>(null);
-export function requestSettingsSection(s: "updates"): void {
+export const settingsSectionRequest = signal<"updates" | "tags" | null>(null);
+export function requestSettingsSection(s: "updates" | "tags"): void {
   settingsSectionRequest.value = s;
 }
 

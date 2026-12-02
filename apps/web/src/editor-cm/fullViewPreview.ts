@@ -5,6 +5,7 @@
 // become page heading widgets; the `---` before the export history becomes a plain rule.
 import { fullViewSections, type FullViewSection } from "../notes/fullViewSections";
 import { computeLivePreview, type CardSpec, type InlineSpec } from "./livePreview";
+import type { TagDef } from "../notes/tags";
 
 export interface FullViewCard extends CardSpec {
   /** Page the quote belongs to (its section's page). */
@@ -32,7 +33,7 @@ function lineEnd(text: string, from: number): number {
   return nl < 0 ? text.length : nl;
 }
 
-export function computeFullViewPreview(text: string): FullViewPreview {
+export function computeFullViewPreview(text: string, tags: readonly TagDef[] = []): FullViewPreview {
   const sections = fullViewSections(text);
   const out: FullViewPreview = { sections, pageHeads: [], rules: [], cards: [], inline: [] };
   for (const s of sections) {
@@ -47,7 +48,7 @@ export function computeFullViewPreview(text: string): FullViewPreview {
     if (end > s.bodyFrom && text[end - 1] === "\n") end--;
     if (end <= s.bodyFrom) continue;
     const body = text.slice(s.bodyFrom, end);
-    const lp = computeLivePreview(body, []);
+    const lp = computeLivePreview(body, [], tags);
     const d = s.bodyFrom;
     if (s.kind === "page") for (const c of lp.cards) out.cards.push({ ...c, from: c.from + d, to: c.to + d, page: s.page! });
     for (const i of lp.inline) out.inline.push(shift(i, d));

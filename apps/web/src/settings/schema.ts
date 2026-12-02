@@ -1,6 +1,7 @@
 // Settings JSON (localStorage `pdf-reviewer:settings`, §12.2): pure parse / merge / migrate helpers (no DOM).
 // Other modules write their own keys into the same object (lang in app/i18n.ts, prettyEditor), so every
 // write is a read-modify-write that keeps keys it does not know.
+import { normalizeTags, type TagDef } from "../notes/tags";
 import { DEFAULT_EMAIL_FORMAT, EMAIL_LINE_NUMBERS, normalizeEmailFormat, type EmailFormat, type EmailLineNumbers } from "@pdf-reviewer/core";
 
 export const SETTINGS_KEY = "pdf-reviewer:settings";
@@ -68,6 +69,12 @@ export interface Settings {
   emailGroupByPage: boolean;
   /** Email version: show the result as tagged parts (which template / field made which text). */
   emailShowParts: boolean;
+  /** Review tags (notes/tags.ts): null = the built-in template for the UI language. */
+  tags: TagDef[] | null;
+  /** Draw review tags as chips / coloured text in Formatted mode and the formatted full view. */
+  tagsEnabled: boolean;
+  /** Tag buttons in the formatting toolbar (insert "[label] " at the cursor). */
+  tagsInToolbar: boolean;
 }
 
 export const FONT_SCALES = [0.9, 1, 1.15, 1.3, 1.5] as const;
@@ -97,6 +104,9 @@ export const DEFAULT_SETTINGS: Settings = {
   emailShorten: true,
   emailGroupByPage: false,
   emailShowParts: false,
+  tags: null,
+  tagsEnabled: true,
+  tagsInToolbar: true,
 };
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -153,6 +163,9 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     emailShorten: bool(raw.emailShorten, d.emailShorten),
     emailGroupByPage: bool(raw.emailGroupByPage, d.emailGroupByPage),
     emailShowParts: bool(raw.emailShowParts, d.emailShowParts),
+    tags: normalizeTags(raw.tags),
+    tagsEnabled: bool(raw.tagsEnabled, d.tagsEnabled),
+    tagsInToolbar: bool(raw.tagsInToolbar, d.tagsInToolbar),
   };
 }
 

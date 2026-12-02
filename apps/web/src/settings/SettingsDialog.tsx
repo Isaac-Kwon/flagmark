@@ -13,6 +13,7 @@ import { Icon, type IconName } from "../app/Icon";
 import { themeModeLabel } from "../app/ThemeToggle";
 import { settings, updateSettings } from "./store";
 import { UpdatesSection, requestSettingsSection } from "./UpdatesSection";
+import { TagsSection } from "./TagsSection";
 import { prettySupported } from "../editor-cm/prefs";
 import { coarsePointer } from "../mobile/device";
 import { isPhone } from "../mobile/device";
@@ -326,6 +327,8 @@ function SettingsBody(props: { close: () => void }) {
           )}
         </Section>
 
+        <TagsSection />
+
         <Section title={t("settings.storage", "PDF storage")} id="set-h-storage">
           <Row label={t("settings.storageMode", "Where to keep PDFs")} labelFor="set-storage" hint={storageHint}>
             <select id="set-storage" class="field" data-testid="set-storage" value={s.pdfStorage} onChange={(e) => void changeStorage((e.currentTarget as HTMLSelectElement).value as PdfStorageMode)}>
@@ -364,8 +367,8 @@ function SettingsBody(props: { close: () => void }) {
   );
 }
 
-/** `section: "updates"` scrolls to Settings ▸ Updates. */
-export function openSettings(opts: { section?: "updates" } = {}): Promise<null | true> {
+/** `section` scrolls to Settings ▸ Updates / Tags. */
+export function openSettings(opts: { section?: "updates" | "tags" } = {}): Promise<null | true> {
   if (opts.section) requestSettingsSection(opts.section);
   return openDialog<true>(t("settings.title", "Settings"), (close) => <SettingsBody close={() => close(true)} />, { medium: true });
 }

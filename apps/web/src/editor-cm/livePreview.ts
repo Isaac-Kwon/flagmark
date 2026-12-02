@@ -6,11 +6,14 @@
 //   * Semi-WYSIWYG: emphasis, strong emphasis, ~~strikethrough~~, inline code and list markers are rendered
 //     (markers hidden) unless a selection touches that element itself, so only the span being edited shows its
 //     raw Markdown; a heading shows its "## " while a selection is on its line.
+//   * Review tags (notes/tags.ts): a "[label]" from the tag list becomes a coloured chip (brackets hidden) or
+//     coloured text; while a selection touches it, it stays coloured with its brackets shown. Not inside code.
 // Inline syntax comes from @lezer/markdown (CommonMark + GFM strikethrough, same fence rules as the core parser).
 import { Strikethrough, TaskList, parser as baseParser } from "@lezer/markdown";
 
 const parser = baseParser.configure([Strikethrough, TaskList]);
 import { parseNote, type QuoteHead } from "@pdf-reviewer/core";
+import { findTags, tagCss, type TagDef } from "../notes/tags";
 
 export interface SelRange {
   from: number;
@@ -43,7 +46,9 @@ export type InlineSpec =
    */
   | { type: "task"; from: number; to: number; checked: boolean }
   /** Line decoration (class) for the line starting at `at`. */
-  | { type: "line"; at: number; cls: string };
+  | { type: "line"; at: number; cls: string }
+  /** Review tag: colour [from, to) (`color` is a validated CSS colour); chip = pill look (brackets hidden separately). */
+  | { type: "tag"; from: number; to: number; color: string; chip: boolean };
 
 export interface LivePreview {
   cards: CardSpec[];
@@ -94,11 +99,14 @@ const INLINE: Record<string, { cls: string; mark: string }> = {
   InlineCode: { cls: "cm-md-code", mark: "CodeMark" },
 };
 
+/** Nodes whose text never holds a review tag. */
+const NO_TAG = new Set(["InlineCode", "FencedCode", "CodeBlock", "HTMLBlock", "CommentBlock", "TaskMarker", "URL", "Autolink"]);
+
 /**
  * Compute the live preview for `text` given the editor selections (empty list = editor not focused: render
- * everything).
+ * everything) and the review tags in effect.
  */
-export function computeLivePreview(text: string, selections: SelRange[]): LivePreview {
+export function computeLivePreview(text: string, selections: SelRange[], tags: readonly TagDef[] = []): LivePreview {
   const starts = lineStarts(text);
   const allCards = quoteCards(text);
   const cards = allCards.filter((c) => !selections.some((s) => touches(s, c.from, c.to)));
@@ -127,6 +135,7 @@ export function computeLivePreview(text: string, selections: SelRange[]): LivePr
   };
 
   const inline: InlineSpec[] = [];
+  const noTag: SelRange[] = [];
   const tree = parser.parse(text);
   tree.iterate({
     enter(n) {
@@ -205,5 +214,26 @@ export function computeLivePreview(text: string, selections: SelRange[]): LivePr
       return true;
     },
   });
+  const matches = findTags(text, tags);
+  if (matches.length)
+    tree.iterate({
+      enter(n) {
+        if (!NO_TAG.has(n.name)) return true;
+        noTag.push({ from: n.from, to: n.to });
+        return false;
+      },
+    });
+  for (const m of matches) {
+    if (cardSpan(m.from, m.to) || noTag.some((r) => r.from < m.to && r.to > m.from)) continue;
+    const color = tagCss(m.tag.color);
+    const editing = selections.some((s) => touches(s, m.from, m.to));
+    if (m.tag.style === "chip" && !editing) {
+      inline.push({ type: "hide", from: m.from, to: m.from + 1 });
+      inline.push({ type: "tag", from: m.from + 1, to: m.to - 1, color, chip: true });
+      inline.push({ type: "hide", from: m.to - 1, to: m.to });
+    } else {
+      inline.push({ type: "tag", from: m.from, to: m.to, color, chip: false });
+    }
+  }
   return { cards, inline };
 }

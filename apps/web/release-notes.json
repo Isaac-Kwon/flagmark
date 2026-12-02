@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.12.0",
+    "date": "2026-12-02",
+    "en": "Review tags: write a tag in brackets, such as [Delete], [Edit], [Question] or [Comment], and the Formatted notes editor and the full view show it as a coloured chip. Buttons in the formatting toolbar insert them. In Settings ▸ Tags you can rename the tags, pick a colour (or a custom one), show a tag as a chip or as coloured text, and add your own. The saved review keeps the plain text.",
+    "ko": "리뷰 태그: [삭제], [수정], [질문], [코멘트]처럼 대괄호로 태그를 쓰면 서식 모드 노트 편집기와 전체 보기에서 색이 있는 칩으로 보입니다. 서식 도구 모음의 버튼으로 바로 넣을 수 있습니다. 설정 ▸ 태그에서 이름을 바꾸고, 색(직접 지정 포함)과 칩/색 글자 모양을 고르고, 원하는 태그를 더 추가할 수 있습니다. 저장되는 리뷰에는 텍스트 그대로 남습니다."
+  },
+  {
     "version": "0.11.4",
     "date": "2026-12-02",
     "en": "In the Formatted notes editor, the arrow keys no longer jump over several lines next to quote cards: ↑ and ↓ move one line at a time and skip each card as a whole. Clicks below a quote card also land on the line you clicked, instead of the line above it.",

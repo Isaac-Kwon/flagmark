@@ -23,6 +23,8 @@
 .set-text > label, .set-label { font-weight: var(--fw-medium); }
 .set-control { display: flex; justify-content: flex-end; min-width: 0; }
 .set-control .field { width: 100%; }
+/* Segmented choices (Theme) wrap as whole chips when a large font size leaves the column too narrow. */
+.set-control .seg { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .set-hint { color: var(--text-muted); font-size: var(--fs-sm); margin: 0; }
 .set-hint--block { margin-top: var(--space-1); }
 @media (max-width: 520px) {
@@ -128,4 +130,30 @@
 .upd-actions { flex-wrap: wrap; gap: var(--space-2); }
 @media (max-width: 560px) {
   .set-control--text { align-items: flex-start; text-align: left; }
+}
+
+/* ---- Review tags (notes/tags.ts): chip preview, used by the toolbar tag buttons and Settings ▸ Tags.
+   Same look as .cm-md-tag in editor-cm/cm.css; --tag-c comes from an inline style. */
+.tag-chip {
+  --tag-c: var(--text-muted);
+  display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;
+  padding: 0.05em 0.5em; border-radius: var(--radius-full); font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.5;
+  color: color-mix(in srgb, var(--tag-c) 80%, var(--text));
+  background: color-mix(in srgb, var(--tag-c) 15%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tag-c) 35%, transparent);
+}
+.tag-chip--text { padding: 0; background: none; box-shadow: none; font-size: var(--fs-sm); color: color-mix(in srgb, var(--tag-c) 78%, var(--text)); }
+@media (forced-colors: active) { .tag-chip:not(.tag-chip--text) { border: 1px solid CanvasText; box-shadow: none; } }
+
+.tag-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); }
+.tag-row { display: grid; grid-template-columns: 4.75rem minmax(5rem, 1fr) 7.5rem 6.25rem auto; gap: var(--space-2); align-items: center; }
+.tag-row .field { min-width: 0; }
+.tag-row__preview { min-width: 0; }
+.tag-row__color { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.tag-row__color select { flex: 1; min-width: 0; }
+.tag-row__color input[type="color"] { width: 28px; height: 28px; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: none; cursor: pointer; }
+.tag-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+@media (max-width: 520px) {
+  .tag-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tag-row__preview { grid-column: 1 / -1; }
 }

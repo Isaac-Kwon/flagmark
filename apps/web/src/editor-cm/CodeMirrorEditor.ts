@@ -20,6 +20,8 @@ import { t } from "../app/i18n";
 import type { NotesEditor } from "../notes/editor";
 import { isQuoteUncertain, recallCard, recallRevision } from "../recall/notesRecall";
 import { computeLivePreview } from "./livePreview";
+import { tagDeco } from "./tagDeco";
+import { activeTags } from "../notes/tagStore";
 import { CardWidget, el, type CardBehavior } from "./cards";
 import { TaskWidget } from "./taskWidget";
 import { inlineSuggestions, sameSuggestions, setSuggestionsEffect, type InlineCtx } from "./inlineSuggestions";
@@ -73,7 +75,7 @@ const lineDeco = (cls: string) => lineCache.get(cls) ?? (lineCache.set(cls, Deco
 function buildDecorations(state: EditorState, page: number, flash: number | null, ctx: Ctx): DecorationSet {
   // Unfocused editor: render everything (the stored caret would otherwise keep the first block raw).
   const sels = ctx.focused ? state.selection.ranges.map((r) => ({ from: r.from, to: r.to })) : [];
-  const lp = computeLivePreview(state.doc.toString(), sels);
+  const lp = computeLivePreview(state.doc.toString(), sels, activeTags.peek());
   const out: Range<Decoration>[] = [];
   for (const c of lp.cards) {
     const widget = new CardWidget(c, page, isQuoteUncertain(page, c.text), flash !== null && flash >= c.from && flash <= c.to, EDITOR_CARDS);
@@ -84,6 +86,7 @@ function buildDecorations(state: EditorState, page: number, flash: number | null
     else if (s.type === "bullet") out.push(bullet.range(s.from, s.to));
     else if (s.type === "task") out.push((s.checked ? taskOn : taskOff).range(s.from, s.to));
     else if (s.type === "mark") out.push(markDeco(s.cls).range(s.from, s.to));
+    else if (s.type === "tag") out.push(tagDeco(s.color, s.chip).range(s.from, s.to));
     else out.push(lineDeco(s.cls).range(s.at));
   }
   return Decoration.set(out, true);
@@ -168,6 +171,7 @@ export class CodeMirrorEditor implements NotesEditor {
       effect(() => {
         recallRevision.value;
         reviewHistory.value;
+        activeTags.value;
         doc.value?.sha256;
         if (first) {
           first = false;

@@ -12,6 +12,11 @@ import { getEditor } from "./controller";
 import type { NotesEditor } from "./editor";
 import { isMac } from "./keys";
 import { activeFormats, applyFormat, continueList, type FormatKind } from "./mdFormat";
+import { settings } from "../settings/store";
+import { TagChip } from "../settings/TagsSection";
+import { openSettings } from "../settings/SettingsDialog";
+import { tagList } from "./tagStore";
+import { insertTagEdit } from "./tags";
 
 export interface FormatDef {
   kind: FormatKind;
@@ -47,6 +52,16 @@ export async function runFormat(kind: FormatKind): Promise<void> {
   ed.replaceRange(edit.from, edit.to, edit.insert, edit.selFrom, edit.selTo);
 }
 
+/** Insert "[label] " at the notes editor's cursor (toolbar tag button). */
+export async function insertTag(label: string): Promise<void> {
+  const ed = getEditor();
+  if (!ed || notesReadOnly.peek()) return;
+  if (ed.isComposing()) await ed.commitComposition();
+  const edit = insertTagEdit(ed.getValue(), ed.getSelection(), label);
+  if (!edit) return;
+  ed.replaceRange(edit.from, edit.to, edit.insert, edit.selFrom, edit.selTo);
+}
+
 /** Enter on a list item: continue (or end) the list. True when handled (the caller swallows the key). */
 export function continueListInEditor(): boolean {
   const ed = getEditor();
@@ -78,6 +93,42 @@ export function trackFormats(ed: NotesEditor): () => void {
   };
 }
 
+/** Review tags (Settings ▸ Tags): one button per tag inserts it; the last button edits the list. */
+function TagButtons(props: { readOnly: boolean }) {
+  const tags = tagList.value.filter((x) => x.label.trim());
+  return (
+    <>
+      <span class="notes-fmt__sep" aria-hidden="true" />
+      <span class="notes-fmt__tags" role="group" aria-label={t("tags.insertGroup", "Insert tag")} data-testid="notes-format-tags">
+        {tags.map((tag) => {
+          const label = tag.label.trim();
+          return (
+            <button
+              type="button"
+              class="btn btn--ghost btn--sm notes-fmt__tag"
+              title={t("tags.insert", "Insert [{tag}]", { tag: label })}
+              data-tag={label}
+              disabled={props.readOnly}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void insertTag(label)}
+            >
+              <TagChip tag={tag} />
+            </button>
+          );
+        })}
+        <IconButton
+          icon="palette"
+          size="sm"
+          label={t("tags.edit", "Edit tags…")}
+          data-testid="notes-format-tags-edit"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => void openSettings({ section: "tags" })}
+        />
+      </span>
+    </>
+  );
+}
+
 export function FormatToolbar() {
   const mac = isMac();
   const readOnly = notesReadOnly.value;
@@ -102,6 +153,7 @@ export function FormatToolbar() {
           />
         </>
       ))}
+      {settings.value.tagsInToolbar && <TagButtons readOnly={readOnly} />}
     </div>
   );
 }

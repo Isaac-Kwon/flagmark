@@ -15,6 +15,9 @@ import { locatePage, type FullViewSection } from "../notes/fullViewSections";
 import { blockGap, CardWidget, el, type CardBehavior } from "./cards";
 import { TaskWidget } from "./taskWidget";
 import { computeFullViewPreview, type FullViewPreview } from "./fullViewPreview";
+import { tagDeco } from "./tagDeco";
+import { effect } from "@preact/signals";
+import { activeTags } from "../notes/tagStore";
 import "./cm.css";
 
 export interface FullViewEditorOptions {
@@ -26,6 +29,8 @@ export interface FullViewEditorOptions {
 
 const currentEffect = StateEffect.define<number | null>();
 const refreshEffect = StateEffect.define<null>();
+/** The review tags changed (Settings ▸ Tags): recompute the model. */
+const tagsEffect = StateEffect.define<null>();
 
 interface ViewState {
   model: FullViewPreview;
@@ -139,6 +144,7 @@ function build(_state: EditorState, model: FullViewPreview, current: number | nu
     else if (s.type === "bullet") out.push(bullet.range(s.from, s.to));
     else if (s.type === "task") out.push((s.checked ? taskOn : taskOff).range(s.from, s.to));
     else if (s.type === "mark") out.push(markDeco(s.cls).range(s.from, s.to));
+    else if (s.type === "tag") out.push(tagDeco(s.color, s.chip).range(s.from, s.to));
     else out.push(lineDeco(s.cls).range(s.at));
   }
   // The current page is marked on its heading row (PageHeadWidget.current). A band over the body lines would be
@@ -151,6 +157,7 @@ export class FullViewEditor {
   private destroyed = false;
   private cards: CardBehavior;
   private field: StateField<ViewState>;
+  private offTags: () => void = () => {};
 
   constructor(
     parent: HTMLElement,
@@ -160,20 +167,22 @@ export class FullViewEditor {
     this.cards = { onHead: (page, card) => opts.onCard(page, card), editable: false };
     const field = StateField.define<ViewState>({
       create: (state) => {
-        const model = computeFullViewPreview(state.doc.toString());
+        const model = computeFullViewPreview(state.doc.toString(), activeTags.peek());
         return { model, current: init.current, deco: build(state, model, init.current, opts, this.cards) };
       },
       update: (v, tr) => {
         let current = v.current;
         let force = false;
+        let remodel = tr.docChanged;
         for (const e of tr.effects) {
           if (e.is(currentEffect)) {
             current = e.value;
             force = true;
           } else if (e.is(refreshEffect)) force = true;
+          else if (e.is(tagsEffect)) remodel = true;
         }
-        if (!tr.docChanged && !force) return v;
-        const model = tr.docChanged ? computeFullViewPreview(tr.state.doc.toString()) : v.model;
+        if (!remodel && !force) return v;
+        const model = remodel ? computeFullViewPreview(tr.state.doc.toString(), activeTags.peek()) : v.model;
         return { model, current, deco: build(tr.state, model, current, opts, this.cards) };
       },
       provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
@@ -191,6 +200,17 @@ export class FullViewEditor {
           field,
         ],
       }),
+    });
+    let first = true;
+    this.offTags = effect(() => {
+      activeTags.value;
+      if (first) {
+        first = false;
+        return;
+      }
+      queueMicrotask(() => {
+        if (!this.destroyed) this.view.dispatch({ effects: tagsEffect.of(null) });
+      });
     });
   }
 
@@ -237,6 +257,7 @@ export class FullViewEditor {
 
   destroy(): void {
     this.destroyed = true;
+    this.offTags();
     this.view.destroy();
   }
 }

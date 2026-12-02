@@ -131,3 +131,17 @@
 @media (prefers-reduced-motion: reduce) {
   .notes-cm .cm-ai-sug { transition: none; }
 }
+
+/* Review tags (notes/tags.ts): --tag-c (inline style) is the tag's base colour, mixed with the theme so one value
+   reads in light and dark. Chip = pill without brackets; plain = coloured bold text with its brackets. Same look as
+   .tag-chip (settings/settings.css: toolbar buttons and the Settings ▸ Tags preview). */
+:is(.notes-cm, .fv-cm) .cm-md-tag { color: color-mix(in srgb, var(--tag-c) 78%, var(--text)); font-weight: var(--fw-semibold); }
+:is(.notes-cm, .fv-cm) .cm-md-tag--chip {
+  padding: 0.05em 0.5em; border-radius: var(--radius-full); font-size: 0.88em;
+  background: color-mix(in srgb, var(--tag-c) 15%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tag-c) 35%, transparent);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+@media (forced-colors: active) {
+  :is(.notes-cm, .fv-cm) .cm-md-tag--chip { border: 1px solid CanvasText; box-shadow: none; }
+}
