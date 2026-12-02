@@ -322,4 +322,29 @@ describe("effects", () => {
     expect(m.logEntries().filter((e) => e.msg.startsWith("page "))).toHaveLength(2);
     stop();
   });
+  it("starting at the debug level still runs info effects (environment snapshot)", async () => {
+    stubStorage();
+    const m = await fresh();
+    const { effect, signal } = await import("@preact/signals");
+    const page = signal(5);
+    // Like debug/appTrace.ts and PdfPane's zoom log: a debug-level trace inside an effect.
+    const stopTrace = effect(() => {
+      const p = page.value;
+      if (m.levelEnabled("debug")) m.logEvent("debug", "app", `page ${p}`);
+    });
+    // Like debug/snapshot.ts: an info entry when recording starts.
+    let was = false;
+    const stopSnap = effect(() => {
+      const rec = m.logConfig.value.recording;
+      if (rec && !was) m.logEvent("info", "env", "recording started: environment");
+      was = rec;
+    });
+    m.startLogRecording("debug");
+    const msgs = m.logEntries().map((e) => `${e.level} ${e.msg}`);
+    expect(msgs).toContain("info log recording started (level: debug)");
+    expect(msgs).toContain("info recording started: environment");
+    expect(msgs.filter((x) => x === "debug page 5").length).toBeLessThanOrEqual(1);
+    stopTrace();
+    stopSnap();
+  });
 });
