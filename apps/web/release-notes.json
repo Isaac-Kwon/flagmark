@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.22.0",
+    "date": "2026-12-02",
+    "en": "Notes: a Delete button (trash icon at the bottom of the notes pane, also Edit ▸ Delete notes…) deletes the notes of this page only, of all pages, or of all pages together with the overall comment. It asks first.",
+    "ko": "노트: 노트 창 아래쪽의 삭제 버튼(휴지통 아이콘, 편집 ▸ 노트 삭제…)으로 이 페이지만, 모든 페이지, 또는 모든 페이지와 전체 코멘트까지 노트를 삭제할 수 있습니다. 삭제 전에 확인합니다."
+  },
+  {
     "version": "0.21.1",
     "date": "2026-12-02",
     "en": "Help ▸ Report a problem… now opens the GitHub bug report form with the environment already filled in (app type, versions, browser, OS, language, screen), so you only describe the problem. Nothing from your PDFs or notes is included, and you see everything before you submit. The form is in English and Korean.",

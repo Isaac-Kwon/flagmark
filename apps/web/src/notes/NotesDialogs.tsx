@@ -1,14 +1,17 @@
-// Notes pane dialogs: full view and out-of-range pages (§8).
+// Notes pane dialogs: full view, out-of-range pages (§8) and deleting notes.
 import { useState } from "preact/hooks";
-import { doc, notes, showStatus } from "../app/state";
+import { OVERALL_NOTE } from "@pdf-reviewer/core";
+import { currentPage, doc, notes, notesReadOnly, showStatus } from "../app/state";
 import { t } from "../app/i18n";
 import { actions } from "../app/actions";
 import { goToPage, setNotesExternal } from "./controller";
-import { openDialog } from "./dialog";
+import { choiceDialog, openDialog } from "./dialog";
+import { flush } from "./persistence";
 import { FullView } from "./FullView";
 import { openEmailView } from "./emailView";
 import { openFullViewWindow } from "../session";
-import { joinNotes, outOfRangePages } from "./pure";
+import { deleteNotes, isBlank, joinNotes, outOfRangePages } from "./pure";
+import type { DeleteNotesScope } from "./pure";
 
 /**
  * Read-only view of exactly what copy/save would output (§8), Markdown or Formatted (FullView.tsx). Does not touch
@@ -146,4 +149,57 @@ function OutOfRangeList(props: { close: () => void }) {
 
 export function openOutOfRange(): void {
   void openDialog<void>(t("oor.title", "Out-of-range pages"), (close) => <OutOfRangeList close={() => close(null)} />, { wide: true });
+}
+
+/**
+ * Notes pane Delete button / Edit menu: delete the notes of the shown page, of every page (the overall comment is
+ * kept), or of every page and the overall comment. Asks first; the export history is kept.
+ */
+export async function openDeleteNotes(): Promise<void> {
+  const d = doc.peek();
+  if (!d || notesReadOnly.peek()) return;
+  const page = currentPage.peek().page;
+  const m = notes.peek();
+  const pageCount = [...m].filter(([p, text]) => p !== OVERALL_NOTE && !isBlank(text)).length;
+  const hasPage = !isBlank(m.get(page));
+  const hasOverall = !isBlank(m.get(OVERALL_NOTE));
+  if (pageCount === 0 && !hasOverall) {
+    showStatus(t("deleteNotes.none", "There are no notes to delete."));
+    return;
+  }
+  const choice = await choiceDialog<DeleteNotesScope | "cancel">({
+    title: t("deleteNotes.title", "Delete notes?"),
+    message: (
+      <>
+        <p>
+          {hasOverall
+            ? t("deleteNotes.summaryOverall", "{n} page(s) have notes, and there is an overall comment.", { n: pageCount })
+            : t("deleteNotes.summary", "{n} page(s) have notes.", { n: pageCount })}
+        </p>
+        <p>{t("deleteNotes.warn", "This cannot be undone. Save the review first if you may need it.")}</p>
+      </>
+    ),
+    buttons: [
+      { id: "page", label: t("deleteNotes.page", "This page only ({p}p)", { p: page }), disabled: !hasPage },
+      { id: "pages", label: t("deleteNotes.pages", "All pages"), disabled: pageCount === 0 },
+      {
+        id: "everything",
+        label: t("deleteNotes.everything", "All pages and the overall comment"),
+        disabled: !hasOverall,
+      },
+      { id: "cancel", label: t("common.cancel", "Cancel"), primary: true },
+    ],
+  });
+  if (choice !== "page" && choice !== "pages" && choice !== "everything") return;
+  // The document may have changed, or turned read-only, while the dialog was open.
+  if (doc.peek()?.sha256 !== d.sha256 || notesReadOnly.peek()) return;
+  setNotesExternal(deleteNotes(notes.peek(), choice, page, OVERALL_NOTE));
+  void flush();
+  showStatus(
+    choice === "page"
+      ? t("deleteNotes.donePage", "Deleted the notes of page {p}.", { p: page })
+      : choice === "pages"
+        ? t("deleteNotes.donePages", "Deleted the notes of all pages.")
+        : t("deleteNotes.doneEverything", "Deleted all notes and the overall comment."),
+  );
 }

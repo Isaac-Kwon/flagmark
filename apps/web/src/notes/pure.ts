@@ -91,3 +91,21 @@ export function reviewerFromSettings(json: string | null): string | null {
     return null;
   }
 }
+
+/** What the notes pane's Delete button removes: the shown page, every page, or every page and the overall comment. */
+export type DeleteNotesScope = "page" | "pages" | "everything";
+
+/**
+ * Notes without the deleted entries (a new Map; the input is not changed). `overallKey` is OVERALL_NOTE: kept unless
+ * the scope is "everything". Out-of-range pages count as pages.
+ */
+export function deleteNotes(m: ReadonlyMap<number, string>, scope: DeleteNotesScope, page: number, overallKey: number): Map<number, string> {
+  if (scope === "page") {
+    const next = new Map(m);
+    next.delete(page);
+    return next;
+  }
+  const next = new Map<number, string>();
+  if (scope === "pages" && m.has(overallKey)) next.set(overallKey, m.get(overallKey)!);
+  return next;
+}

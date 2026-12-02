@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isQuestionMark, keyName } from "../src/notes/keys";
 import {
-  adjacentPageWithNotes, conflictingPages, hashMatches, mergeHistory, mergeImportedNotes, notesToRecord,
+  adjacentPageWithNotes, conflictingPages, deleteNotes, hashMatches, mergeHistory, mergeImportedNotes, notesToRecord,
   outOfRangePages, recordToNotes, reviewerFromSettings,
 } from "../src/notes/pure";
 
@@ -61,5 +61,16 @@ describe("pure helpers", () => {
     expect(reviewerFromSettings('{"reviewerName":" J. Doe "}')).toBe("J. Doe");
     expect(reviewerFromSettings("nope")).toBeNull();
     expect(reviewerFromSettings(null)).toBeNull();
+  });
+});
+
+describe("deleteNotes", () => {
+  const m = new Map([[0, "overall"], [1, "a"], [3, "c"], [99, "out of range"]]);
+  it("removes only the given page", () => expect([...deleteNotes(m, "page", 3, 0)]).toEqual([[0, "overall"], [1, "a"], [99, "out of range"]]));
+  it("removes every page but keeps the overall comment", () => expect([...deleteNotes(m, "pages", 3, 0)]).toEqual([[0, "overall"]]));
+  it("removes everything", () => expect(deleteNotes(m, "everything", 3, 0).size).toBe(0));
+  it("does not change the input", () => {
+    deleteNotes(m, "everything", 1, 0);
+    expect(m.size).toBe(4);
   });
 });

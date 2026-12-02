@@ -13,11 +13,11 @@ import { keyName } from "./keys";
 import { handleTypingKey } from "./typingKeys";
 import { FormatToolbar, trackFormats } from "./FormatToolbar";
 import { OverallPane, overallPaneAvailable, overallPaneShown, setOverallPane } from "./OverallPane";
-import { openFullView, openOutOfRange } from "./NotesDialogs";
+import { openDeleteNotes, openFullView, openOutOfRange } from "./NotesDialogs";
 import { openAbout } from "../about/About";
 import { openSettings } from "../settings/SettingsDialog";
 import { settings, updateSettings } from "../settings/store";
-import { outOfRangePages } from "./pure";
+import { isBlank, outOfRangePages } from "./pure";
 import { DetachButton } from "../session/DetachButton";
 import { detachedPane, windowRole } from "../session";
 import { Icon } from "../app/Icon";
@@ -127,6 +127,7 @@ export function NotesPane() {
   const hasPrevNotes = [...withNotes].some((p) => p < page);
   const hasNextNotes = [...withNotes].some((p) => p > page && (numPages === 0 || p <= numPages));
   const viewing = pdfViewingPage.value;
+  const anyNotes = [...notes.value.values()].some((v) => !isBlank(v));
 
   // The theme toggle sits in the PDF toolbar; show it here when this window has no PDF pane.
   const pdfHere = windowRole.kind === "detached" ? windowRole.pane === "pdf" : detachedPane.value !== "pdf";
@@ -247,6 +248,14 @@ export function NotesPane() {
         {/* Without a PDF pane in this window the offline status sits in the footer flow, never over its buttons. */}
         {!pdfHere && <OfflineBadge inline />}
         <span class="notes-spacer" />
+        <IconButton
+          icon="trash"
+          variant="danger"
+          data-testid="notes-delete"
+          label={t("deleteNotes.button", "Delete notes (this page, all pages, or with the overall comment)…")}
+          disabled={!d || readOnly || !anyNotes}
+          onClick={() => void openDeleteNotes()}
+        />
         <IconButton icon="file-text" variant="ghost" label={t("notes.fullView", "Full view")} text={t("notes.fullView", "Full view")} onClick={openFullView} />
         <IconButton icon="upload" variant="ghost" label={t("notes.import", "Import")} text={t("notes.import", "Import")} onClick={() => fileRef.current?.click()} />
         <IconButton icon="download" variant="plain" label={t("notes.save", "Save")} text={t("notes.save", "Save")} onClick={() => void actions.saveOutput()} />

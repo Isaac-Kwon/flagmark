@@ -14,7 +14,7 @@ import { prettyEditorOn, prettySupported, setPrettyEditor } from "../editor-cm/p
 import { getEditor, getTypingEditor, goPageDelta, goPageWithNotes } from "./controller";
 import { FORMATS, runFormat } from "./FormatToolbar";
 import { openShortcutsDialog } from "./keyboardShortcuts";
-import { openFullView, openOutOfRange } from "./NotesDialogs";
+import { openDeleteNotes, openFullView, openOutOfRange } from "./NotesDialogs";
 import { openEmailView } from "./emailView";
 import { fullViewJumpRequest, fullViewSplitShown, fullViewSplitToggleAvailable, setFullViewSplit } from "./FullView";
 import { outOfRangePages } from "./pure";
@@ -60,6 +60,13 @@ export function registerNotesMenu(): void {
   registerCommand({ id: "edit.undo", label: () => t("menu.undo", "Undo"), shortcut: SHORTCUTS.undo, enabled: canEdit, run: () => editHistory("undo") });
   registerCommand({ id: "edit.redo", label: () => t("menu.redo", "Redo"), shortcut: SHORTCUTS.redo, enabled: canEdit, run: () => editHistory("redo") });
   registerMenuItems(MENU.edit, ["edit.undo", "edit.redo"], { group: "history", order: 10 });
+  registerCommand({
+    id: "edit.deleteNotes",
+    label: () => t("menu.deleteNotes", "Delete notes…"),
+    enabled: () => canEdit() && [...notes.value.values()].some((v) => v.trim() !== ""),
+    run: () => void openDeleteNotes(),
+  });
+  registerMenuItems(MENU.edit, ["edit.deleteNotes"], { group: "delete", order: 90 });
   // Formatting (same commands as the toolbar above the editor and the editor shortcuts).
   for (const f of FORMATS) {
     registerCommand({ id: `edit.format.${f.kind}`, label: f.label, shortcut: f.shortcut, enabled: () => canEdit() && !!getEditor(), run: () => runFormat(f.kind) });
