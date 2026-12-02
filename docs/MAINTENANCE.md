@@ -9,6 +9,7 @@ refactoring for long-term maintenance. Nothing here is urgent. When you work in 
 anyway, check whether the cleanup fits into that change.
 
 Measured on 2026-12-02 (web 0.23.1). Numbers will drift, so re-measure before acting on them.
+Tools that would help with this (dependency-cruiser, knip, jscpd and others) are listed in docs/TODO.md.
 
 ### Size snapshot
 
