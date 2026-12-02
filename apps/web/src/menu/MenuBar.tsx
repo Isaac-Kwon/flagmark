@@ -14,6 +14,7 @@ import { isPhone } from "../mobile/device";
 import { platform } from "../platform/electron";
 import { isMac } from "../notes/keys";
 import { isEditable } from "../pdf/keys";
+import { layoutRect, layoutViewport, uiZoom } from "../app/zoom";
 import { MenubarUpdateButton, UpdateModalHost, updateAttention } from "../pwa/UpdateButton";
 import { doc } from "../app/state";
 import { openRecentDialog } from "../recent/RecentList";
@@ -209,9 +210,11 @@ function DesktopMenuBar({ compact }: { compact: boolean }) {
   // ---- focus + placement after every change ------------------------------------------------------------
   useLayoutEffect(() => {
     // Place the open panels: dropdown under its title, submenus beside their parent item (flipped / clamped).
-    const vw = window.innerWidth;
+    // Layout px: under Settings ▸ Interface size, viewport rects are zoomed and style lengths are not (app/zoom.ts).
+    const z = uiZoom();
+    const vw = layoutViewport(z).width;
     // The bottom edge stops above the home indicator / rounded screen corners (iPhone, iPad; 0 elsewhere).
-    const vh = window.innerHeight - (st.stack.length ? safeInsetBottom() : 0);
+    const vh = layoutViewport(z).height - (st.stack.length ? safeInsetBottom() : 0);
     st.stack.forEach((l, k) => {
       const panel = panelRefs.current[k];
       if (!panel) return;
@@ -220,7 +223,8 @@ function DesktopMenuBar({ compact }: { compact: boolean }) {
       let left: number;
       let top: number;
       if (k === 0) {
-        const r = titleRefs.current[st.top]?.getBoundingClientRect();
+        const el = titleRefs.current[st.top];
+        const r = el ? layoutRect(el, z) : null;
         if (!r) return;
         left = Math.min(r.left, vw - w - 4);
         top = r.bottom;
@@ -228,8 +232,8 @@ function DesktopMenuBar({ compact }: { compact: boolean }) {
       } else {
         const parentPanel = panelRefs.current[k - 1];
         const item = parentPanel?.querySelector<HTMLElement>(`[data-idx="${st.stack[k - 1].idx}"]`);
-        const r = item?.getBoundingClientRect();
-        const pr = parentPanel?.getBoundingClientRect();
+        const r = item ? layoutRect(item, z) : null;
+        const pr = parentPanel ? layoutRect(parentPanel, z) : null;
         if (!r || !pr) return;
         left = pr.right - 3;
         if (left + w > vw - 4) left = Math.max(4, pr.left - w + 3);

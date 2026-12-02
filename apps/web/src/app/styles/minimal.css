@@ -234,7 +234,7 @@
 /* Segmented control: plain text tabs, the selected one on a soft gray chip. */
 :root[data-style="minimal"]:not([data-contrast="high"]) .seg { border-color: transparent; background: transparent; padding: 0; gap: var(--space-1); }
 :root[data-style="minimal"]:not([data-contrast="high"]) .seg-opt:has(input:checked) { background: var(--seg-on-bg); color: var(--seg-on-fg); box-shadow: none; }
-:root[data-style="minimal"] .seg-opt { border-radius: var(--radius-md); padding: 0 10px; }
+:root[data-style="minimal"] .seg-opt { border-radius: var(--radius-md); padding: 0 var(--control-pad); }
 
 /* Notes "Markdown | Formatted" switch. */
 :root[data-style="minimal"]:not([data-contrast="high"]) .tb .btn.mode-switch,

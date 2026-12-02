@@ -848,6 +848,8 @@
   "settings.storageSession": "Session uniquement",
   "settings.storageSessionHint": "Le PDF reste uniquement en mémoire. Après fermeture ou rechargement, choisissez à nouveau le fichier ; vos notes sont restaurées grâce à sa somme de contrôle.",
   "settings.title": "Réglages",
+  "settings.uiScale": "Taille de l’interface",
+  "settings.uiScaleHint": "Agrandit toute l’application : menus, barres d’outils, boutons et texte. Le PDF garde son propre zoom.",
   "settings.updateStatus": "État",
   "settings.updates": "Mises à jour",
   "storage.reload": "Une nouvelle version est disponible. Rechargez pour mettre à jour.",

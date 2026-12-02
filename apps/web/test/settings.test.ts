@@ -16,6 +16,12 @@ describe("settings schema", () => {
     expect(s.reviewerName).toBe("");
     expect(s.monospace).toBe(true);
   });
+  it("uiScale (interface size) defaults to 1 and keeps 0.8–2", () => {
+    expect(DEFAULT_SETTINGS.uiScale).toBe(1);
+    expect(normalizeSettings({ uiScale: 1.5 }).uiScale).toBe(1.5);
+    expect(normalizeSettings({ uiScale: 3 }).uiScale).toBe(1);
+    expect(normalizeSettings({ uiScale: "1.5" }).uiScale).toBe(1);
+  });
   it("uiStyle defaults to professional, accepts the known styles and ignores junk", () => {
     expect(DEFAULT_SETTINGS.uiStyle).toBe("professional");
     expect(normalizeSettings({}).uiStyle).toBe("professional");

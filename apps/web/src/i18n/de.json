@@ -848,6 +848,8 @@
   "settings.storageSession": "Nur Sitzung",
   "settings.storageSessionHint": "Das PDF bleibt nur im Arbeitsspeicher. Nach dem Schließen oder Neuladen wähle die Datei erneut; deine Notizen werden über die Prüfsumme wiederhergestellt.",
   "settings.title": "Einstellungen",
+  "settings.uiScale": "Oberflächengröße",
+  "settings.uiScaleHint": "Vergrößert die ganze App: Menüs, Symbolleisten, Schaltflächen und Text. Das PDF behält seinen eigenen Zoom.",
   "settings.updateStatus": "Status",
   "settings.updates": "Updates",
   "storage.reload": "Eine neue Version ist verfügbar. Zum Aktualisieren neu laden.",

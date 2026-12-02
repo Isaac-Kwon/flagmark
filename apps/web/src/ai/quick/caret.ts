@@ -1,11 +1,12 @@
 // Caret geometry of a plain <textarea> (shared by the quick-access button and the inline suggestion box).
+import { layoutRect } from "../../app/zoom";
 const MIRROR_PROPS = [
   "boxSizing", "width", "overflowX", "overflowY", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth",
   "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "fontStyle", "fontVariant", "fontWeight", "fontStretch",
   "fontSize", "lineHeight", "fontFamily", "textAlign", "textTransform", "textIndent", "letterSpacing", "wordSpacing", "tabSize",
 ] as const;
 
-/** Viewport coordinates of character offset `pos` in a textarea (mirror-div technique). */
+/** Layout-px coordinates (app/zoom.ts) of character offset `pos` in a textarea (mirror-div technique). */
 export function textareaCaretRect(ta: HTMLTextAreaElement, pos: number): { x: number; y: number; h: number } {
   const cs = getComputedStyle(ta);
   const div = document.createElement("div");
@@ -25,6 +26,6 @@ export function textareaCaretRect(ta: HTMLTextAreaElement, pos: number): { x: nu
   const x0 = mark.offsetLeft;
   const y0 = mark.offsetTop;
   div.remove();
-  const r = ta.getBoundingClientRect();
+  const r = layoutRect(ta);
   return { x: r.left + x0 - ta.scrollLeft, y: r.top + y0 - ta.scrollTop, h: lh };
 }

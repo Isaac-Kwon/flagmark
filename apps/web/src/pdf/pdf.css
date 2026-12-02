@@ -147,6 +147,9 @@
 @supports not (scrollbar-gutter: stable) {
   .prPdf__container { overflow-y: scroll; }
 }
+/* Settings > Interface size zooms <html> (app/zoom.ts). The pages keep the PDF zoom alone: undoing it here lets pdf.js
+   render the canvas at device resolution and keeps the viewer's and the area layer's coordinates in viewport px. */
+.prPdf__container, .prAreaLayer { zoom: calc(1 / var(--ui-scale, 1)); }
 .prPdf__container:focus { outline: none; }
 .prPdf__container:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
 /* Pages: thin edge + soft shadow instead of pdf.js' 9 px transparent border. */

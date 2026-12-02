@@ -7,6 +7,7 @@ import { getEditor } from "../../notes/controller";
 import { can, notesRegion, startAsk, startPolish, startTranslate, startTranslateTo, translateToLabel } from "../entry";
 import { quickContextMenu, quickSelection, translateTargets } from "../store";
 import { textareaCaretRect } from "./caret";
+import { layoutRect, toLayoutRect } from "../../app/zoom";
 import { openQuickMenu, type QuickItem } from "./QuickMenu";
 import "./quick.css";
 
@@ -104,19 +105,19 @@ export function NotesQuickAccess() {
       let anchor: { x: number; y: number } | null = null;
       if (ta && document.activeElement === ta) {
         const c = textareaCaretRect(ta, ta.selectionEnd);
-        const box = ta.getBoundingClientRect();
+        const box = layoutRect(ta);
         if (c.y < box.top - 2 || c.y > box.bottom - c.h) return setPos(null); // scrolled out of view
         anchor = { x: c.x, y: c.y + c.h + 4 };
       } else if (cm) {
         const sel = document.getSelection();
         if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !cm.contains(sel.anchorNode)) return setPos(null);
         const rects = Array.from(sel.getRangeAt(0).getClientRects()).filter((r) => r.width > 0 || r.height > 0);
-        const last = rects[rects.length - 1];
+        const last = rects.length ? toLayoutRect(rects[rects.length - 1]) : null;
         if (!last) return setPos(null);
         anchor = { x: last.right, y: last.bottom + 4 };
       }
       if (!anchor) return setPos(null);
-      const nb = notes.getBoundingClientRect();
+      const nb = layoutRect(notes);
       setPos({ x: Math.min(Math.max(anchor.x, nb.left + 8), nb.right - 48), y: Math.min(anchor.y, nb.bottom - 32) });
     };
     const schedule = () => {

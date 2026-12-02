@@ -116,6 +116,28 @@ test("font size setting changes the editor's computed font size; settings surviv
   expect(await size()).toBe("15px");
 });
 
+test("interface size zooms the app: menus open under their title, the PDF canvas keeps device resolution", async ({ page }) => {
+  await page.goto("./");
+  await openSettings(page);
+  await page.getByTestId("set-ui-scale").selectOption("1.5");
+  await closeDialog(page);
+  await expect(page.locator("html")).toHaveCSS("zoom", "1.5");
+  await openFixture(page, PDF, { goto: false });
+  // The dropdown is placed from viewport rects: it must sit right under its title, not 1.5× further away.
+  await page.locator('.menubar-item[data-menu="file"]').click();
+  const [title, menu] = await Promise.all([page.locator('.menubar-item[data-menu="file"]').boundingBox(), page.locator(".menu").first().boundingBox()]);
+  expect(Math.abs(menu!.x - title!.x)).toBeLessThan(2);
+  expect(Math.abs(menu!.y - (title!.y + title!.height))).toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  // The PDF scroll container undoes the zoom, so pdf.js renders the canvas at its on-screen size.
+  const canvas = page.locator(".prPdf__container canvas").first();
+  await expect(canvas).toBeVisible();
+  const [backing, shown, dpr] = await canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.getBoundingClientRect().width, devicePixelRatio]);
+  // pdf.js rounds the backing size a little; an un-undone zoom would be off by 1.5×.
+  expect(backing / (shown * dpr)).toBeGreaterThan(0.97);
+  expect(backing / (shown * dpr)).toBeLessThan(1.03);
+});
+
 test("legacy monospace key is migrated into the settings JSON", async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded")) {

@@ -6,6 +6,7 @@
 import { useEffect } from "preact/hooks";
 import { t } from "../../app/i18n";
 import { IconButton } from "../../app/IconButton";
+import { uiZoom } from "../../app/zoom";
 import { openAiPanelWindow, panelWindowOpen } from "../bridge";
 import { clearFinished, dispatchLocal, isActive, jobCounts, jobs, type AiJob, type JobAction } from "../jobs";
 import { aiConfigured } from "../store";
@@ -43,12 +44,13 @@ export function AiSidebar() {
     if (e.button !== 0) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    const z = uiZoom();
     const startX = e.clientX;
     const startW = width;
     let w = startW;
     const move = (ev: PointerEvent) => {
       // The handle is on the left edge: dragging left makes the sidebar wider.
-      w = clamp(startW + (startX - ev.clientX));
+      w = clamp(startW + (startX - ev.clientX) / z);
       sideWidth.value = Math.round(w);
     };
     const up = () => {

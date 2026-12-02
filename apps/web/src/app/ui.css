@@ -74,7 +74,7 @@ h1, h2, h3 { line-height: var(--lh-tight); }
   justify-content: center;
   gap: 6px;
   min-height: var(--control-h);
-  padding: 0 10px;
+  padding: 0 var(--control-pad);
   border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -97,7 +97,7 @@ h1, h2, h3 { line-height: var(--lh-tight); }
 .btn--danger { color: var(--danger-text); }
 .btn--danger:hover:not(:disabled) { background: var(--danger-soft); }
 .btn--icon { min-width: var(--control-h); padding: 0 var(--space-1); }
-.btn--sm { min-height: var(--control-h-sm); padding: 0 var(--space-2); font-size: var(--fs-sm); gap: var(--space-1); }
+.btn--sm { min-height: var(--control-h-sm); padding: 0 calc(var(--control-pad) - 2px); font-size: var(--fs-sm); gap: var(--space-1); }
 .btn--sm.btn--icon { min-width: var(--control-h-sm); padding: 0; }
 .btn--toggle[aria-pressed="true"] { background: var(--accent-soft-strong); border-color: var(--accent-text); color: var(--accent-text); }
 .btn-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -188,7 +188,7 @@ h1, h2, h3 { line-height: var(--lh-tight); }
 
 /* ---- Badge --------------------------------------------------------------------------------------- */
 .badge {
-  display: inline-flex; align-items: center; gap: var(--space-1); height: 20px; padding: 0 var(--space-2);
+  display: inline-flex; align-items: center; gap: var(--space-1); min-height: calc(20px * var(--control-scale)); padding: 0 var(--space-2);
   border-radius: var(--radius-full); background: var(--surface-3); color: var(--text-muted);
   font-size: var(--fs-xs); font-weight: var(--fw-semibold); white-space: nowrap;
 }
@@ -211,7 +211,7 @@ button.banner:focus-visible { outline-offset: -2px; }
 
 /* ---- Segmented control (radio group) and colour swatches ----------------------------------------- */
 .seg { display: inline-flex; padding: 2px; gap: 2px; border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface-2); }
-.seg-opt { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border-radius: var(--radius-sm); cursor: pointer; color: var(--text-muted); font-weight: var(--fw-medium); }
+.seg-opt { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: calc(var(--control-h) - 2px); padding: 0 var(--control-pad); white-space: nowrap; border-radius: var(--radius-sm); cursor: pointer; color: var(--text-muted); font-weight: var(--fw-medium); }
 .seg-opt:hover { color: var(--text); background: var(--hover); }
 .seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .seg-opt:has(input:checked) { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--border-strong); }

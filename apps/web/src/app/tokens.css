@@ -79,13 +79,17 @@
   --radius-xl: 12px;
   --radius-full: 999px;
 
-  /* Sizes */
-  --control-h-sm: 24px;
-  --control-h: 28px;
-  --control-h-lg: 32px;
-  --control-h-touch: 36px;
+  /* Sizes. Controls grow with a larger font size (never shrink below the base) so text keeps clear of their
+     borders; --control-hc adds room for high contrast's 2 px borders. */
+  --control-scale: max(1, var(--font-scale));
+  --control-hc: 0px;
+  --control-pad: calc(10px * var(--control-scale) + var(--control-hc));
+  --control-h-sm: calc(24px * var(--control-scale) + var(--control-hc));
+  --control-h: calc(28px * var(--control-scale) + var(--control-hc));
+  --control-h-lg: calc(32px * var(--control-scale) + var(--control-hc));
+  --control-h-touch: max(36px, calc(28px * var(--control-scale) + var(--control-hc)));
   --target-touch: 44px;
-  --toolbar-h: 40px;
+  --toolbar-h: max(40px, calc(var(--control-h) + 12px));
   --icon-sm: 14px;
   --icon-md: 16px;
   --icon-lg: 20px;
@@ -223,6 +227,7 @@
 
 /* ---- High contrast, light (§1). Before the dark blocks so a dark theme wins unless it is HC dark too. ---- */
 :root[data-contrast="high"] {
+  --control-hc: 2px;
   --bg: #ffffff;
   --surface: #ffffff;
   --surface-2: #ffffff;

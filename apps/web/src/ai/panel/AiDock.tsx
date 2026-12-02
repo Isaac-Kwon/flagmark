@@ -9,6 +9,7 @@ import { t } from "../../app/i18n";
 import { Icon } from "../../app/Icon";
 import { IconButton } from "../../app/IconButton";
 import { isPhone } from "../../mobile/device";
+import { layoutRect, uiZoom } from "../../app/zoom";
 import { openAiPanelWindow, panelWindowOpen } from "../bridge";
 import { clearFinished, dispatchLocal, isActive, jobCounts, jobs, type AiJob, type JobAction } from "../jobs";
 import { aiConfigured } from "../store";
@@ -81,9 +82,9 @@ export function AiDock() {
     if (!body || !notes) return dockHeight.peek();
     const editor = [...notes.querySelectorAll<HTMLElement>(".notes-editor, .notes-cm")].find((el) => !el.hidden);
     // Under the PDF (a window without the notes pane) the dock may take up to 60% of the pane.
-    if (!editor) return Math.max(DOCK_MIN_HEIGHT, notes.getBoundingClientRect().height * 0.6);
-    const room = editor.getBoundingClientRect().height - EDITOR_MIN_HEIGHT;
-    return Math.max(DOCK_MIN_HEIGHT, body.getBoundingClientRect().height + Math.max(0, room));
+    if (!editor) return Math.max(DOCK_MIN_HEIGHT, layoutRect(notes).height * 0.6);
+    const room = layoutRect(editor).height - EDITOR_MIN_HEIGHT;
+    return Math.max(DOCK_MIN_HEIGHT, layoutRect(body).height + Math.max(0, room));
   };
 
   const onResizePointerDown = (e: PointerEvent) => {
@@ -91,12 +92,13 @@ export function AiDock() {
     if (!body || e.button !== 0) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    const z = uiZoom();
     const startY = e.clientY;
-    const startH = body.getBoundingClientRect().height;
+    const startH = layoutRect(body, z).height;
     const max = maxHeight();
     let h = startH;
     const move = (ev: PointerEvent) => {
-      h = Math.min(max, Math.max(DOCK_MIN_HEIGHT, startH + (startY - ev.clientY)));
+      h = Math.min(max, Math.max(DOCK_MIN_HEIGHT, startH + (startY - ev.clientY) / z));
       dockHeight.value = Math.round(h);
     };
     const up = () => {
@@ -111,7 +113,7 @@ export function AiDock() {
   };
 
   const onResizeKey = (e: KeyboardEvent) => {
-    const cur = bodyRef.current?.getBoundingClientRect().height ?? dockHeight.peek();
+    const cur = bodyRef.current ? layoutRect(bodyRef.current).height : dockHeight.peek();
     let next: number | null = null;
     if (e.key === "ArrowUp") next = cur + KEY_STEP;
     else if (e.key === "ArrowDown") next = cur - KEY_STEP;

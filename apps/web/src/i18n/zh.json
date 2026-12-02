@@ -848,6 +848,8 @@
   "settings.storageSession": "仅限本次会话",
   "settings.storageSessionHint": "PDF 仅保留在内存中。关闭或重新加载后，请重新选择文件；笔记将通过其校验和恢复。",
   "settings.title": "设置",
+  "settings.uiScale": "界面大小",
+  "settings.uiScaleHint": "放大整个应用：菜单、工具栏、按钮和文字。PDF 保持自己的缩放。",
   "settings.updateStatus": "状态",
   "settings.updates": "更新",
   "storage.reload": "有新版本可用。请重新加载以更新。",

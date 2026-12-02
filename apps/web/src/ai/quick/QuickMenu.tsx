@@ -2,6 +2,7 @@
 // created host on document.body. Esc, outside pointer, scroll, resize or blur close it; arrows/Home/End move.
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { layoutPoint, layoutRect, layoutViewport, uiZoom } from "../../app/zoom";
 import "./quick.css";
 
 export type QuickItem =
@@ -20,15 +21,22 @@ export const isQuickMenuOpen = (): boolean => closeCurrent !== null;
 
 function QuickMenu(props: { x: number; y: number; items: QuickItem[]; close: () => void; restore: HTMLElement | null }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: props.x, top: props.y });
+  // props.x / y are viewport coordinates (clientX, getBoundingClientRect); left / top are layout px (app/zoom.ts).
+  const [pos, setPos] = useState(() => {
+    const p = layoutPoint(props.x, props.y);
+    return { left: p.x, top: p.y };
+  });
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
+    const z = uiZoom();
+    const r = layoutRect(el, z);
+    const p = layoutPoint(props.x, props.y, z);
+    const vp = layoutViewport(z);
     const m = 4;
-    const left = Math.max(m, Math.min(props.x, window.innerWidth - r.width - m));
-    const top = Math.max(m, Math.min(props.y, window.innerHeight - r.height - m));
+    const left = Math.max(m, Math.min(p.x, vp.width - r.width - m));
+    const top = Math.max(m, Math.min(p.y, vp.height - r.height - m));
     setPos({ left, top });
   }, [props.x, props.y]);
 

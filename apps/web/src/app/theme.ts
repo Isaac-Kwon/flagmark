@@ -1,10 +1,11 @@
 // Appearance boot (docs/DESIGN.md "Theme and accent"): imported FIRST in main.tsx so <html> carries the stored
-// theme / accent / contrast / font scale before the first render (no flash). The static skeleton in
+// theme / accent / contrast / font scale / interface size before the first render (no flash). The static skeleton in
 // index.html (before any JS; CSP forbids inline scripts) follows prefers-color-scheme through tokens.css.
 import { computed, effect } from "@preact/signals";
 import { THEME_MODES, type ThemeMode } from "../settings/schema";
 import { settings, updateSettings } from "../settings/store";
 import { windowRole } from "../session/role";
+import { coarsePointer } from "../mobile/device";
 
 export const themeMode = computed<ThemeMode>(() => settings.value.theme);
 
@@ -62,6 +63,11 @@ export function initAppearance(): void {
     root.dataset.accent = s.accent;
     root.dataset.style = s.uiStyle; // professional | fancy | minimal (app/styles/*.css); --toolbar-bg below follows it
     root.style.setProperty("--font-scale", String(s.fontScale));
+    // Interface size: zoom the whole page; the PDF pane undoes it (pdf.css, app/zoom.ts). Touch devices have pinch
+    // zoom and the system text size instead, and their sheet / drag code does not convert coordinates.
+    const ui = coarsePointer.value ? 1 : s.uiScale;
+    root.style.setProperty("--ui-scale", String(ui));
+    root.style.zoom = ui === 1 ? "" : String(ui);
     if (s.highContrast) root.dataset.contrast = "high";
     else delete root.dataset.contrast;
     syncThemeColor();

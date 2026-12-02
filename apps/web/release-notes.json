@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.13.0",
+    "date": "2026-12-02",
+    "en": "New in Settings ▸ Appearance: Interface size enlarges the whole app (menus, toolbars, buttons and text) from 90% to 200%, while the PDF keeps its own zoom and stays sharp. Buttons and fields now grow with a larger font size, so text no longer touches their borders (also with high contrast), and the Theme choices no longer break in the middle of a word.",
+    "ko": "설정 ▸ 모양에 ‘화면 크기’가 생겼습니다. 메뉴, 도구 모음, 버튼, 글자 등 앱 전체를 90%부터 200%까지 키울 수 있고, PDF는 자체 확대/축소를 그대로 유지하며 선명하게 보입니다. 글자 크기를 키우면 버튼과 입력칸도 함께 커져서 고대비 모드에서도 글자가 테두리에 붙지 않고, 테마 선택 칩도 글자 중간에서 줄바꿈되지 않습니다."
+  },
+  {
     "version": "0.12.0",
     "date": "2026-12-02",
     "en": "Review tags: write a tag in brackets, such as [Delete], [Edit], [Question] or [Comment], and the Formatted notes editor and the full view show it as a coloured chip. Buttons in the formatting toolbar insert them. In Settings ▸ Tags you can rename the tags, pick a colour (or a custom one), show a tag as a chip or as coloured text, and add your own. The saved review keeps the plain text.",

@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../app/i18n";
 import { notesReadOnly } from "../../app/state";
 import { textareaCaretRect } from "../quick/caret";
+import { layoutRect } from "../../app/zoom";
 import { suggestionAt, type InlineHandlers, type InlineSuggestion } from "./model";
 import "./inline.css";
 
@@ -38,7 +39,7 @@ export function TextareaSuggestions({ list, handlers }: { list: readonly InlineS
       raf = 0;
       const items = latest.current.list;
       if (composing || ta.offsetParent === null || !items.length) return setLayout({ active: null, markers: [] });
-      const box = ta.getBoundingClientRect();
+      const box = layoutRect(ta);
       const atCaret = suggestionAtCaret();
       let active: Layout["active"] = null;
       const markers: Layout["markers"] = [];
@@ -121,7 +122,7 @@ export function TextareaSuggestions({ list, handlers }: { list: readonly InlineS
     const a = layout.active;
     const ta = findTa(root.current);
     if (!el || !a || !ta) return;
-    const box = ta.getBoundingClientRect();
+    const box = layoutRect(ta);
     const h = el.offsetHeight;
     let top = a.y;
     if (top + h > box.bottom - 4) top = Math.max(box.top + 4, a.lineTop - h - 4);

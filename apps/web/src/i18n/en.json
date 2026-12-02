@@ -848,6 +848,8 @@
   "settings.storageSession": "Session only",
   "settings.storageSessionHint": "The PDF stays in memory only. After closing or reloading, pick the file again; your notes are restored by its checksum.",
   "settings.title": "Settings",
+  "settings.uiScale": "Interface size",
+  "settings.uiScaleHint": "Enlarges the whole app: menus, toolbars, buttons and text. The PDF keeps its own zoom.",
   "settings.updateStatus": "Status",
   "settings.updates": "Updates",
   "storage.reload": "A new version is available. Reload to update.",

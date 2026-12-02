@@ -50,6 +50,8 @@ export interface Settings {
   formatToolbar: boolean;
   /** UI + editor font scale. */
   fontScale: number;
+  /** Interface size: CSS zoom of the whole app except the PDF pages (app/zoom.ts). */
+  uiScale: number;
   highContrast: boolean;
   pdfStorage: PdfStorageMode;
   onboardingDone: boolean;
@@ -78,6 +80,7 @@ export interface Settings {
 }
 
 export const FONT_SCALES = [0.9, 1, 1.15, 1.3, 1.5] as const;
+export const UI_SCALES = [0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
   reviewerName: "",
@@ -91,6 +94,7 @@ export const DEFAULT_SETTINGS: Settings = {
   monospace: false,
   formatToolbar: true,
   fontScale: 1,
+  uiScale: 1,
   highContrast: false,
   pdfStorage: "copy",
   onboardingDone: false,
@@ -134,6 +138,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
   const d = DEFAULT_SETTINGS;
   const bool = (v: unknown, def: boolean) => (typeof v === "boolean" ? v : def);
   const scale = typeof raw.fontScale === "number" && raw.fontScale >= 0.8 && raw.fontScale <= 2 ? raw.fontScale : d.fontScale;
+  const uiScale = typeof raw.uiScale === "number" && raw.uiScale >= 0.8 && raw.uiScale <= 2 ? raw.uiScale : d.uiScale;
   return {
     reviewerName: typeof raw.reviewerName === "string" ? raw.reviewerName : d.reviewerName,
     lang: typeof raw.lang === "string" ? raw.lang : null,
@@ -146,6 +151,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     monospace: bool(raw.monospace, d.monospace),
     formatToolbar: bool(raw.formatToolbar, d.formatToolbar),
     fontScale: scale,
+    uiScale,
     highContrast: bool(raw.highContrast, d.highContrast),
     pdfStorage: raw.pdfStorage === "session" || raw.pdfStorage === "handle" ? raw.pdfStorage : "copy",
     onboardingDone: bool(raw.onboardingDone, d.onboardingDone),

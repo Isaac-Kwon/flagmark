@@ -848,6 +848,8 @@
   "settings.storageSession": "セッションのみ",
   "settings.storageSessionHint": "PDF はメモリ上にのみ保持されます。閉じたり再読み込みしたりしたら、ファイルを選び直してください。メモはチェックサムで復元されます。",
   "settings.title": "設定",
+  "settings.uiScale": "画面の大きさ",
+  "settings.uiScaleHint": "メニュー、ツールバー、ボタン、文字などアプリ全体を拡大します。PDF は独自のズームを保ちます。",
   "settings.updateStatus": "状態",
   "settings.updates": "アップデート",
   "storage.reload": "新しいバージョンがあります。再読み込みして更新してください。",

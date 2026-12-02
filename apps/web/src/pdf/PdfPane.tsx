@@ -22,6 +22,7 @@ import { ThemeToggle, themeModeLabel } from "../app/ThemeToggle";
 import { cycleTheme, themeMode } from "../app/theme";
 import { quickContextMenu, quickSelection } from "../ai/store";
 import { openPdfQuickMenu } from "../ai/quick/pdfQuick";
+import { layoutRect, toLayoutRect, uiZoom } from "../app/zoom";
 import "../ai/quick/quick.css";
 import "./pdf.css";
 
@@ -276,8 +277,10 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
       const range = pointerDown ? null : textLayerSelectionRange(container);
       if (!range || !wrap) return setQuotePos(null);
       const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
-      const w = wrap.getBoundingClientRect();
-      const last = rects[rects.length - 1] ?? range.getBoundingClientRect();
+      // Layout px of the (zoomed) wrap: the text layer's rects are viewport px (app/zoom.ts).
+      const z = uiZoom();
+      const w = layoutRect(wrap, z);
+      const last = toLayoutRect(rects[rects.length - 1] ?? range.getBoundingClientRect(), z);
       // Room for the Quote button, plus the AI button next to it when that is on.
       const x = Math.min(Math.max(last.right - w.left, 8), w.width - (quickSelection.peek() ? 140 : 90));
       let y = last.bottom - w.top + 6;

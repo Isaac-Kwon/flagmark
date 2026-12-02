@@ -7,7 +7,7 @@ import { lineOverlayEnabled } from "../pdf/viewer";
 import { pdfSpreadLabel } from "../pdf/menu";
 import { notesStore, pdfCopies, pdfSource } from "../storage";
 import { formatBytes } from "../pwa/manifest";
-import { ACCENTS, FONT_SCALES, PDF_SPREAD_MODES, THEME_MODES, UI_STYLES, type Accent, type PdfSpreadMode, type PdfStorageMode } from "./schema";
+import { ACCENTS, FONT_SCALES, PDF_SPREAD_MODES, THEME_MODES, UI_SCALES, UI_STYLES, type Accent, type PdfSpreadMode, type PdfStorageMode } from "./schema";
 import { uiStyleLabel } from "../app/uiStyle";
 import { Icon, type IconName } from "../app/Icon";
 import { themeModeLabel } from "../app/ThemeToggle";
@@ -228,6 +228,26 @@ function SettingsBody(props: { close: () => void }) {
 
         <Section title={t("settings.appearance", "Appearance")} id="set-h-appearance">
           <AppearanceRows />
+          {/* Touch devices zoom with pinch / the system text size instead (app/theme.ts). */}
+          {!coarsePointer.value && (
+            <Row
+              label={t("settings.uiScale", "Interface size")}
+              labelFor="set-ui-scale"
+              hint={t("settings.uiScaleHint", "Enlarges the whole app: menus, toolbars, buttons and text. The PDF keeps its own zoom.")}
+            >
+              <select
+                id="set-ui-scale"
+                class="field"
+                data-testid="set-ui-scale"
+                value={String(s.uiScale)}
+                onChange={(e) => updateSettings({ uiScale: Number((e.currentTarget as HTMLSelectElement).value) })}
+              >
+                {UI_SCALES.map((f) => (
+                  <option value={String(f)}>{Math.round(f * 100)}%</option>
+                ))}
+              </select>
+            </Row>
+          )}
           <Row label={t("settings.fontSize", "Font size")} labelFor="set-scale">
             <select
               id="set-scale"
