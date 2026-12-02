@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.11.3",
+    "date": "2026-12-02",
+    "en": "Quoting text that runs over several lines of the PDF no longer breaks the quote where the PDF wrapped the line: the lines of a paragraph are joined with a space. Real breaks stay: a new paragraph, a heading, a list item or a displayed equation still starts on its own line. Card highlights in the PDF find these joined quotes too.",
+    "ko": "PDF에서 여러 줄에 걸친 글을 인용하면 이제 PDF가 폭 때문에 넘긴 자리에서 인용이 줄바꿈되지 않고, 한 문단의 줄은 공백으로 이어집니다. 새 문단, 제목, 목록 항목, 따로 놓인 수식처럼 진짜 줄바꿈은 그대로 새 줄로 들어옵니다. 카드를 눌렀을 때 PDF에서 위치를 표시하는 기능도 이렇게 이어진 인용을 찾습니다."
+  },
+  {
     "version": "0.11.2",
     "date": "2026-12-02",
     "en": "Switching the AI panel from “Separate window only” back to the notes pane or the sidebar now closes the separate window, so the panel really moves. Alt+Enter and Esc on an AI suggestion in the notes act on the suggestion at the caret even right after you move it, and Esc turns off area selection right after A.",

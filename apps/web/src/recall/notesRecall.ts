@@ -47,7 +47,7 @@ export function isQuoteUncertain(page: number, text: string): boolean {
     }
     return false;
   }
-  return !quoteFoundOnPage(entry.pageLines, text);
+  return !quoteFoundOnPage(entry.pageLines, text, entry.items);
 }
 
 /** Offsets of the quote block to reveal: re-parsed from the current text (recall data is never stored). */

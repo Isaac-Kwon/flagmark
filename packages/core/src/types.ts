@@ -172,6 +172,14 @@ export interface PageLine {
   x1: number;
   top: number;
   bottom: number;
+  /**
+   * Per item in `items` (same order): horizontal extent of its box and its glyph height, viewport coords at
+   * scale 1. Used by extractQuote to tell paragraph breaks from wrapped lines. Optional so hand-built models
+   * stay valid; without it extractQuote keeps every line break.
+   */
+  itemX0?: number[];
+  itemX1?: number[];
+  itemH?: number[];
 }
 
 export interface PageLines {
@@ -188,6 +196,9 @@ export interface TextPos {
 
 export interface QuoteExtract {
   lines: LineRange;
-  /** Quote text: lines joined with \n, each line trimmed, NFC (§4.5). */
+  /**
+   * Quote text (§4.5): each line trimmed and NFC; lines the PDF merely wrapped are joined with a space, real
+   * breaks (new paragraph, heading, list item, display block) stay \n.
+   */
   text: string;
 }

@@ -241,17 +241,18 @@ describe("extractQuote", () => {
     });
   });
 
-  test("across lines, first/last cut at offsets, trimmed, joined with \\n", () => {
+  test("across lines, first/last cut at offsets, trimmed; wrapped lines joined, a line ending early breaks", () => {
+    // Line 2 ends at x 138, well before line 1 (173): "Last" would have fit, so line 3 starts a new paragraph.
     expect(extractQuote(items, pl, { item: 1, offset: 10 }, { item: 7, offset: 4 })).toEqual({
       lines: { start: 1, end: 3 },
-      text: "brown fox jumps\nover the lazy dog.\nLast",
+      text: "brown fox jumps over the lazy dog.\nLast",
     });
   });
 
   test("reversed order gives the same result", () => {
     const a = extractQuote(items, pl, { item: 1, offset: 10 }, { item: 6, offset: 3 });
     const b = extractQuote(items, pl, { item: 6, offset: 3 }, { item: 1, offset: 10 });
-    expect(a).toEqual({ lines: { start: 1, end: 2 }, text: "brown fox jumps\nover the lazy dog" });
+    expect(a).toEqual({ lines: { start: 1, end: 2 }, text: "brown fox jumps over the lazy dog" });
     expect(b).toEqual(a);
     expect(extractQuote(items, pl, { item: 1, offset: 9 }, { item: 1, offset: 4 }).text).toBe("quick");
   });
@@ -307,11 +308,11 @@ describe("extractQuote", () => {
     expect(pageLineTexts(cpl)).toEqual(["left one right one", "left two right two", "left three"]);
     expect(extractQuote(cols, cpl, { item: 0, offset: 5 }, { item: 1, offset: 8 })).toEqual({
       lines: { start: 1, end: 2 },
-      text: "one\nleft two",
+      text: "one left two",
     });
     expect(extractQuote(cols, cpl, { item: 3, offset: 0 }, { item: 4, offset: 5 })).toEqual({
       lines: { start: 1, end: 2 },
-      text: "right one\nright",
+      text: "right one right",
     });
   });
 
@@ -325,5 +326,66 @@ describe("extractQuote", () => {
     const sup = [it("E = mc", 50, 100, 10, 30), it("2", 80, 96.4, 7, 3.5), it("holds", 87, 100)];
     const spl = computePageLines(sup, VP);
     expect(extractQuote(sup, spl, { item: 0, offset: 0 }, { item: 2, offset: 5 }).text).toBe("E = mc2 holds");
+  });
+});
+
+describe("extractQuote: soft wraps vs. real breaks", () => {
+  // A justified column from x 50 to 300 (font size 10, baselines 12 apart), one item per line.
+  const full = (str: string, y: number, x = 50) => it(str, x, y, 10, 300 - x);
+  const quote = (items: AnyTextItem[], end = items.length - 1, endOffset?: number) => {
+    const last = items[end] as TextItemLike;
+    return extractQuote(items, computePageLines(items, VP), { item: 0, offset: 0 }, { item: end, offset: endOffset ?? last.str.length })
+      .text;
+  };
+
+  test("wrapped lines of one paragraph are joined with a space", () => {
+    expect(quote([full("The first line of", 100), full("the paragraph goes", 112), it("on here.", 50, 124, 10, 40)])).toBe(
+      "The first line of the paragraph goes on here.",
+    );
+  });
+
+  test("a short last line followed by an indented line starts a new paragraph", () => {
+    const items = [full("end of one", 100), it("paragraph.", 50, 112, 10, 50), full("Next paragraph", 124, 65), full("continues", 136)];
+    expect(quote(items)).toBe("end of one paragraph.\nNext paragraph continues");
+  });
+
+  test("an indented line breaks even when the previous line is full", () => {
+    expect(quote([full("full line", 100), full("full line again.", 112), full("Indented start", 124, 65)])).toBe(
+      "full line full line again.\nIndented start",
+    );
+  });
+
+  test("a selection ending inside the next paragraph's first line still sees where that line ends", () => {
+    // Only "Next" of line 2 is selected; the rest of the line tells that line 1 ended early.
+    const items = [it("last line.", 50, 100, 10, 50), full("Next paragraph here", 112)];
+    expect(quote(items, 1, 4)).toBe("last line.\nNext");
+  });
+
+  test("extra vertical space separates paragraphs", () => {
+    const items = [full("one", 100), full("two", 112), full("three", 124), full("four", 142), full("five", 154)];
+    expect(quote(items)).toBe("one two three\nfour five");
+  });
+
+  test("bullet items stay on their own lines; a hanging continuation is joined", () => {
+    const items = [full("• first item that", 100), full("wraps", 112, 60), full("• second item", 124)];
+    expect(quote(items)).toBe("• first item that wraps\n• second item");
+    const refs = [full("[1] A. Author, a long", 100), full("title of the paper.", 112, 65), full("[2] B. Author", 124)];
+    expect(quote(refs)).toBe("[1] A. Author, a long title of the paper.\n[2] B. Author");
+  });
+
+  test("a hyphenated line end is joined with a space (hyphen kept for the merge)", () => {
+    expect(quote([full("an approx-", 100), full("imation of the", 112)])).toBe("an approx- imation of the");
+  });
+
+  test("printed line numbers beside the text do not count as indentation", () => {
+    const items = [it("4", 20, 100, 10, 5), full("first wrapped", 100), full("second line", 112), it("5", 20, 124, 10, 5), full("third", 124)];
+    expect(quote(items)).toBe("4 first wrapped second line 5 third");
+  });
+
+  test("hand-built line models without item geometry keep every break", () => {
+    const items = [full("a", 100), full("b", 112)];
+    const pl = computePageLines(items, VP);
+    for (const l of pl.lines) delete l.itemX0;
+    expect(extractQuote(items, pl, { item: 0, offset: 0 }, { item: 1, offset: 1 }).text).toBe("a\nb");
   });
 });

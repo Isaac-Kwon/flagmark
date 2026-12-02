@@ -62,6 +62,10 @@ export const FIXTURE_QUOTES: FixtureQuote[] = [
     page: 3,
     text: "tentionally verbose so that a selection can span two lines inside the narrow right-hand column",
   },
+  // Selections across a paragraph end / a heading: soft wraps join, the real breaks stay (§4.5 step 3).
+  { file: "en-twocol.pdf", page: 1, text: "Background trimming, in contrast … Several authors have also" },
+  { file: "en-twocol.pdf", page: 1, text: "the printed document. … The residual offset after calibration depends" },
+  { file: "slides-169.pdf", page: 2, text: "Why slide decks are different … Selecting text inside bullet lists" },
 
   { file: "slides-169.pdf", page: 1, text: "Reviewing Slides with a PDF Reviewer" },
   { file: "slides-169.pdf", page: 2, text: "Selecting text inside bullet lists" },

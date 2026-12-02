@@ -289,6 +289,9 @@ export function computePageLines(items: AnyTextItem[], viewport: ViewportLike): 
       x1: Math.max(...box.map((g) => g.bx1)),
       top: Math.min(...box.map((g) => g.by0)),
       bottom: Math.max(...box.map((g) => g.by1)),
+      itemX0: lb.geos.map((g) => g.bx0),
+      itemX1: lb.geos.map((g) => g.bx1),
+      itemH: lb.geos.map((g) => g.h),
     };
   });
 
@@ -339,7 +342,8 @@ function snap(items: AnyTextItem[], pl: PageLines, pos: TextPos, isStart: boolea
  * The selected items are those with index in [start.item, end.item] (the text layer's DOM order); the
  * first and last are cut at their offsets. They are regrouped by the §4.4 lines (top to bottom, x order
  * inside a line, separators as in the full line text), each line is trimmed and NFC-normalized, empty
- * lines are dropped and the rest joined with "\n". The line range spans the first..last non-empty line.
+ * lines are dropped and the rest joined: a space where the PDF only wrapped the line, "\n" at a real break
+ * (see joinQuoteLines). The line range spans the first..last non-empty line.
  * Restricting to the selected items keeps the other column out of a two-column quote
  * (§4.4: "단 구분은 ... 인용 텍스트가 한다").
  *
@@ -354,11 +358,21 @@ export function extractQuote(items: AnyTextItem[], pageLines: PageLines, start: 
   const e = snap(items, pageLines, end, false);
   if (!s || !e || before(e, s)) return empty;
 
-  const out: { number: number; text: string }[] = [];
+  // The column segment of the first/last line: the selection extended to the whole line by item index
+  // (content-stream order keeps a column's line together), so a quote that starts or ends mid-line still
+  // knows where its lines start and end. Used for geometry only, never for text.
+  const lo = extendInLine(pageLines, s.item, -1);
+  const hi = extendInLine(pageLines, e.item, 1);
+  const out: QuoteLine[] = [];
   for (const line of pageLines.lines) {
     let text = "";
     let prevK = -1;
+    const seg: SegItem[] = [];
     line.items.forEach((idx, k) => {
+      if (line.itemX0 && line.itemX1 && line.itemH && idx >= lo && idx <= hi) {
+        const str = (items[idx] as TextItemLike).str;
+        if (!WS_ONLY_RE.test(str)) seg.push({ str, x0: line.itemX0[k], x1: line.itemX1[k], h: line.itemH[k] });
+      }
       if (idx < s.item || idx > e.item) return;
       const str = (items[idx] as TextItemLike).str;
       const from = idx === s.item ? s.offset : 0;
@@ -378,11 +392,114 @@ export function extractQuote(items: AnyTextItem[], pageLines: PageLines, start: 
       prevK = k;
     });
     text = text.trim().normalize("NFC");
-    if (text) out.push({ number: line.number, text });
+    if (text) out.push({ number: line.number, text, y: line.y, seg: segmentGeometry(seg) });
   }
   if (out.length === 0) return empty;
   const lines: LineRange = { start: out[0].number, end: out[out.length - 1].number };
-  return { lines, text: out.map((l) => l.text).join("\n") };
+  return { lines, text: joinQuoteLines(out) };
+}
+
+// --- Soft wraps vs. real line breaks (§4.5 step 3) ---------------------------------------------------------
+
+interface SegItem {
+  str: string;
+  x0: number;
+  x1: number;
+  h: number;
+}
+
+interface SegGeometry {
+  x0: number;
+  x1: number;
+  h: number;
+  /** Estimated width of the segment's first word. */
+  firstWordW: number;
+}
+
+interface QuoteLine {
+  number: number;
+  text: string;
+  /** Reference y of the §4.4 line. */
+  y: number;
+  /** Geometry of the quoted column segment of the line; null without item geometry. */
+  seg: SegGeometry | null;
+}
+
+/** Last index reached from `i` stepping by `dir` while items stay on i's line (or on no line). */
+function extendInLine(pl: PageLines, i: number, dir: 1 | -1): number {
+  const li = pl.lineOfItem[i];
+  let j = i;
+  for (let k = i + dir; k >= 0 && k < pl.lineOfItem.length; k += dir) {
+    const l = pl.lineOfItem[k];
+    if (l !== li && l !== -1) break;
+    j = k;
+  }
+  return j;
+}
+
+const DIGITS_RE = /^\s*\d+\s*$/;
+const HANGUL_RE = /[ᄀ-ᇿ㄰-㆏ꥠ-꥿가-퟿]/;
+
+function segmentGeometry(seg: SegItem[]): SegGeometry | null {
+  // Printed line numbers (lineno) sit apart from the text: leave them out of the extent.
+  if (seg.length > 1 && DIGITS_RE.test(seg[0].str) && seg[1].x0 - seg[0].x1 > seg[0].h) seg = seg.slice(1);
+  const n = seg.length;
+  if (n > 1 && DIGITS_RE.test(seg[n - 1].str) && seg[n - 1].x0 - seg[n - 2].x1 > seg[n - 1].h) seg = seg.slice(0, -1);
+  if (seg.length === 0) return null;
+  const first = seg[0];
+  const lead = first.str.trimStart();
+  // A Chinese/Japanese line can break after any character; Hangul and Latin break between words.
+  const ch = lead.codePointAt(0);
+  const c0 = ch === undefined ? "" : String.fromCodePoint(ch);
+  const wordLen = isCjk(c0) && !HANGUL_RE.test(c0) ? c0.length : (lead.match(/^\S+/)?.[0].length ?? 0);
+  const firstWordW = first.str.length > 0 ? ((first.x1 - first.x0) * wordLen) / first.str.length : 0;
+  return {
+    x0: Math.min(...seg.map((g) => g.x0)),
+    x1: Math.max(...seg.map((g) => g.x1)),
+    h: Math.max(...seg.map((g) => g.h)),
+    firstWordW,
+  };
+}
+
+/** Bullets that open a list item (LaTeX itemize, Word lists). */
+const BULLET_RE = /^[•◦▪▫‣∙●○■□➢►▶▸✓]/u;
+/** A list or reference marker opening a line: bullet, "1." / "1)" / "(a)" / "a)" / "[12]". */
+const MARKER_RE = /^(?:[•◦▪▫‣∙●○■□➢►▶▸✓–-]|\(?\d{1,3}[.)]|\(?[a-z][.)]|\(\w{1,4}\)|\[\d{1,4}\])(?=\s)/u;
+/** A word hyphenated across the line end. */
+const HYPHEN_END_RE = /\p{L}[-­‐‑]$/u;
+
+/**
+ * Join quote lines: a line the PDF only wrapped continues with a space, a real break stays "\n".
+ * A break is real when the next line opens a bullet item (or, outdented, a hanging-indent list item such as a
+ * reference), when the line ended early (the next line's first
+ * word would still have fit), when the next line is indented (paragraph indent, display block), or when
+ * extra vertical space separates the two. Without item geometry every break is kept.
+ */
+function joinQuoteLines(out: QuoteLine[]): string {
+  if (out.some((l) => !l.seg)) return out.map((l) => l.text).join("\n");
+  const segs = out.map((l) => l.seg!);
+  const colLeft = Math.min(...segs.map((g) => g.x0));
+  const colRight = Math.max(...segs.map((g) => g.x1));
+  const gaps = out.slice(1).map((l, i) => l.y - out[i].y);
+  const refGap = [...gaps].sort((a, b) => a - b)[(gaps.length - 1) >> 1] ?? 0;
+  let text = out[0].text;
+  for (let i = 1; i < out.length; i++) {
+    const a = out[i - 1];
+    const b = out[i];
+    const ga = a.seg!;
+    const gb = b.seg!;
+    const h = Math.max(ga.h, gb.h);
+    const gap = b.y - a.y;
+    const hard =
+      BULLET_RE.test(b.text) ||
+      (MARKER_RE.test(b.text) && ga.x0 - gb.x0 > 0.7 * h) || // next item of a hanging-indent list
+      gap > 2.8 * h ||
+      (gaps.length >= 2 && gap > 1.3 * refGap && gap - refGap > 0.4 * h) ||
+      (!HYPHEN_END_RE.test(a.text) && colRight - ga.x1 > gb.firstWordW + 0.5 * h) ||
+      (!MARKER_RE.test(a.text) && gb.x0 - Math.max(colLeft, ga.x0) > 0.7 * h);
+    text += (hard ? "\n" : " ") + b.text;
+  }
+  return text;
 }
 
 // ---------------------------------------------------------------------------

@@ -34,9 +34,12 @@ describe("extractItemsText", () => {
     const q = extractItemsText(items, pl, new Set([0, 1, 2, 3]));
     expect(q).toEqual({ lines: { start: 1, end: 2 }, text: "Hello world\nsecond line" });
   });
-  test("equals extractQuote for the same full set", () => {
+  test("same lines as extractQuote for the same full set, but every line break kept", () => {
+    // Area quotes (tables, figures) keep the PDF's line structure; text-selection quotes unwrap soft breaks.
     const a = extractQuote(items, pl, { item: 0, offset: 0 }, { item: 3, offset: 4 });
-    expect(extractItemsText(items, pl, new Set([0, 1, 2, 3]))).toEqual(a);
+    const b = extractItemsText(items, pl, new Set([0, 1, 2, 3]));
+    expect(b.lines).toEqual(a.lines);
+    expect(b.text.replace(/\n/g, " ")).toBe(a.text.replace(/\n/g, " "));
   });
   test("subset skips other items; separator only if whitespace skipped", () => {
     expect(extractItemsText(items, pl, new Set([2])).text).toBe("second");

@@ -48,6 +48,23 @@ describe("locateQuote", () => {
     }
   });
 
+  it("a quote line joined from wrapped PDF lines highlights each line's part", () => {
+    // §4.5 joins soft-wrapped lines with a space: one quote line covers two page lines (right column). The items
+    // come in content-stream order (left column, then right column), as LaTeX writes them.
+    const items = [ITEMS[0], ITEMS[2], ITEMS[4], ITEMS[1], ITEMS[3], item("Right third", 320, 140)];
+    const pl = computePageLines(items, VP);
+    const loc = locateQuote(pl, items, VP, { start: 1, end: 2 }, "column first Right second");
+    expect(loc.matched).toBe(true);
+    expect(loc.rects).toHaveLength(2);
+    expect(loc.rects[0].x0).toBeCloseTo(320 + 6 * 5);
+    expect(loc.rects[0].x1).toBeCloseTo(320 + 18 * 5);
+    expect(loc.rects[1].x0).toBeCloseTo(320);
+    expect(loc.rects[1].x1).toBeCloseTo(320 + 12 * 5);
+    expect(quoteFoundOnPage(pl, "column first Right second\nRight third", items)).toBe(true);
+    expect(quoteFoundOnPage(pl, "Right third\ncolumn first Right second", items)).toBe(false);
+    expect(quoteFoundOnPage(pl, "column first Right second")).toBe(false); // without items: single lines only
+  });
+
   it("partial item matches are clipped to the matching characters", () => {
     const loc = locateQuote(PL, ITEMS, VP, { start: 1, end: 1 }, "column first line");
     expect(loc.matched).toBe(true);

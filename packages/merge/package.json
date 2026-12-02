@@ -1,6 +1,6 @@
 {
   "name": "reviewable-merge",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Merge PDF Reviewer review comments into LaTeX sources as comment blocks (and remove them again); embed SyncTeX data in LaTeX PDFs (reviewable-attach).",
   "license": "MIT",
   "type": "module",

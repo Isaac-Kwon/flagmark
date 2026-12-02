@@ -93,18 +93,8 @@ export function itemSpanX(item: TextItemLike, viewport: ViewportLike, fa = 0, fb
   return { x0: Math.min(p, q), x1: Math.max(p, q) };
 }
 
-/** Find normalized quote line `q` in page line `line`; returns the x extent of the matching chars. */
-function matchInLine(
-  line: PageLine,
-  items: AnyTextItem[],
-  viewport: ViewportLike,
-  q: string,
-): Rect | null {
-  const norm = normalizeForMatch(line.text);
-  const at = norm.text.indexOf(q);
-  if (at < 0) return null;
-  const from = norm.map[at];
-  const to = norm.map[at + q.length - 1] + 1; // exclusive, original line.text offsets
+/** Rect of the chars [from, to) of `line.text` (offsets into the original, unnormalized text). */
+function spanRect(line: PageLine, items: AnyTextItem[], viewport: ViewportLike, from: number, to: number): Rect {
   let x0 = Infinity;
   let x1 = -Infinity;
   line.items.forEach((idx, k) => {
@@ -131,10 +121,78 @@ function lineRect(l: PageLine): Rect {
   return { x0: l.x0, x1: l.x1, top: l.top, bottom: l.bottom };
 }
 
+interface Flat {
+  text: string;
+  /** Per char: 0-based page line and offset in that line's (unnormalized) text. */
+  line: number[];
+  off: number[];
+}
+
 /**
- * Locate a quote inside its `line a-b` range. Quote lines are matched in order, each within the range
- * (after the previously matched line). No match at all -> full line boxes of the range (fallback).
- * Lines outside the page yield no rects.
+ * Normalized text of the items on page lines [from, to] (0-based), in item (content-stream) order. §4.5 joins
+ * soft-wrapped lines into one quote line; in item order a column's lines follow each other, while a page line of a
+ * two-column page also holds the other column, so this is where such a quote line is contiguous.
+ */
+function itemOrderText(pageLines: PageLines, items: AnyTextItem[], from: number, to: number): Flat {
+  const flat: Flat = { text: "", line: [], off: [] };
+  const posInLine = new Map<number, number>();
+  for (let L = from; L <= to; L++) pageLines.lines[L].items.forEach((idx, k) => posInLine.set(idx, k));
+  for (let i = 0; i < items.length; i++) {
+    const L = pageLines.lineOfItem[i];
+    const k = posInLine.get(i);
+    const it = items[i];
+    if (L < from || L > to || k === undefined || !isTextItem(it)) continue;
+    const base = pageLines.lines[L].itemOffsets[k];
+    const n = normalizeForMatch(it.str);
+    flat.text += n.text;
+    for (const o of n.map) {
+      flat.line.push(L);
+      flat.off.push(base + o);
+    }
+  }
+  return flat;
+}
+
+/** A match of one quote line: [from, to) offsets in each page line it covers, in match order. */
+type Hit = { line: number; from: number; to: number }[];
+
+type Normalized = { text: string; map: number[] };
+
+/**
+ * Find quote line `q` (normalized) at page line `next` or later (0-based, up to `last`): within a single page line
+ * first (line order), else in item order across lines (a joined, soft-wrapped quote line), preferring a match that
+ * starts at `next` or later.
+ */
+function findQuoteLine(norm: (L: number) => Normalized, flat: () => Flat, q: string, next: number, last: number): Hit | null {
+  for (let L = next; L <= last; L++) {
+    const n = norm(L);
+    const at = n.text.indexOf(q);
+    if (at >= 0) return [{ line: L, from: n.map[at], to: n.map[at + q.length - 1] + 1 }];
+  }
+  const f = flat();
+  let first: Hit | null = null;
+  for (let at = f.text.indexOf(q); at >= 0; at = f.text.indexOf(q, at + 1)) {
+    const hit: Hit = [];
+    for (let i = at; i < at + q.length; i++) {
+      const cur = hit[hit.length - 1];
+      if (cur && cur.line === f.line[i]) cur.to = Math.max(cur.to, f.off[i] + 1);
+      else hit.push({ line: f.line[i], from: f.off[i], to: f.off[i] + 1 });
+    }
+    if (hit[0].line >= next) return hit;
+    first ??= hit;
+  }
+  return first;
+}
+
+function memo<T>(make: () => T): () => T {
+  let v: T | undefined;
+  return () => (v ??= make());
+}
+
+/**
+ * Locate a quote inside its `line a-b` range. Quote lines are matched in order, each within the range (preferably
+ * after the previously matched page line); a quote line may run over several page lines. No match at all -> full
+ * line boxes of the range (fallback). Lines outside the page yield no rects.
  */
 export function locateQuote(
   pageLines: PageLines,
@@ -148,19 +206,17 @@ export function locateQuote(
   const b = Math.min(n, Math.max(range.start, range.end));
   if (a > b) return { rects: [], matched: false, fallback: true };
   const qs = quoteLines(text);
+  const norm = (L: number) => normalizeForMatch(pageLines.lines[L].text);
+  const flat = memo(() => itemOrderText(pageLines, items, a - 1, b - 1));
   const rects: Rect[] = [];
   let found = 0;
-  let next = a - 1; // 0-based index of the first line still available
+  let next = a - 1; // 0-based index of the first line still preferred
   for (const q of qs) {
-    for (let L = next; L <= b - 1; L++) {
-      const r = matchInLine(pageLines.lines[L], items, viewport, q);
-      if (r) {
-        rects.push(r);
-        found++;
-        next = L + 1;
-        break;
-      }
-    }
+    const hit = findQuoteLine(norm, flat, q, next, b - 1);
+    if (!hit) continue;
+    found++;
+    for (const h of hit) rects.push(spanRect(pageLines.lines[h.line], items, viewport, h.from, h.to));
+    next = Math.max(...hit.map((h) => h.line)) + 1;
   }
   if (found === 0) {
     const full: Rect[] = [];
@@ -170,22 +226,21 @@ export function locateQuote(
   return { rects, matched: found === qs.length, fallback: false };
 }
 
-/** True when every non-blank quote line occurs (in order) somewhere on the page (§8.1 "position uncertain"). */
-export function quoteFoundOnPage(pageLines: PageLines, text: string): boolean {
+/**
+ * True when every non-blank quote line occurs (in order, or joined across wrapped lines) somewhere on the page
+ * (§8.1 "position uncertain"). Without `items` only single-line matches count.
+ */
+export function quoteFoundOnPage(pageLines: PageLines, text: string, items?: AnyTextItem[]): boolean {
   const qs = quoteLines(text);
   if (qs.length === 0) return true;
-  const norm = pageLines.lines.map((l) => normalizeForMatch(l.text).text);
+  const last = pageLines.lines.length - 1;
+  const norm = memo(() => pageLines.lines.map((l) => normalizeForMatch(l.text)));
+  const flat = memo((): Flat => (items ? itemOrderText(pageLines, items, 0, last) : { text: "", line: [], off: [] }));
   let next = 0;
   for (const q of qs) {
-    let hit = -1;
-    for (let L = next; L < norm.length; L++) {
-      if (norm[L].includes(q)) {
-        hit = L;
-        break;
-      }
-    }
-    if (hit < 0) return false;
-    next = hit + 1;
+    const hit = findQuoteLine((L) => norm()[L], flat, q, next, last);
+    if (!hit || hit[0].line < next) return false;
+    next = Math.max(...hit.map((h) => h.line)) + 1;
   }
   return true;
 }

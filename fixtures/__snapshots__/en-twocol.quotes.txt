@@ -7,41 +7,43 @@ We present a fixture paper that exercises the layout features a PDF reviewer mus
 
 [1p] line 15-18
 ```
-we characterize an approx-
-imation of the residual offset and describe a
-calibration procedure that is straightforward
-to implement in digital logic.
+we characterize an approx- imation of the residual offset and describe a calibration procedure that is straightforward to implement in digital logic.
 ```
 
 [1p] line 26-28
 ```
-A fluent and efficient work-
-flow requires that every identifier
+A fluent and efficient work- flow requires that every identifier
 ```
 
 [1p] line 10-12
 ```
-Offset reduction by a factor of two
-therefore requires four times the area, which
-is rarely acceptable in a low-power design.
+Offset reduction by a factor of two therefore requires four times the area, which is rarely acceptable in a low-power design.
 ```
 
 [1p] line 60-61
 ```
-This footnote explains that the offset is measured
-at room temperature with the reference disconnected.
+This footnote explains that the offset is measured at room temperature with the reference disconnected.
 ```
 
 [2p] line 9-11
 ```
-Figure 1: Residual offset error versus correc-
-tion code. The error decreases monotonically
-until the quantization floor is reached.
+Figure 1: Residual offset error versus correc- tion code. The error decreases monotonically until the quantization floor is reached.
 ```
 
 [3p] line 2-4
 ```
-tentionally verbose so that a selection can
-span two lines inside the narrow right-hand
-column
+tentionally verbose so that a selection can span two lines inside the narrow right-hand column
+```
+
+[1p] line 42-54
+```
+Background trimming, in contrast, adapts to temperature and aging at the price of addi- tional digital complexity. Our method sits between the two: it runs in the foreground during start-up and in the background after- wards.
+Several authors have also
+```
+
+[1p] line 32-37
+```
+the printed document.
+2 Background
+The residual offset after calibration depends
 ```

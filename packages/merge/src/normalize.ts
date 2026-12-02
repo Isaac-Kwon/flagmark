@@ -13,7 +13,7 @@
 //   typographic single quotes ..... folded to ' ; U+2010/2011 -> - ; U+00AD removed; ellipsis -> ...
 //   spaces between two CJK characters dropped [both]
 //   NFC ......................... both sides
-//   hyphenated line break ........ "approx-\nimation" -> "approximation" [quote]
+//   hyphenated line break ........ "approx-\nimation" (or "approx- imation") -> "approximation" [quote]
 //                                  (if that finds nothing, a second pass keeps the hyphen: "low-\npower" -> "low-power")
 //   math ($..$, \(..\), \[..\], equation-like envs), \ref \eqref \pageref \cite ... -> wildcard char [TeX]
 //   numbers (digit runs, "1, 2", "3-5") -> wildcard char, [wildcard] -> wildcard [both]
@@ -479,11 +479,12 @@ function dropCjkSpaces(n: Norm): Norm {
 
 /**
  * Normalize quote text taken from the PDF. `hyphen`: "join" removes a hyphen before a line break
- * ("approx-\nimation" -> "approximation"); "keep" keeps it ("low-\npower" -> "low-power").
+ * ("approx-\nimation" -> "approximation"); "keep" keeps it ("low-\npower" -> "low-power"). The app joins
+ * wrapped lines with a space (§4.5), so "approx- imation" counts as a hyphenated line break too.
  */
 export function normalizeQuote(text: string, hyphen: "join" | "keep" = "join"): string {
   let s = text.normalize("NFC").replace(/\r\n?/g, "\n");
-  s = s.replace(/(\p{L})[-­‐‑][ \t]*\n[ \t]*(?=\p{Ll})/gu, hyphen === "join" ? "$1" : "$1-");
+  s = s.replace(/(\p{L})[-­‐‑](?:[ \t]*\n[ \t]*|[ \t]+)(?=\p{Ll})/gu, hyphen === "join" ? "$1" : "$1-");
   let folded = "";
   for (const ch of s) folded += foldChar(ch);
   s = folded.replace(/\s+/g, " ").trim().replace(CJK_GAP_RE, "");

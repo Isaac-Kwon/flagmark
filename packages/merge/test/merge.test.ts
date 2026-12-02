@@ -43,6 +43,8 @@ describe("normalization table", () => {
   });
   it("normalizes the quote side", () => {
     expect(normalizeQuote("approx-\nimation of the\nsignal")).toBe("approximation of the signal");
+    expect(normalizeQuote("approx- imation of the signal")).toBe("approximation of the signal");
+    expect(normalizeQuote("a low- power design", "keep")).toBe("a low-power design");
     expect(normalizeQuote("low-\npower design", "keep")).toBe("low-power design");
     expect(normalizeQuote("the \uFB01rst e\uFB03cient \u201Cx\u201D")).toBe("the first efficient “x”");
     expect(normalizeQuote("as shown in prior work [1, 2]. See Section 3.")).toBe(`as shown in prior work ${WILD}. See Section ${WILD}.`);

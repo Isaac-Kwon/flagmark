@@ -1,5 +1,11 @@
 # slides-169.pdf · quotes (§4.5) · lineAlgo:1
 
+[2p] line 2-3
+```
+Why slide decks are different from papers
+▶ Selecting text inside bullet lists
+```
+
 [1p] line 1
 ```
 Reviewing Slides with a PDF Reviewer
