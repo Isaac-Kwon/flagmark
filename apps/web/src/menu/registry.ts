@@ -4,7 +4,8 @@
 // visible / label callbacks read signals, so a rendering component re-renders when any of them change.
 // DOM-free (unit tested in test/menu-registry.test.ts).
 import { signal } from "@preact/signals";
-import { recordUsage } from "../debug/usage";
+import { logEvent } from "../debug/log";
+import { normalizeUsageId, recordUsage } from "../debug/usage";
 
 export interface Command {
   id: string;
@@ -96,6 +97,10 @@ function isSeparator(e: MenuEntry): boolean {
   return e === "-" || (typeof e === "object" && "separator" in e);
 }
 
+function errText(e: unknown): string {
+  return (e instanceof Error ? e.message : String(e)).slice(0, 200);
+}
+
 /** Same command whose `run` also counts one use (debug usage info; ids are normalized there). */
 function withUsage<C extends { id: string; run: () => unknown }>(c: C): C {
   return {
@@ -106,7 +111,18 @@ function withUsage<C extends { id: string; run: () => unknown }>(c: C): C {
       } catch {
         /* usage counting must never block a command */
       }
-      return c.run();
+      const id = normalizeUsageId(c.id);
+      logEvent("info", "cmd", id);
+      try {
+        const r = c.run();
+        if (r && typeof (r as { then?: unknown }).then === "function") {
+          (r as Promise<unknown>).then(undefined, (e: unknown) => logEvent("error", "cmd", `${id} failed: ${errText(e)}`));
+        }
+        return r;
+      } catch (e) {
+        logEvent("error", "cmd", `${id} threw: ${errText(e)}`);
+        throw e;
+      }
     },
   };
 }

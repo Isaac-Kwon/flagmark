@@ -18,6 +18,9 @@ import { initPwa } from "./pwa";
 import { initSession } from "./session";
 // Ctrl/Cmd+= / - / 0 and View ▸ Interface size, in every window kind (the full-view window has no menubar).
 import "./app/uiScaleKeys";
+// Debug log: environment snapshot when recording (after the app modules: it reads settings and versions).
+import "./debug/snapshot";
+import "./debug/appTrace";
 
 render(<App />, document.getElementById("app")!);
 initSession();

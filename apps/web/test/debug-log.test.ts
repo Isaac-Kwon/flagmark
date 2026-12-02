@@ -148,18 +148,18 @@ describe("capture", () => {
 });
 
 describe("persistence", () => {
-  it("merges with other windows, sorts by time and trims to 1000", async () => {
-    const other = Array.from({ length: 1200 }, (_, i) => ({ t: 1000 + i, level: "info", src: "app", win: "pdf", msg: `o${i}` }));
+  it("merges with other windows, sorts by time and trims to MAX_PERSISTED", async () => {
+    const other = Array.from({ length: 5200 }, (_, i) => ({ t: 1000 + i, level: "info", src: "app", win: "pdf", msg: `o${i}` }));
     const store = stubStorage({ "pdf-reviewer:debug-log": JSON.stringify(other), [CFG]: REC });
     const m = await fresh();
     m.logEvent("warn", "app", "mine");
     expect(m.logEntries().at(-1)!.msg).toBe("mine"); // pending visible before flush
     m.flushLog();
     const saved = JSON.parse(store.get("pdf-reviewer:debug-log")!);
-    expect(saved).toHaveLength(1000);
+    expect(saved).toHaveLength(m.MAX_PERSISTED);
     expect(saved.at(-1).msg).toBe("mine");
     expect(saved[0].msg).toBe("o201");
-    expect(m.logEntries()).toHaveLength(1000);
+    expect(m.logEntries()).toHaveLength(m.MAX_PERSISTED);
   });
   it("flushes on a debounce timer", async () => {
     vi.useFakeTimers();
@@ -167,7 +167,7 @@ describe("persistence", () => {
     const m = await fresh();
     m.logEvent("info", "app", "a");
     expect(store.has("pdf-reviewer:debug-log")).toBe(false);
-    vi.advanceTimersByTime(1100);
+    vi.advanceTimersByTime(2100);
     expect(JSON.parse(store.get("pdf-reviewer:debug-log")!)).toHaveLength(1);
   });
   it("survives corrupt storage and quota errors", async () => {

@@ -40,6 +40,7 @@ import {
 } from "@pdf-reviewer/core";
 import { doc, notes, showStatus } from "../app/state";
 import { t } from "../app/i18n";
+import { logEvent } from "../debug/log";
 import { getActivePdf, getPageLines, type PageLinesEntry } from "../pdf/lineCache";
 import { reviewerName, settings, updateSettings } from "../settings/store";
 import { pickFile } from "../menu/pickFile";
@@ -755,6 +756,7 @@ function useEmailOutput() {
   const copy = async (): Promise<boolean> => {
     if (!text) return false;
     if (await copyText(text)) {
+      logEvent("info", "app", `export copy (email, ${notes.peek().size} pages with notes, ${new TextEncoder().encode(text).length} bytes)`);
       showStatus(t("email.copied", "Copied the email version."));
       return true;
     }

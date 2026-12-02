@@ -6,6 +6,7 @@ import { effect } from "@preact/signals";
 import { DEFAULT_REVIEW_ID } from "@pdf-reviewer/core";
 import { currentPage, dirtySinceExport, doc, history, notes, notesReadOnly, showStatus } from "../app/state";
 import { t } from "../app/i18n";
+import { levelEnabled, logEvent } from "../debug/log";
 import { notesStore } from "../storage";
 import { clearPending, writePending } from "../storage/pending";
 import { notesToRecord } from "./pure";
@@ -62,6 +63,10 @@ export async function flush(): Promise<void> {
         history: history.peek(),
         updatedAt: Date.now(),
       });
+      if (levelEnabled("debug")) {
+        const lens = sent.slice(0, 10).map((p) => `p${p}:${(record[p] ?? "").length}`);
+        logEvent("debug", "app", `notes saved (${sent.length || "all"} changed${lens.length ? `, chars ${lens.join(" ")}` : ""}${sent.length > 10 ? " ..." : ""})`);
+      }
       // Committed: forget pages whose text did not change while the write was in flight.
       const now = notes.peek();
       for (const p of sent) if ((now.get(p) ?? "") === (record[p] ?? "")) uncommitted.delete(p);

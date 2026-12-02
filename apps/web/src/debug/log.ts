@@ -28,10 +28,12 @@ export interface LogConfig {
   /** Epoch ms when recording started, null when stopped. */
   since: number | null;
 }
-const MAX_PERSISTED = 1000;
-const MAX_MEMORY = 1000;
+// Verbose recording (input trace) produces a line per click / key / scroll: keep enough for a session.
+// ~5000 lines of ≤ ~200 bytes ≈ 1 MB of localStorage (quota errors drop the oldest half).
+export const MAX_PERSISTED = 5000;
+const MAX_MEMORY = 5000;
 const MAX_MSG = 4000;
-const FLUSH_MS = 1000;
+const FLUSH_MS = 2000;
 
 /** Bumped on every change so a dialog can re-render. */
 export const logVersion = signal(0);

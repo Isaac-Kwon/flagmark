@@ -11,6 +11,7 @@ import { diffPackages, parsePackageList } from "../pwa/packages";
 import type { UpdateLayer, UpdateProvider } from "../pwa/provider";
 import { RUNNING_PACKAGES } from "../pwa/runningPackages";
 import { runningRelease } from "../pwa/pwaProvider";
+import { logEvent } from "../debug/log";
 import { announceSwitched, prepareSession, reloadSessionPeers } from "../pwa/reloadSync";
 import type { PdfReviewerShell } from "./electron";
 import type { ActionResult, ShellEvent, WebCheckResult } from "../../../electron/src/shellApi";
@@ -247,6 +248,7 @@ export class ElectronUpdateProvider implements UpdateProvider {
       }
       // 2. Same-session windows flush notes and stash the PDF (§7.1), 3. reload them (§12.3 step 5).
       await prepareSession();
+      logEvent("info", "app", "update applied, reloading");
       reloadSessionPeers();
       location.reload();
     } catch (err) {

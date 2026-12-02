@@ -40,6 +40,23 @@ function confirm(title: string, message: string, yes: string): Promise<boolean> 
   }).then((c) => c === "yes");
 }
 
+/** What a level adds to the one below it (shown under the level select). */
+function levelAbout(level: LogLevel): string {
+  switch (level) {
+    case "error":
+      return t("debug.aboutError", "Errors: failed actions, uncaught errors, crashes of the desktop app's processes.");
+    case "warn":
+      return t("debug.aboutWarn", "Also warnings: things that went wrong but were worked around (PDF structure problems, SyncTeX, storage fallbacks).");
+    case "info":
+      return t("debug.aboutInfo", "Also app events: version, window, screen and settings; commands, dialogs, setting changes, documents opened and closed, windows, updates, exports, AI jobs.");
+    case "debug":
+      return t(
+        "debug.aboutDebug",
+        "Also every input: clicks (which button, where), focus, key combinations, scrolling, zoom, window size, drag and drop, page changes. Enough to replay what you did. Typed text, notes, PDF text and file names are never recorded, only how many characters were typed.",
+      );
+  }
+}
+
 function levelLabel(level: LogLevel): string {
   switch (level) {
     case "error": return t("debug.levelError", "Errors only");
@@ -149,6 +166,7 @@ function DebugBody({ close }: { close: () => void }) {
             {cfg.recording ? t("debug.recStop", "Stop recording") : t("debug.recStart", "Start recording")}
           </button>
         </div>
+        <p class="set-hint" data-testid="debug-level-about">{levelAbout(cfg.level)}</p>
         <p class="set-hint">{t("debug.recHint", "While recording, console messages, errors and app events at the chosen level are kept on this device, also after a reload, until you stop. The desktop app records its own log with the same setting.")}</p>
         <p class="dlg-note" data-testid="debug-log-summary">
           {t("debug.logCounts", "{n} entries · {e} errors · {w} warnings", { n: String(counts.total), e: String(counts.error), w: String(counts.warn) })}

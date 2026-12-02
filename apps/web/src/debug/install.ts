@@ -4,8 +4,10 @@ import { effect } from "@preact/signals";
 import { electronShell } from "../platform/electron";
 import { installLogCapture, logConfig } from "./log";
 import { recordUsage } from "./usage";
+import { installTrace } from "./trace";
 
 installLogCapture();
+installTrace();
 recordUsage("app.start");
 
 // Desktop app: the page owns the setting; the shell's main-process log follows it (stored there too, so it

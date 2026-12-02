@@ -4,6 +4,8 @@ import type { ButtonHTMLAttributes, ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { registerActions } from "../app/actions";
 import { t } from "../app/i18n";
+import { levelEnabled, logEvent } from "../debug/log";
+import { effect } from "@preact/signals";
 import { currentPage, doc, setCurrentPage } from "../app/state";
 import { getPageText } from "./lineCache";
 import { isEditable, isLetterKey } from "./keys";
@@ -174,6 +176,12 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
     const c = new PdfViewerController(containerRef.current!, viewerRef.current!);
     setCtrl(c);
     let alive = true;
+    // Debug log: zoom changes (scale in percent and the preset, e.g. page-width).
+    const stopZoomLog = effect(() => {
+      const scale = c.scale.value;
+      const preset = c.scalePreset.value;
+      if (levelEnabled("debug")) logEvent("debug", "app", `pdf zoom ${Math.round(scale * 100)}%${preset ? ` (${preset})` : ""}`);
+    });
     (async () => {
       try {
         const data = new Uint8Array(await opened.blob.arrayBuffer());
@@ -193,6 +201,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
         if (!pdf || !alive) return;
         const cur = doc.peek();
         if (cur && cur.sessionId === sessionId) doc.value = { ...cur, numPages: pdf.numPages };
+        logEvent("info", "app", `pdf loaded, ${pdf.numPages} pages`);
         setLoading(false);
       } catch (e) {
         // A reload/navigation cancels the worker and module loads of an open in progress (WebKit reports
@@ -209,6 +218,7 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
     })();
     return () => {
       alive = false;
+      stopZoomLog();
       c.destroy();
     };
   }, [sessionId]);

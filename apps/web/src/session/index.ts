@@ -1,4 +1,5 @@
 // Pane detachment and multi-window sessions (§5). Protocol, roles and authority rules: ./protocol.ts.
+import { logEvent } from "../debug/log";
 import { batch, effect, signal } from "@preact/signals";
 import { actions, registerActions, type QuoteRequest } from "../app/actions";
 import {
@@ -333,6 +334,7 @@ function useChannel(sid: string | null): void {
 export function detach(pane: PaneName): void {
   const d = doc.peek();
   if (!d || windowRole.kind === "detached" || detachedPane.peek()) return;
+  logEvent("info", "app", `detach ${pane}`);
   // A detached Notes window shows the full view beside the editor (NotesPane split) unless that is turned off.
   const size =
     pane === "notes" ? (settings.peek().notesFullViewSplit ? "width=1120,height=860" : "width=560,height=820") : "width=900,height=1000";
@@ -370,6 +372,7 @@ function reattach(): void {
 
 /** Main window's "bring back" button: close the detached window and restore the layout. */
 export function requestAttach(): void {
+  logEvent("info", "app", "attach requested");
   post({ type: "attach-request" });
   try {
     peerWin?.close();
@@ -503,6 +506,7 @@ function unlinkViewer(): void {
 export function openFullViewWindow(): void {
   const d = doc.peek();
   if (!d || !isStateOwner()) return;
+  logEvent("info", "app", "open full view window");
   if (viewerWin && !viewerWin.closed) {
     tryFocus(viewerWin);
     return;
@@ -676,6 +680,7 @@ function onDetachedMessage(m: Envelope): void {
 
 /** Detached window's "Attach" button. */
 export function attachFromDetached(): void {
+  logEvent("info", "app", "attach from detached window");
   post({ type: "attach" });
   // Close after the click event has finished dispatching (closing synchronously inside the handler tears the
   // page down mid-event, which also breaks automation that waits for the click to complete).

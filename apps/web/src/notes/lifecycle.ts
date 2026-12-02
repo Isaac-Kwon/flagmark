@@ -4,6 +4,7 @@ import { DEFAULT_REVIEW_ID } from "@pdf-reviewer/core";
 import { actions, registerActions } from "../app/actions";
 import { currentPage, dirtySinceExport, doc, history, notes, notesEditorFocused, notesReadOnly, pdfViewingPage, showStatus } from "../app/state";
 import { t } from "../app/i18n";
+import { logEvent } from "../debug/log";
 import { attachLocator, notesStore, pdfCopies, pdfSource, requestPersistentStorage } from "../storage";
 import { handlePdfLink } from "../storage/pdfLink";
 import { settings, updateSettings } from "../settings/store";
@@ -19,7 +20,6 @@ import { isStateOwner } from "../session/role";
 import { openInNewWindow } from "../session/newWindow";
 import { classifyFiles, isPdfFile } from "./dropFiles";
 import { electronShell } from "../platform/electron";
-import { logEvent } from "../debug/log";
 import { recordUsage } from "../debug/usage";
 
 let opening = false;
@@ -131,6 +131,7 @@ export async function closeDocument(): Promise<void> {
   const hadUnexported = dirtySinceExport.peek();
   await flush();
   if (doc.peek() !== d) return; // another document took over while flushing
+  logEvent("info", "app", "document closed");
   releaseLock?.();
   releaseLock = null;
   heldSha = null;

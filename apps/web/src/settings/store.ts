@@ -1,6 +1,8 @@
 // The one typed settings store over localStorage `pdf-reviewer:settings` (§12.2). Components read
 // `settings.value.<field>` (reactive) and write through `updateSettings`.
 import { signal } from "@preact/signals";
+import { levelEnabled, logEvent } from "../debug/log";
+import { FREE_TEXT_SETTINGS, maskStrings } from "../debug/mask";
 import {
   DEFAULT_SETTINGS,
   LEGACY_MONO_KEY,
@@ -40,8 +42,24 @@ function load(): Settings {
 
 export const settings = signal<Settings>(typeof localStorage === "undefined" ? { ...DEFAULT_SETTINGS } : load());
 
+function logSettingsChange(patch: Partial<Settings>): void {
+  if (!levelEnabled("info")) return;
+  try {
+    const cur = settings.peek() as unknown as Record<string, unknown>;
+    for (const [k, v] of Object.entries(patch)) {
+      if (JSON.stringify(cur[k]) === JSON.stringify(v)) continue;
+      const free = (FREE_TEXT_SETTINGS as readonly string[]).includes(k);
+      const json = (JSON.stringify(free ? maskStrings(v) : v) ?? "undefined").slice(0, 120);
+      logEvent("info", "app", free ? `settings ${k} changed (${json})` : `settings ${k}=${json}`);
+    }
+  } catch {
+    /* logging must never break a settings write */
+  }
+}
+
 /** Persist a partial update (merge-safe) and publish it. */
 export function updateSettings(patch: Partial<Settings>): void {
+  logSettingsChange(patch);
   let json: string;
   try {
     json = mergeIntoRaw(readRaw(), patch);

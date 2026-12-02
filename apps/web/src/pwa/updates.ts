@@ -1,7 +1,8 @@
 // Update system wiring for this window: the provider singleton, the modal-open state, automatic checks
 // (startup, every hour while the window is visible, window focus at most every 6 h), Alt+U (§6) and the
 // start-up/boot reporting (§12.3).
-import { signal } from "@preact/signals";
+import { effect, signal } from "@preact/signals";
+import { levelEnabled, logEvent, redact } from "../debug/log";
 import { listenToWorker, purgeStaleStashes, reportBooted, restoreStashedDocument, sayHello } from "./boot";
 import { summarize } from "./provider";
 import { PwaUpdateProvider } from "./pwaProvider";
@@ -24,6 +25,21 @@ function pollDue(): boolean {
 /** PWA: service worker + Cache Storage. Electron (§12.4): web layer + shell rows, served by the main process. */
 export const updateProvider: UpdateProvider & { readonly running: ReleaseRef | null; lastCheck: number; noteSwitched(id: string): void } =
   electronShell ? new ElectronUpdateProvider(electronShell) : new PwaUpdateProvider();
+
+// Log each layer's phase change (checking / uptodate / available / ready / error ...), never the release notes.
+const lastPhase = new Map<string, string>();
+effect(() => {
+  const layers = updateProvider.layers.value;
+  if (!levelEnabled("info")) return;
+  for (const l of layers) {
+    const key = `${l.phase}|${l.next ?? ""}|${l.error ?? ""}`;
+    if (lastPhase.get(l.id) === key) continue;
+    lastPhase.set(l.id, key);
+    if (l.phase === "idle") continue;
+    const detail = l.phase === "error" ? `: ${redact(String(l.error ?? "")).slice(0, 200)}` : l.next ? ` (${l.current} -> ${l.next})` : "";
+    logEvent(l.phase === "error" ? "warn" : "info", "app", `update ${l.id} ${l.phase}${detail}`);
+  }
+});
 
 /** The update modal is open in this window. */
 export const updateModalOpen = signal(false);

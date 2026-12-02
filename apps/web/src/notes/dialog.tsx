@@ -2,8 +2,9 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { t } from "../app/i18n";
+import { isUiString, t } from "../app/i18n";
 import { IconButton } from "../app/IconButton";
+import { levelEnabled, logEvent } from "../debug/log";
 
 interface DialogRequest {
   id: number;
@@ -26,13 +27,23 @@ export function openDialog<T>(
   opts: { wide?: boolean; medium?: boolean } = {},
 ): Promise<T | null> {
   return new Promise<T | null>((resolve) => {
+    // Debug log: the title only when it is a plain UI string (a title built with values may carry a file name).
+    const logTitle = isUiString(title) ? title.slice(0, 60) : "(title with values)";
+    logEvent("info", "app", `dialog open "${logTitle}"`);
     const req: DialogRequest = {
       id: nextId++,
       title,
       wide: !!opts.wide,
       medium: !!opts.medium,
       render: render as DialogRequest["render"],
-      resolve: resolve as (v: unknown) => void,
+      resolve: (v: unknown) => {
+        if (levelEnabled("info")) {
+          // Button ids ("import", "cancel") are logged; anything that could be typed text is not.
+          const plain = v === null || typeof v === "boolean" || typeof v === "number" || (typeof v === "string" && /^[A-Za-z][\w.-]{0,30}$/.test(v));
+          logEvent("info", "app", `dialog close "${logTitle}" -> ${plain ? JSON.stringify(v) : typeof v === "string" ? "(text)" : "(value)"}`);
+        }
+        resolve(v as T | null);
+      },
     };
     stack.value = [...stack.peek(), req];
   });

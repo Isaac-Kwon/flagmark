@@ -4,6 +4,7 @@ import { LINE_ALGO, OVERALL_NOTE, exportReview, parseReview, reviewFileName } fr
 import type { ExportResult } from "@pdf-reviewer/core";
 import { dirtySinceExport, doc, history, notes, showStatus } from "../app/state";
 import { t } from "../app/i18n";
+import { logEvent } from "../debug/log";
 import { choiceDialog } from "./dialog";
 import { setNotesExternal } from "./controller";
 import { flush, scheduleSave } from "./persistence";
@@ -49,6 +50,11 @@ export function exportNow(): ExportResult | null {
 /** Record `res` as exported (history entry, "unexported changes" cleared): used after writing it to LaTeX sources. */
 export function commitExport(res: ExportResult): void {
   commit(res);
+}
+
+/** Debug log: kind + sizes only, never names or text. */
+function logExport(kind: string, text: string): void {
+  logEvent("info", "app", `export ${kind} (markdown, ${notes.peek().size} pages with notes, ${new TextEncoder().encode(text).length} bytes)`);
 }
 
 function commit(res: ExportResult): void {
@@ -109,6 +115,7 @@ export async function copyOutput(): Promise<void> {
     showStatus(t("export.copyFailed", "Could not copy to the clipboard."), "error");
     return;
   }
+  logExport("copy", res.text);
   commit(res);
   showStatus(t("export.copied", "Copied to the clipboard."));
 }
@@ -183,6 +190,7 @@ export async function saveOutput(): Promise<void> {
     showStatus(t("export.saveFailed", "Could not save the file: {msg}", { msg: String(err) }), "error");
     return;
   }
+  logExport("save", res.text);
   commit(res);
   showStatus(t("export.saved", "Saved {name}", { name }));
 }
@@ -270,6 +278,7 @@ export async function importReview(file: File): Promise<void> {
   // History: imported entries first (they are the review's own record), then current ones not contained in them.
   history.value = mergeHistory(history.peek(), parsed.history);
   setNotesExternal(merged);
+  logEvent("info", "app", `import review (${mode}, ${parsed.pages.size} pages, ${file.size} bytes)`);
   void flush();
   showStatus(
     parsed.overall.trim()

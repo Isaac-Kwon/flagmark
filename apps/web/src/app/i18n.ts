@@ -103,5 +103,17 @@ export function t(key: string, fallback: string, vars?: Record<string, string | 
   void dictVersion.value;
   let s = dicts[lang.value]?.[key] ?? fallback;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
+  else uiStrings.add(s.trim());
   return s;
+}
+
+/**
+ * Every UI string t() has returned without placeholders (so no file name, note or PDF text can be in it). The
+ * debug input trace (debug/trace.ts) uses visible text as a label only when it is one of these.
+ */
+const uiStrings = new Set<string>();
+
+/** `text` is a UI string of this app (see uiStrings). */
+export function isUiString(text: string): boolean {
+  return uiStrings.has(text.trim());
 }

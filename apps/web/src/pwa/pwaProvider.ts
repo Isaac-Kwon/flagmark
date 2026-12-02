@@ -20,6 +20,7 @@ import {
 import { diffPackages, parsePackageList } from "./packages";
 import { RUNNING_PACKAGES } from "./runningPackages";
 import type { UpdateLayer, UpdateProvider } from "./provider";
+import { logEvent } from "../debug/log";
 import { announceSwitched, prepareSession, reloadSessionPeers } from "./reloadSync";
 
 const BASE = import.meta.env.BASE_URL;
@@ -313,6 +314,7 @@ export class PwaUpdateProvider implements UpdateProvider {
         announceSwitched(id);
       }
       // 4. Reload this session's windows (§12.3 step 5). Other sessions only get the "ready" badge.
+      logEvent("info", "app", "update applied, reloading");
       reloadSessionPeers();
       location.reload();
     } catch (err) {

@@ -13,6 +13,7 @@ import { computed, signal } from "@preact/signals";
 import { AiError, isAbort, type AiErrorKind } from "./client";
 import type { AiProvider } from "./config";
 import { providerById, providerUsable } from "./store";
+import { logEvent, redact } from "../debug/log";
 
 export type JobKind = "polish" | "ask" | "translate" | "check" | "draft";
 export type JobStatus = "queued" | "running" | "done" | "error" | "cancelled";
@@ -281,6 +282,12 @@ async function start(id: string): Promise<void> {
   }
   const ac = new AbortController();
   controllers.set(id, ac);
+  const t0 = Date.now();
+  logEvent("info", "ai", `job ${job.kind} start (preset ${provider?.preset}, adapter ${provider?.adapter}, model ${job.model})`);
+  const logEnd = (status: string, extra = "") => {
+    const u = jobById(id)?.usage;
+    logEvent("info", "ai", `job ${job.kind} ${status} in ${Date.now() - t0} ms${u ? `, tokens in ${u.input} out ${u.output}` : ""}${extra}`);
+  };
   patch(id, (j) => ({ ...j, status: "running", startedAt: Date.now(), progress: null, text: "", thinking: "", error: null, usage: null, note: null }));
   const live = () => controllers.get(id) === ac && !ac.signal.aborted;
   const ctl: RunCtl<unknown> = {
@@ -300,6 +307,7 @@ async function start(id: string): Promise<void> {
   try {
     await def.run(ctl);
     if (controllers.get(id) === ac) {
+      logEnd(ac.signal.aborted ? "cancelled" : "done");
       patch(id, (j) =>
         ac.signal.aborted
           ? { ...j, status: "cancelled", progress: null, finishedAt: Date.now() }
@@ -309,6 +317,10 @@ async function start(id: string): Promise<void> {
   } catch (e) {
     if (controllers.get(id) === ac) {
       const aborted = ac.signal.aborted || isAbort(e);
+      // Provider error bodies can echo input text: redact and cap the message.
+      const je = toJobError(e);
+      if (aborted) logEnd("cancelled");
+      else logEnd("failed", `, ${je.kind}: ${redact(je.message).slice(0, 200)}`);
       patch(id, (j) => ({ ...j, status: aborted ? "cancelled" : "error", progress: null, finishedAt: Date.now(), error: aborted ? null : toJobError(e) }));
     }
   } finally {
