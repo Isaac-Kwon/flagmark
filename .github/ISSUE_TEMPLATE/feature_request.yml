@@ -1,5 +1,5 @@
-name: Feature request
-description: Suggest an idea or improvement
+name: Feature request / 기능 요청
+description: Suggest an idea or improvement / 아이디어나 개선점 제안
 labels: ["enhancement"]
 body:
   - type: markdown
@@ -7,23 +7,25 @@ body:
       value: |
         GitHub issues are public. Do not attach PDFs, notes or screenshots with private content, and never paste API keys.
 
-        Korean (한국어) is fine too.
+        GitHub 이슈는 공개됩니다. 개인 내용이 담긴 PDF, 노트, 스크린샷은 첨부하지 말고, API 키는 절대 붙여 넣지 마세요.
+
+        English or Korean, either is fine. / 영어, 한국어 모두 괜찮습니다.
   - type: textarea
     id: problem
     attributes:
-      label: Problem or use case
-      description: What are you trying to do, and what gets in the way?
+      label: Problem or use case / 문제나 쓰임새
+      description: What are you trying to do, and what gets in the way? / 무엇을 하려는데 무엇이 걸리나요?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed behavior
-      description: How would you like it to work?
+      label: Proposed behavior / 원하는 동작
+      description: How would you like it to work? / 어떻게 동작하면 좋을까요?
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives considered (optional)
-      description: Other ways you solve this today, or other tools that do it well.
+      label: Alternatives considered (optional) / 생각해 본 다른 방법 (선택)
+      description: Other ways you solve this today, or other tools that do it well. / 지금 쓰는 다른 방법이나, 이 기능을 잘하는 다른 도구가 있다면 알려 주세요.

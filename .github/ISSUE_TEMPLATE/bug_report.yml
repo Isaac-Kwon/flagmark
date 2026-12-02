@@ -1,5 +1,5 @@
-name: Bug report
-description: Something does not work as expected
+name: Bug report / 버그 신고
+description: Something does not work as expected / 예상대로 동작하지 않는 문제
 labels: ["bug"]
 body:
   - type: markdown
@@ -11,20 +11,26 @@ body:
         - Do not paste API keys or settings exports that include keys.
         - If a specific PDF triggers the bug, describe it (page count, made with LaTeX or Word, scanned, has line numbers, and so on), or share a public or minimal PDF that reproduces it.
 
-        Korean (한국어) is fine too.
+        **GitHub 이슈는 공개됩니다. 개인 내용은 넣지 마세요.**
+
+        - 개인적이거나 공개되지 않은 내용이 담긴 PDF, 리뷰 파일(.md), 노트, 스크린샷은 첨부하지 마세요.
+        - API 키나 키가 들어 있는 설정 내보내기 파일은 붙여 넣지 마세요.
+        - 특정 PDF에서만 생기는 문제라면 그 PDF를 설명하거나(쪽수, LaTeX/Word로 만들었는지, 스캔본인지, 줄 번호가 있는지 등), 문제를 재현하는 공개 PDF나 최소한의 PDF를 공유해 주세요.
+
+        English or Korean, either is fine. / 영어, 한국어 모두 괜찮습니다.
   - type: textarea
     id: what-happened
     attributes:
-      label: What happened?
-      description: Describe the problem in a few sentences.
+      label: What happened? / 무슨 일이 있었나요?
+      description: Describe the problem in a few sentences. / 문제를 몇 문장으로 설명해 주세요.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
+      label: Steps to reproduce / 재현 단계
       placeholder: |
-        1. Open a PDF
+        1. Open a PDF / PDF 열기
         2. ...
         3. ...
     validations:
@@ -32,40 +38,40 @@ body:
   - type: textarea
     id: expected
     attributes:
-      label: Expected behavior
-      description: What did you expect to happen instead?
+      label: Expected behavior / 기대한 동작
+      description: What did you expect to happen instead? / 원래 어떻게 되어야 했나요?
     validations:
       required: true
   - type: dropdown
     id: variant
     attributes:
-      label: App variant
+      label: App variant / 앱 종류
       options:
-        - Web app in browser
-        - Installed web app (PWA)
-        - Desktop app (Windows)
-        - Desktop app (macOS)
-        - Desktop app (Linux)
-        - iPhone or iPad
+        - Web app in browser / 브라우저의 웹 앱
+        - Installed web app (PWA) / 설치한 웹 앱 (PWA)
+        - Desktop app (Windows) / 데스크톱 앱 (Windows)
+        - Desktop app (macOS) / 데스크톱 앱 (macOS)
+        - Desktop app (Linux) / 데스크톱 앱 (Linux)
+        - iPhone or iPad / iPhone 또는 iPad
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Version
-      description: 'Open Help > About PDF Reviewer and copy the "Version" and "Build" rows. For the desktop app, give both the web app version and the desktop app version.'
-      placeholder: "Version 0.18.0, Build ..."
+      label: Version / 버전
+      description: 'Open Help > About PDF Reviewer and copy the "Version" and "Build" rows. For the desktop app, give both the web app version and the desktop app version. / 도움말 > PDF Reviewer 정보에서 "버전"과 "빌드" 줄을 복사해 주세요. 데스크톱 앱이면 웹 버전과 데스크톱 앱 버전을 모두 적어 주세요.'
+      placeholder: "Version 0.18.1, Build ..."
     validations:
       required: true
   - type: input
     id: environment
     attributes:
-      label: Browser and OS
+      label: Browser and OS / 브라우저와 OS
       placeholder: "Chrome 130 on Windows 11"
     validations:
       required: true
   - type: textarea
     id: extra
     attributes:
-      label: Console errors or screenshots (optional)
-      description: Paste console errors (browser DevTools, F12) or add screenshots. Check them for private content first.
+      label: Console errors or screenshots (optional) / 콘솔 오류나 스크린샷 (선택)
+      description: Paste console errors (browser DevTools, F12) or add screenshots. Check them for private content first. / 콘솔 오류(브라우저 개발자 도구, F12)를 붙여 넣거나 스크린샷을 추가해 주세요. 개인 내용이 없는지 먼저 확인해 주세요.
