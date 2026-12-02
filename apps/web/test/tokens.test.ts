@@ -31,7 +31,8 @@ describe("design tokens", () => {
     expect(block(':root[data-contrast="high"]:not([data-theme="light"])')).toEqual(block(':root[data-contrast="high"][data-theme="dark"]'));
   });
   it("high contrast dark overrides every colour that high contrast light sets", () => {
-    const light = names(block(':root[data-contrast="high"]')).filter((n) => !["--border-w", "--focus-w"].includes(n));
+    // sizes, not colours: dark inherits them from the shared high-contrast rule
+    const light = names(block(':root[data-contrast="high"]')).filter((n) => !["--border-w", "--focus-w", "--control-hc"].includes(n));
     const dark = new Set(names(block(':root[data-contrast="high"][data-theme="dark"]')));
     expect(light.filter((n) => !dark.has(n))).toEqual([]);
   });
