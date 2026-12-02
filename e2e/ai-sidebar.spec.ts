@@ -251,11 +251,13 @@ test("the AI settings modal offers separate window only", async ({ page, context
   const only = page.getByTestId("ai-settings-place-window");
   const popup = context.waitForEvent("page");
   await only.check();
-  await popup;
+  const win = await popup;
   await expect(only).toBeChecked();
   await expect(page.getByTestId("ai-settings-place-window-hint")).toBeVisible();
   await expect(dock(page)).toHaveCount(0);
   await page.getByTestId("ai-settings-place-bottom").check();
   await expect(page.getByTestId("ai-settings-place-window-hint")).toHaveCount(0);
+  // Leaving "separate window only" moves the panel under the notes and closes its window.
   await expect(dock(page)).toHaveAttribute("data-state", "open");
+  await expect.poll(() => win.isClosed()).toBe(true);
 });

@@ -1,7 +1,7 @@
 // Overlay that draws the area-selection box (§4.6). Rendered over the PDF container only while the mode
 // is on; pointer events on it draw a box on the page where the drag started. A second touch pointer
 // cancels the box and scrolls the container instead (two fingers scroll, §4.6).
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { boxToPercent, type AreaPercent } from "./area";
 
 interface Props {
@@ -39,7 +39,9 @@ export function AreaLayer({ container, onDone, onCancel }: Props) {
     setDrag(d);
   };
 
-  useEffect(() => {
+  // Layout effect: Esc works as soon as the mode shows as on (a plain effect runs after paint, so an Esc
+  // right after A could be lost).
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) {
         e.preventDefault();

@@ -6,6 +6,7 @@
 //   panel->all   panel-bye              pagehide of the panel window
 //   panel->all   dock                   "Back to the notes pane": owners show their dock again; the window closes
 //   owner->all   who                    owner boot: an open panel window answers with panel-hello {fresh: true}
+//   owner->panel close                  the panel left "separate window only" for this window: the window closes
 //   owner->panel jobs {owner, docName, jobs}   the owner's job list (on panel-hello fresh, then on every change)
 //   owner->panel gone {owner}            pagehide of an owner window
 //   panel->owner act {to, jobId, action} an action on a job (jobs.ts dispatchLocal)
@@ -26,6 +27,7 @@ type Msg =
   | { type: "panel-bye" }
   | { type: "dock" }
   | { type: "who" }
+  | { type: "close" }
   | { type: "jobs"; owner: string; docName: string; jobs: AiJob[] }
   | { type: "gone"; owner: string }
   | { type: "act"; to: string; jobId: string; action: JobAction };
@@ -59,14 +61,32 @@ export function actOn(job: Pick<AiJob, "id" | "owner">, action: JobAction): void
   else post({ type: "act", to: job.owner, jobId: job.id, action });
 }
 
+/** Owner window: the panel window this window opened (closed directly; it may not have loaded yet). */
+let openedPanel: Window | null = null;
+
 /** Owner window: open (or focus) the AI panel window. */
 export function openAiPanelWindow(): void {
   const w = window.open(withReleaseHint(aiPanelUrl(import.meta.env.BASE_URL)), "pdf-reviewer-ai", "popup,width=460,height=820");
+  if (w) openedPanel = w;
   try {
     w?.focus();
   } catch {
     /* ignore */
   }
+}
+
+/** Owner window: close the AI panel window (the panel moved back into the app windows). */
+export function closeAiPanelWindow(): void {
+  // A panel window opened by another app window closes on the message; the one this window opened may not
+  // listen yet (still loading), so it is closed directly too.
+  post({ type: "close" });
+  try {
+    if (openedPanel && !openedPanel.closed) openedPanel.close();
+  } catch {
+    /* ignore */
+  }
+  openedPanel = null;
+  panelWindowOpen.value = false;
 }
 
 let onDockBack: (() => void) | null = null;
@@ -118,6 +138,9 @@ function onPanelMessage(m: Msg): void {
   switch (m.type) {
     case "who":
       post({ type: "panel-hello", fresh: true });
+      return;
+    case "close":
+      window.close();
       return;
     case "jobs": {
       const next = new Map(remoteJobs.peek());

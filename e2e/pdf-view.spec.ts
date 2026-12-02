@@ -228,15 +228,17 @@ test.describe("two-page spreads", () => {
     await expect.poll(async () => (await rects(page, 2))?.left ?? 0).toBeGreaterThan(0);
     await expect(notesPageLabel(page)).toHaveText(/^1p/);
 
-    // Text drag on page 2 (a real mouse drag, no Quote yet).
-    const span = await page.evaluate(() => {
-      for (const s of document.querySelectorAll<HTMLElement>('.pdfViewer .page[data-page-number="2"] .textLayer [data-pr-item]')) {
-        const r = s.getBoundingClientRect();
-        if (r.width > 60 && r.top > 120 && r.bottom < innerHeight - 40) return { l: r.left, r: r.right, y: (r.top + r.bottom) / 2 };
-      }
-      return null;
-    });
-    expect(span).not.toBeNull();
+    // Text drag on page 2 (a real mouse drag, no Quote yet). Its text layer may still be rendering: wait for it.
+    const findSpan = () =>
+      page.evaluate(() => {
+        for (const s of document.querySelectorAll<HTMLElement>('.pdfViewer .page[data-page-number="2"] .textLayer [data-pr-item]')) {
+          const r = s.getBoundingClientRect();
+          if (r.width > 60 && r.top > 120 && r.bottom < innerHeight - 40) return { l: r.left, r: r.right, y: (r.top + r.bottom) / 2 };
+        }
+        return null;
+      });
+    await expect.poll(findSpan, { timeout: 15_000 }).not.toBeNull();
+    const span = await findSpan();
     await page.mouse.move(span!.l + 2, span!.y);
     await page.mouse.down();
     await page.mouse.move(span!.r - 2, span!.y, { steps: 5 });

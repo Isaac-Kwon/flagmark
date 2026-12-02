@@ -4,7 +4,7 @@
 // DOM-light and loaded eagerly (ai/menu.ts imports it for "Show AI panel" and Alt+I).
 import { computed, effect, signal } from "@preact/signals";
 import { isPhone, isPortrait, isTablet } from "../../mobile/device";
-import { isAiPanelWindow, openAiPanelWindow, panelWindowOpen, setDockBackHandler } from "../bridge";
+import { closeAiPanelWindow, isAiPanelWindow, openAiPanelWindow, panelWindowOpen, setDockBackHandler } from "../bridge";
 import { lastEnqueued, type AiJob } from "../jobs";
 
 export const DOCK_STORAGE_KEY = "pdf-reviewer:ai-dock";
@@ -110,11 +110,17 @@ const windowOnly = (): boolean => panelPlace.peek() === "window";
 
 /** Move the AI panel (AI menu, AI settings, the panel's own header) and show it there. */
 export function setPanelPlace(place: AiPanelPlace): void {
+  const was = dockPlace.peek();
   dockPlace.value = place;
   // "Separate window only" opens that window now (this runs from a click, so the pop-up is allowed).
   if (place === "window") {
     if (windowAllowed.peek()) openAiPanelWindow();
-  } else dockOpen.value = true;
+  } else {
+    // Leaving "separate window only": the panel moves into this window, so the window it had closes (as with
+    // "Back to the notes pane" there).
+    if (was === "window" && !isAiPanelWindow) closeAiPanelWindow();
+    dockOpen.value = true;
+  }
   persist();
 }
 

@@ -21,7 +21,6 @@ export function TextareaSuggestions({ list, handlers }: { list: readonly InlineS
   const boxRef = useRef<HTMLDivElement>(null);
   const latest = useRef({ list, handlers });
   latest.current = { list, handlers };
-  const activeId = useRef<string | null>(null);
   const schedule = useRef<() => void>(() => {});
   const [layout, setLayout] = useState<Layout>({ active: null, markers: [] });
   const readOnly = notesReadOnly.value;
@@ -31,18 +30,16 @@ export function TextareaSuggestions({ list, handlers }: { list: readonly InlineS
     if (!ta) return;
     let raf = 0;
     let composing = false;
+    // The suggestion whose range holds the caret (the one the box shows).
+    const suggestionAtCaret = () =>
+      document.activeElement === ta && ta.selectionStart === ta.selectionEnd ? suggestionAt(latest.current.list, ta.selectionStart) : null;
 
     const compute = () => {
       raf = 0;
       const items = latest.current.list;
-      if (composing || ta.offsetParent === null || !items.length) {
-        activeId.current = null;
-        return setLayout({ active: null, markers: [] });
-      }
+      if (composing || ta.offsetParent === null || !items.length) return setLayout({ active: null, markers: [] });
       const box = ta.getBoundingClientRect();
-      const focused = document.activeElement === ta;
-      const atCaret = focused && ta.selectionStart === ta.selectionEnd ? suggestionAt(items, ta.selectionStart) : null;
-      activeId.current = atCaret?.id ?? null;
+      const atCaret = suggestionAtCaret();
       let active: Layout["active"] = null;
       const markers: Layout["markers"] = [];
       for (const s of items) {
@@ -71,8 +68,11 @@ export function TextareaSuggestions({ list, handlers }: { list: readonly InlineS
     schedule.current = sched;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      const id = activeId.current;
-      if (!id || composing || e.isComposing) return;
+      if (composing || e.isComposing || ta.offsetParent === null) return;
+      // From the caret now, not from the last layout: that runs a frame later, so a key pressed right after
+      // the caret moved would act on the suggestion the caret just left.
+      const id = suggestionAtCaret()?.id;
+      if (!id) return;
       if (e.key === "Enter" && e.altKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         if (!notesReadOnly.peek()) latest.current.handlers.accept(id);
