@@ -8,7 +8,7 @@
 //   pageItem      no quote: a page comment (text before the first quote of a page)
 // ("No quote, with line numbers" cannot happen: line numbers are found through the quote.)
 // Which line numbers a quote gets is an option of the output (email.ts EmailOptions.lineNumbers): the ones printed
-// in the PDF (LaTeX lineno), PDF Reviewer's own (the quote head's `line`), or none.
+// in the PDF (LaTeX lineno), Flagmark's own (the quote head's `line`), or none.
 //
 // Grouped by page (EmailOptions.groupByPage), each page starts with the pageHeading template and {page} is empty in
 // the comment templates, so the presets put the page in an optional part ("[[p. {page}, ]]") that drops out there.

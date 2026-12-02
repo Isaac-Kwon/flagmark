@@ -197,7 +197,7 @@ export function registerAppCommands(): void {
     badge: () => updateAttention.value,
     run: () => void checkForUpdates(),
   });
-  registerCommand({ id: "help.about", label: () => t("menu.about", "About PDF Reviewer"), run: () => openAbout() });
+  registerCommand({ id: "help.about", label: () => t("menu.about", "About Flagmark"), run: () => openAbout() });
   registerCommand({ id: "help.latex", label: () => t("menu.latexAddon", "LaTeX add-on…"), run: () => openLatexAddon() });
   registerMenuItems(MENU.help, ["help.guide"], { group: "help", order: 11 });
   registerMenuItems(MENU.help, ["help.latex"], { group: "help", order: 12 });

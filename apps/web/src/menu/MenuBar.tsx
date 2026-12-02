@@ -432,9 +432,9 @@ function DesktopMenuBar({ compact }: { compact: boolean }) {
       {/* The desktop shell keeps the native title bar, which already shows the app icon and name (as the installed
           PWA does: menu.css drops the brand under display-mode: standalone). */}
       {!platform.isElectron && (
-        <span class="menubar-brand" title="PDF Reviewer">
+        <span class="menubar-brand" title="Flagmark">
           <BrandMark />
-          {!compact && <span class="menubar-brand-name">PDF Reviewer</span>}
+          {!compact && <span class="menubar-brand-name">Flagmark</span>}
         </span>
       )}
       <div class="menubar-menus" role="menubar" aria-label={t("menu.bar", "Application menu")}>
@@ -643,7 +643,7 @@ function PhoneMenu() {
       </button>
       <span class="menubar-brand">
         <BrandMark />
-        <span class="menubar-brand-name">PDF Reviewer</span>
+        <span class="menubar-brand-name">Flagmark</span>
       </span>
       <MenubarUpdateButton short />
       <MenubarRecentButton />

@@ -3,7 +3,7 @@
 import { lang } from "../app/i18n";
 import { electronShell } from "../platform/electron";
 
-const REPO = "Isaac-Kwon/pdf-reviewer";
+const REPO = "Isaac-Kwon/flagmark";
 const MAX_UA = 400;
 const MAX_URL = 6000;
 

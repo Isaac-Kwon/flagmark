@@ -717,7 +717,7 @@ function initDetached(): void {
   const label = windowRole.pane === "notes" ? t("detach.notesTitle", "Notes") : "PDF";
   effect(() => {
     const name = doc.value?.fileName;
-    document.title = name ? `${label} · ${name} — PDF Reviewer` : `${label} — PDF Reviewer`;
+    document.title = name ? `${label} · ${name} — Flagmark` : `${label} — Flagmark`;
   });
   sendHello();
 }
@@ -822,7 +822,7 @@ function initViewer(): void {
   effect(() => {
     const name = doc.value?.fileName;
     const label = t("full.title", "Full view");
-    document.title = name ? `${label} · ${name} — PDF Reviewer` : `${label} — PDF Reviewer`;
+    document.title = name ? `${label} · ${name} — Flagmark` : `${label} — Flagmark`;
   });
   sendViewHello();
 }

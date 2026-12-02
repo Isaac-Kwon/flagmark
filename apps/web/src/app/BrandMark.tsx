@@ -1,5 +1,5 @@
 // The in-app logo: the same page-with-quote drawing as the app icons (brand.ts), on a tile in the current
-// accent colour so it follows the user's accent choice. Decorative; callers keep the visible "PDF Reviewer" text.
+// accent colour so it follows the user's accent choice. Decorative; callers keep the visible "Flagmark" text.
 import { BRAND_FOLD, BRAND_LINES, BRAND_PAGE, BRAND_QUOTE, BRAND_TILE_RADIUS, BRAND_VIEWBOX } from "./brand";
 
 export function BrandMark({ large = false }: { large?: boolean }) {

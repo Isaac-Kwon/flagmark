@@ -1,7 +1,7 @@
 % SPDX-License-Identifier: MIT
 % Copyright (c) 2026 Minjae Isaac Kwon
 %
-% reviewable.sty -- make a LaTeX PDF "reviewable" by PDF Reviewer.
+% reviewable.sty -- make a LaTeX PDF "reviewable" by Flagmark.
 %
 % The package embeds an invisible source map (`reviewable-map.json') in the
 % PDF.  The map lists boxes in PDF coordinates (bp, origin bottom-left) with
@@ -80,7 +80,7 @@
 % silently does nothing (one info line in the log).
 %
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{reviewable}[2026/12/01 v0.3.0 Source map for PDF Reviewer]
+\ProvidesPackage{reviewable}[2026/12/02 v0.3.1 Source map for Flagmark]
 %
 % ---------------------------------------------------------------------------
 % Public commands that exist in every mode (also when the package disables
@@ -2252,7 +2252,7 @@ function M.get(i) tex.sprint(-2, M.out[i]) end
 % before.
 %
 % Input (read at \begin{document}).  A file with the extension .md is a
-% review file of PDF Reviewer, parsed here with the rules of the app's
+% review file of Flagmark, parsed here with the rules of the app's
 % parser: CommonMark fences (``` or ~~~, at least three, indented at most
 % three spaces, closed by the same character at least as often), page
 % boundaries `---' + `[Np]' outside fences, the footer from `---' +

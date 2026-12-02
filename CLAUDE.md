@@ -1,4 +1,4 @@
-# PDF Reviewer — agent rules
+# Flagmark — agent rules
 
 Spec: docs/INITIAL_PROMPT.md (Korean). Code comments and commit messages in English.
 

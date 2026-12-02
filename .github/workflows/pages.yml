@@ -32,7 +32,7 @@ concurrency:
 env:
   # Live site used to carry over the previous release's files. The github.io project URL redirects to the
   # repo's custom domain (https://flagmark.isaack.dev/), so it keeps working whatever that domain is.
-  PAGES_URL: https://isaac-kwon.github.io/pdf-reviewer/
+  PAGES_URL: https://isaac-kwon.github.io/flagmark/
 
 jobs:
   build:

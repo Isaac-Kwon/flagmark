@@ -6,8 +6,8 @@ import { openDialog } from "../notes/dialog";
 import "./latex.css";
 
 const STY_ZIP = "https://flagmark.isaack.dev/latex/latest.zip";
-const STY_DOCS = "https://github.com/Isaac-Kwon/pdf-reviewer/tree/main/latex/reviewable#readme";
-const MERGE_DOCS = "https://github.com/Isaac-Kwon/pdf-reviewer/tree/main/packages/merge#readme";
+const STY_DOCS = "https://github.com/Isaac-Kwon/flagmark/tree/main/latex/reviewable#readme";
+const MERGE_DOCS = "https://github.com/Isaac-Kwon/flagmark/tree/main/packages/merge#readme";
 
 const ext = { target: "_blank", rel: "noopener noreferrer", class: "about-link" } as const;
 
@@ -50,7 +50,7 @@ export function openLatexAddon(): Promise<null | true> {
           </p>
 
           <p class="dlg-note">
-            {t("latex.optional", "Both are optional. Without them, PDF Reviewer works the same, and {menu} also gives quotes their source lines.", {
+            {t("latex.optional", "Both are optional. Without them, Flagmark works the same, and {menu} also gives quotes their source lines.", {
               menu: `${t("menu.file", "File")} ▸ ${t("menu.addSynctex", "Add .synctex.gz…")}`,
             })}
           </p>

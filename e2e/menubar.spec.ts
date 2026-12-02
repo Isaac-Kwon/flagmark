@@ -151,7 +151,7 @@ test.describe("desktop menubar", () => {
   test("Help ▸ About and Help ▸ Check for updates… (update modal)", async ({ page }) => {
     await page.goto("./");
     await runMenu(page, "help", "help.about");
-    const about = page.getByRole("dialog", { name: /About PDF Reviewer/ });
+    const about = page.getByRole("dialog", { name: /About Flagmark/ });
     await expect(about).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(about).toHaveCount(0);
@@ -217,6 +217,6 @@ test.describe("iPhone", () => {
     await expect(sheet.locator('[data-cmd="edit.areaQuote"]')).toBeVisible();
     await expect(sheet.locator('[data-cmd="view.formatted"], [data-cmd="view.detachPdf"]')).toHaveCount(0);
     await sheet.locator('[data-cmd="help.about"]').click();
-    await expect(page.getByRole("dialog", { name: /About PDF Reviewer/ })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /About Flagmark/ })).toBeVisible();
   });
 });

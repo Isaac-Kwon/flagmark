@@ -1,4 +1,4 @@
-// The PDF Reviewer logo, as plain data shared by the in-app mark (BrandMark.tsx) and the PNG/SVG app icons
+// The Flagmark logo, as plain data shared by the in-app mark (BrandMark.tsx) and the PNG/SVG app icons
 // (scripts/generate-icons.mjs imports this file directly, so keep it free of imports and TS-only syntax
 // beyond type annotations). Geometry is on a 64×64 tile: a page with a folded corner carrying a quote mark.
 

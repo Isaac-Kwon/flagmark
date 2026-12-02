@@ -118,7 +118,7 @@ test("import: a file with keys stores them; cancel changes nothing; other files 
 
   await importFile(page, { name: "notes.json", buffer: Buffer.from('{"hello":1}') });
   const err = page.getByRole("dialog", { name: "Cannot import settings" });
-  await expect(err).toContainText("notes.json is not a PDF Reviewer settings file.");
+  await expect(err).toContainText("notes.json is not a Flagmark settings file.");
   await err.getByRole("button", { name: "Close" }).click();
   await expect(page.getByTestId("set-name")).toHaveValue("From File");
 });

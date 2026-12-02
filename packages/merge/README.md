@@ -2,7 +2,7 @@
 
 English | [한국어](#reviewable-merge-한국어)
 
-Merge the comments of a PDF Reviewer review file (`*.review.md`) into the LaTeX sources of the document, as comment
+Merge the comments of a Flagmark review file (`*.review.md`) into the LaTeX sources of the document, as comment
 blocks directly above the line each quote comes from. The blocks are plain `%` comments, so the PDF does not change.
 `--remove` deletes them again and restores the files byte for byte.
 
@@ -83,7 +83,7 @@ Applied before matching; implemented in `src/normalize.ts`.
 
 The package has a second command. After a build with SyncTeX it embeds the SyncTeX file in the PDF as the attachment
 `reviewable-synctex.gz` (catalog `/Names /EmbeddedFiles`, next to reviewable.sty's `reviewable-map.json`), so that
-PDF Reviewer can cite source lines for pdfLaTeX and XeLaTeX documents too:
+Flagmark can cite source lines for pdfLaTeX and XeLaTeX documents too:
 
 ```
 latexmk -pdf -synctex=1 main.tex
@@ -120,7 +120,7 @@ License: MIT.
 
 [English](#reviewable-merge) | 한국어
 
-PDF Reviewer의 리뷰 파일(`*.review.md`)에 있는 코멘트를 LaTeX 원본에 병합한다. 각 인용이 나온 줄 **바로 위**에 `%` 주석
+Flagmark의 리뷰 파일(`*.review.md`)에 있는 코멘트를 LaTeX 원본에 병합한다. 각 인용이 나온 줄 **바로 위**에 `%` 주석
 블록으로 넣으므로 PDF 출력은 바뀌지 않는다. `--remove`는 블록을 지우고 파일을 바이트 단위로 원래대로 되돌린다.
 
 ```
@@ -173,7 +173,7 @@ Node 20 이상. git 안에서 병합하면 작업 트리가 더러워지므로 �
 ## reviewable-attach: PDF 안의 SyncTeX
 
 두 번째 명령이다. SyncTeX를 켜고 빌드한 뒤, SyncTeX 파일을 PDF에 첨부 파일 `reviewable-synctex.gz`(카탈로그
-`/Names /EmbeddedFiles`, reviewable.sty의 `reviewable-map.json` 옆)로 넣는다. pdfLaTeX, XeLaTeX 문서에서도 PDF Reviewer가
+`/Names /EmbeddedFiles`, reviewable.sty의 `reviewable-map.json` 옆)로 넣는다. pdfLaTeX, XeLaTeX 문서에서도 Flagmark가
 원본 줄을 인용할 수 있게 된다.
 
 ```

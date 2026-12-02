@@ -1,4 +1,4 @@
-// electron-builder configuration for the PDF Reviewer shell (spec §12.4 "빌드 대상", "코드 서명").
+// electron-builder configuration for the Flagmark shell (spec §12.4 "빌드 대상", "코드 서명").
 // Run from apps/electron after `node scripts/build.mjs`:
 //   npx electron-builder --config electron-builder.config.cjs --publish never [--win|--mac|--linux] [--dir]
 //
@@ -26,7 +26,7 @@ const winArm64 = env.PDF_REVIEWER_WIN_ARM64 === "1";
 /** @type {import("electron-builder").Configuration} */
 module.exports = {
   appId: "dev.isaack.pdfreviewer",
-  productName: "PDF Reviewer",
+  productName: "Flagmark",
   copyright: "Copyright (c) 2026 Minjae Isaac Kwon",
   electronVersion,
   directories: { output: "release", buildResources: "build-resources" },
@@ -44,10 +44,10 @@ module.exports = {
   npmRebuild: false,
   icon: "../web/public/icons/512.png",
   // Stable names (no spaces): latest*.yml and the download page refer to them.
-  artifactName: "PDF-Reviewer-${version}-${os}-${arch}.${ext}",
+  artifactName: "Flagmark-${version}-${os}-${arch}.${ext}",
   fileAssociations: [{ ext: "pdf", name: "PDF Document", description: "PDF document", mimeType: "application/pdf", role: "Viewer" }],
   // Only used to write app-update.yml (electron-updater feed); CI uploads with `--publish never` + a release job.
-  publish: [{ provider: "github", owner: "Isaac-Kwon", repo: "pdf-reviewer", releaseType: "release" }],
+  publish: [{ provider: "github", owner: "Isaac-Kwon", repo: "flagmark", releaseType: "release" }],
 
   win: {
     target: [{ target: "nsis", arch: winArm64 ? ["x64", "arm64"] : ["x64"] }],
@@ -57,7 +57,7 @@ module.exports = {
     oneClick: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,
-    artifactName: "PDF-Reviewer-Setup-${version}.${ext}",
+    artifactName: "Flagmark-Setup-${version}.${ext}",
   },
 
   mac: {
@@ -72,7 +72,7 @@ module.exports = {
     identity: macSign ? undefined : null,
     notarize: macNotarize,
   },
-  dmg: { artifactName: "PDF-Reviewer-${version}-mac-${arch}.${ext}" },
+  dmg: { artifactName: "Flagmark-${version}-mac-${arch}.${ext}" },
 
   linux: {
     target: [{ target: "AppImage", arch: ["x64"] }],

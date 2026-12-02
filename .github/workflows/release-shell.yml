@@ -131,10 +131,10 @@ jobs:
           MAC_SIGNED: ${{ secrets.MAC_CSC_LINK != '' }}
         run: |
           {
-            echo "PDF Reviewer desktop app ${GITHUB_REF_NAME}, with web app ${WEB_VERSION}."
-            echo "PDF Reviewer 데스크톱 앱 ${GITHUB_REF_NAME}, 웹 앱 ${WEB_VERSION} 포함."
+            echo "Flagmark desktop app ${GITHUB_REF_NAME}, with web app ${WEB_VERSION}."
+            echo "Flagmark 데스크톱 앱 ${GITHUB_REF_NAME}, 웹 앱 ${WEB_VERSION} 포함."
             echo
-            echo "Windows: PDF-Reviewer-Setup-*.exe · macOS: *.dmg (Apple silicon: arm64, Intel: x64) · Linux: *.AppImage"
+            echo "Windows: Flagmark-Setup-*.exe · macOS: *.dmg (Apple silicon: arm64, Intel: x64) · Linux: *.AppImage"
             echo
             echo "Notes taken in the web app (PWA) and in the desktop app are separate; use export/import to move them."
             echo "웹 앱(PWA)과 데스크톱 앱의 메모는 서로 다른 저장소입니다. 옮길 때는 내보내기/가져오기를 쓰세요."
@@ -157,5 +157,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" out/* \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title "PDF Reviewer desktop ${GITHUB_REF_NAME} (web ${WEB_VERSION})" \
+            --title "Flagmark desktop ${GITHUB_REF_NAME} (web ${WEB_VERSION})" \
             --notes-file notes.md

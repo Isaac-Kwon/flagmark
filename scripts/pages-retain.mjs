@@ -23,7 +23,7 @@ function arg(name, fallback) {
 }
 
 const dist = resolve(arg("dist", "apps/web/dist"));
-let live = arg("live", process.env.PAGES_URL || "https://isaac-kwon.github.io/pdf-reviewer/");
+let live = arg("live", process.env.PAGES_URL || "https://isaac-kwon.github.io/flagmark/");
 if (!live.endsWith("/")) live += "/";
 const strict = process.argv.includes("--strict");
 // Never carried over: these always come from the new build.

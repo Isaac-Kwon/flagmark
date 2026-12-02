@@ -1,12 +1,12 @@
 {
   "name": "pdf-reviewer-electron",
-  "productName": "PDF Reviewer",
-  "version": "0.6.0",
+  "productName": "Flagmark",
+  "version": "0.7.0",
   "private": true,
   "license": "MIT",
-  "description": "PDF Reviewer desktop app (Electron shell + embedded web layer)",
+  "description": "Flagmark desktop app (Electron shell + embedded web layer)",
   "author": "Minjae Isaac Kwon",
-  "homepage": "https://github.com/Isaac-Kwon/pdf-reviewer",
+  "homepage": "https://github.com/Isaac-Kwon/flagmark",
   "main": "dist/main.js",
   "scripts": {
     "build": "node scripts/build.mjs",

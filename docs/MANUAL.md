@@ -58,7 +58,7 @@ Non-goals (v1): video, full-text search inside the manual, a hosted docs service
   reuses `app/tokens.css` so light, dark and high contrast follow the system and match the app (DESIGN.md). It
   uses Pretendard from the app's own assets and has no external fonts.
 - Page layout: left table of contents, content, "On this page" anchors on wide screens. Each page header says
-  "For PDF Reviewer web x.y". Footer has a language switch and a link back to the app.
+  "For Flagmark web x.y". Footer has a language switch and a link back to the app.
 
 #### 2.2 Screenshots
 

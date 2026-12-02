@@ -1,12 +1,12 @@
-# PDF Reviewer
+# Flagmark
 
 English · [한국어](README.ko.md)
 
-PDF Reviewer lets you review any PDF in a browser. The PDF is on the left and a Markdown note pane is on the right, with one note per page. Select text in the PDF and it is added to the note as a quote with its line number. When you are done, you get one Markdown file that people and LLMs can both read directly.
+Flagmark (formerly PDF Reviewer) lets you review any PDF in a browser. The PDF is on the left and a Markdown note pane is on the right, with one note per page. Select text in the PDF and it is added to the note as a quote with its line number. When you are done, you get one Markdown file that people and LLMs can both read directly.
 
-- **Live app:** https://flagmark.isaack.dev/ (the old addresses isaack.dev/pdf-reviewer/ and isaac-kwon.github.io/pdf-reviewer/ redirect here)
+- **Live app:** https://flagmark.isaack.dev/ (the old addresses isaack.dev/pdf-reviewer/ and isaac-kwon.github.io/flagmark/ redirect here)
 - **Privacy:** There are no accounts and no app servers. Your PDFs and notes never leave your device. Optional AI features send only the text you choose, directly from your device to the AI provider you set up.
-- **Issues:** https://github.com/Isaac-Kwon/pdf-reviewer/issues
+- **Issues:** https://github.com/Isaac-Kwon/flagmark/issues
 - **License:** MIT
 
 ## What it does
@@ -173,8 +173,8 @@ English, Korean, Japanese, German, French, Italian, Spanish and Portuguese (`en`
 
 ## Feedback and bug reports
 
-Report bugs and request features on [GitHub Issues](https://github.com/Isaac-Kwon/pdf-reviewer/issues/new/choose), which provides bug report and feature request forms. In the app, use **Help ▸ Report a problem…**.
-Include the web version and build from **Help ▸ About PDF Reviewer**.
+Report bugs and request features on [GitHub Issues](https://github.com/Isaac-Kwon/flagmark/issues/new/choose), which provides bug report and feature request forms. In the app, use **Help ▸ Report a problem…**.
+Include the web version and build from **Help ▸ About Flagmark**.
 **Help ▸ Debug information…** shows usage info (JSON: versions, build, browser and screen, settings, AI providers without keys, whether a document is open with page and noted-page counts, and how often each menu command was used; shortcuts are not counted) and logs (text: console messages, uncaught errors and app events). Logging is off by default: start and stop it there or with **Help ▸ Record debug log**, and pick a level (Errors only / Warnings and errors / Info / Verbose). Info adds app events (version, window, screen and settings when recording starts; commands, dialogs, setting changes, documents opened and closed, updates, exports, AI jobs); Verbose adds every input (clicks with the button and position, focus, key combinations, scrolling, zoom, window size, drag and drop, page changes), enough to replay a session. Typed text is never recorded, only how many characters were typed, and visible text is used as a label only when it is one of the app's own UI strings. While recording, entries at that level are kept on this device (newest 5000, shared by all windows, kept across reloads) until you stop. The desktop app's main-process log, written to `<userData>/logs/shell.log` (see `apps/electron/README.md`), follows the same setting. Use **Copy**, **Save**, or **Reset counters** / **Clear**. Nothing is sent anywhere automatically, and nothing includes PDFs, notes, file names, document hashes or API keys.
 Issues are public. Do not attach private PDFs, review files, notes, or API keys or settings exports that contain keys. Describe the PDF, or share a public one that reproduces the problem.
 Korean is fine too.

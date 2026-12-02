@@ -12,7 +12,7 @@ test("zh-CN browser gets the Simplified Chinese UI with a Chinese font stack", a
   expect(font.indexOf("PingFang SC")).toBeLessThan(font.indexOf("Pretendard"));
 
   await runMenu(page, "help", "help.about");
-  const dlg = page.getByRole("dialog", { name: "关于 PDF Reviewer" });
+  const dlg = page.getByRole("dialog", { name: "关于 Flagmark" });
   await expect(dlg).toBeVisible();
   await expect(dlg.getByTestId("lang-select")).toHaveValue("zh");
   await expect(dlg.locator('option[value="zh"]')).toHaveText("简体中文");

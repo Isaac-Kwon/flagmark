@@ -26,7 +26,7 @@ const LANG_NAMES: Record<Lang, string> = {
 const NOTICES_URL = `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.txt`;
 
 const REPO_OWNER = "Isaac-Kwon";
-const REPO_NAME = "pdf-reviewer";
+const REPO_NAME = "flagmark";
 /** GitHub issue chooser (bug report / feature request); used by the About dialog and Help > Report a problem. */
 export const ISSUES_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}/issues/new/choose`;
 const WEBSITE = "https://www.isaack.dev";
@@ -63,14 +63,14 @@ export function buildCommit(): string | null {
 export function openAbout(): Promise<null | true> {
   const commit = buildCommit();
   return openDialog<true>(
-    t("about.title", "About PDF Reviewer"),
+    t("about.title", "About Flagmark"),
     (close) => (
       <>
         <div class="dlg-body about">
           <div class="about-hero">
             <BrandMark large />
             <div>
-              <p class="about-name">PDF Reviewer</p>
+              <p class="about-name">Flagmark</p>
               <p class="about-ver">
                 <span data-testid="about-version">{t("about.version", "Web version {v}", { v: webVersion() })}</span>
                 {electronShell && (
@@ -85,7 +85,7 @@ export function openAbout(): Promise<null | true> {
               <iframe
                 class="about-star"
                 src={STAR_BUTTON_URL}
-                title={t("about.star", "Star PDF Reviewer on GitHub")}
+                title={t("about.star", "Star Flagmark on GitHub")}
                 data-testid="about-star"
                 width="76"
                 height="30"

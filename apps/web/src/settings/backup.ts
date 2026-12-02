@@ -72,7 +72,7 @@ export type ParsedSettingsFile =
       appVersion: string | null;
       diff: SettingsFileDiff;
     }
-  /** json = not JSON · format = not a PDF Reviewer settings file · newer = written by a newer version of the format. */
+  /** json = not JSON · format = not a Flagmark settings file · newer = written by a newer version of the format. */
   | { ok: false; reason: "json" | "format" | "newer" };
 
 function isObject(v: unknown): v is Record<string, unknown> {

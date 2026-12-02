@@ -11,7 +11,7 @@ test("loads the web layer from app:// with the CSP header, no service worker and
   const { app, page, issues } = await launch({ userData: profile });
   try {
     expect(page.url()).toBe(APP_URL);
-    await expect(page).toHaveTitle("PDF Reviewer");
+    await expect(page).toHaveTitle("Flagmark");
     const info = await page.evaluate(async () => {
       const res = await fetch(location.href);
       const regs = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistrations().catch(() => []) : [];

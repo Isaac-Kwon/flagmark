@@ -84,13 +84,13 @@ test("email version uses printed lineno numbers, and copying it is not an export
     ].join("\n"),
   );
 
-  // PDF Reviewer's own line numbers: the "line N" of each quote head.
+  // Flagmark's own line numbers: the "line N" of each quote head.
   const own = (needle: string) => {
     const m = /^line (\d+)(?:-(\d+))?/.exec(quoteBlock(needle))!;
     return m[2] && m[2] !== m[1] ? `ll\\. ${m[1]}–${m[2]}` : `l\\. ${m[1]}`;
   };
   await dlg.getByTestId("email-lines").selectOption("app");
-  await expect(dlg.getByTestId("email-status")).toHaveText(/as PDF Reviewer counts them/);
+  await expect(dlg.getByTestId("email-status")).toHaveText(/as Flagmark counts them/);
   await expect(dlg.getByTestId("email-text")).toHaveValue(new RegExp(`^2\\. p\\. 1, ${own("comparator")}: "the comparator`, "m"));
   await expect(dlg.getByTestId("email-text")).toHaveValue(new RegExp(`^3\\. p\\. 1, ${own("one point two")}: "fixed at`, "m"));
 
@@ -124,16 +124,16 @@ test("email version uses printed lineno numbers, and copying it is not an export
   expect(historyLines(await fullViewText(page))).toBe(historyBefore);
 });
 
-test("email version of a PDF without line numbers: auto uses PDF Reviewer's, printed-only locates by quote", async ({ page }) => {
+test("email version of a PDF without line numbers: auto uses Flagmark's, printed-only locates by quote", async ({ page }) => {
   await openFixture(page, "en-twocol.pdf");
   await quote(page, "We present a fixture paper");
   await appendComment(page, "Too vague.");
   await page.getByRole("button", { name: "Full view", exact: true }).click();
   await page.getByTestId("full-email").click();
   const dlg = page.getByTestId("email-view");
-  // Auto (the default): no printed numbers in this PDF, so PDF Reviewer's own.
+  // Auto (the default): no printed numbers in this PDF, so Flagmark's own.
   await expect(dlg.getByTestId("email-lines")).toHaveValue("auto");
-  await expect(dlg.getByTestId("email-status")).toHaveText(/No printed line numbers .* using PDF Reviewer's/);
+  await expect(dlg.getByTestId("email-status")).toHaveText(/No printed line numbers .* using Flagmark's/);
   const own = /^1\. p\. 1, ll?\. \d+(–\d+)?: "We present a fixture paper"\n {3}Too vague\.\n$/;
   await expect(dlg.getByTestId("email-text")).toHaveValue(own);
   await dlg.getByTestId("email-lines").selectOption("app");

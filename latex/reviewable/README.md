@@ -2,7 +2,7 @@
 
 *[한국어 설명은 아래에 있습니다.](#한국어)*
 
-`reviewable.sty` makes a LaTeX PDF *reviewable* by [PDF Reviewer](https://flagmark.isaack.dev/):
+`reviewable.sty` makes a LaTeX PDF *reviewable* by [Flagmark](https://flagmark.isaack.dev/):
 it embeds an invisible source map in the PDF, so that a quote taken from the PDF can be
 cited with its source range (`line 12 · src chapters/ch07.tex:140-147`) without a separate
 SyncTeX file. The package adds no visible output and does not change the layout (except for the
@@ -56,7 +56,7 @@ change the layout; remove them with `reviewable-merge --remove`.
 ### Review comments in the PDF: `comments=<file>`
 
 ```latex
-\usepackage[comments=paper.review.md]{reviewable}   % a review file of PDF Reviewer
+\usepackage[comments=paper.review.md]{reviewable}   % a review file of Flagmark
 \usepackage[comments=main-review.tex]{reviewable}   % a comments file (app, reviewable-merge --comments)
 ```
 
@@ -311,7 +311,7 @@ repository root; (h) builds `packages/merge` when its `dist/` is missing.
 
 ## 한국어
 
-`reviewable.sty`는 LaTeX로 만든 PDF를 [PDF Reviewer](https://flagmark.isaack.dev/)에서
+`reviewable.sty`는 LaTeX로 만든 PDF를 [Flagmark](https://flagmark.isaack.dev/)에서
 "리뷰 가능한 PDF"로 만들어 줍니다. PDF 안에 보이지 않는 원본 위치 지도를 넣어, PDF에서 긁어 온
 인용문에 synctex 파일 없이도 원본 범위(`line 12 · src chapters/ch07.tex:140-147`)를 붙일 수
 있게 합니다. 보이는 출력은 하나도 더하지 않고 레이아웃도 바꾸지 않습니다(`reviewable-merge --mark`로
@@ -360,7 +360,7 @@ latexmk가 aux 파일이 안정될 때까지 다시 돌리고, 마지막 실행�
 #### PDF에 리뷰 코멘트 표시: `comments=<파일>`
 
 ```latex
-\usepackage[comments=paper.review.md]{reviewable}   % PDF Reviewer의 리뷰 파일
+\usepackage[comments=paper.review.md]{reviewable}   % Flagmark의 리뷰 파일
 \usepackage[comments=main-review.tex]{reviewable}   % 코멘트 파일(앱, reviewable-merge --comments)
 ```
 

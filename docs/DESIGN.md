@@ -1,4 +1,4 @@
-# PDF Reviewer design system
+# Flagmark design system
 
 English first; [한국어 요약](#한국어-요약) below. Spec context: docs/INITIAL_PROMPT.md §1 (accessibility, theme),
 §2.1 (layout), §2.3 (mobile), §7.2 (no external fonts/CDN, no innerHTML).

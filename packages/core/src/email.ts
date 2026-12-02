@@ -212,8 +212,8 @@ export function printedRangeForQuote(
 
 /**
  * Which line numbers the locations show: those printed in the PDF (LaTeX lineno, found through `printedLines`),
- * PDF Reviewer's own (the quote head's `line`, as in the notes), "auto" (per quote: the printed ones where found,
- * PDF Reviewer's otherwise, e.g. on pages without lineno), or none.
+ * Flagmark's own (the quote head's `line`, as in the notes), "auto" (per quote: the printed ones where found,
+ * Flagmark's otherwise, e.g. on pages without lineno), or none.
  */
 export type EmailLineNumbers = "auto" | "printed" | "app" | "none";
 export const EMAIL_LINE_NUMBERS: readonly EmailLineNumbers[] = ["auto", "printed", "app", "none"];

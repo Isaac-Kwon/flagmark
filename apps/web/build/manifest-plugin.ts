@@ -5,8 +5,8 @@ export function buildManifest(base: string): Record<string, unknown> {
   const b = base.endsWith("/") ? base : `${base}/`;
   return {
     id: b,
-    name: "PDF Reviewer",
-    short_name: "PDF Reviewer",
+    name: "Flagmark",
+    short_name: "Flagmark",
     start_url: b,
     scope: b,
     // Desktop Chromium: the menubar doubles as the title bar (menu.css "Window Controls Overlay"); the user can
@@ -46,7 +46,7 @@ export function manifestPlugin(base: string): Plugin {
         { tag: "link", attrs: { rel: "apple-touch-icon", href: `${b}icons/apple-touch-icon.png` }, injectTo: "head" },
         { tag: "meta", attrs: { name: "mobile-web-app-capable", content: "yes" }, injectTo: "head" },
         { tag: "meta", attrs: { name: "apple-mobile-web-app-capable", content: "yes" }, injectTo: "head" },
-        { tag: "meta", attrs: { name: "apple-mobile-web-app-title", content: "PDF Reviewer" }, injectTo: "head" },
+        { tag: "meta", attrs: { name: "apple-mobile-web-app-title", content: "Flagmark" }, injectTo: "head" },
         // "black" (opaque), not "black-translucent": with the page running under a translucent status bar, iOS 26/27
         // Home Screen apps draw a frosted band over the top of the page (WebKit bug 301994) that no CSS can cover.
         // iOS reads this at install time: an installed app picks up a change only after it is removed and re-added.

@@ -1,4 +1,4 @@
-# PDF Reviewer — desktop app (Electron)
+# Flagmark — desktop app (Electron)
 
 [English](#english) · [한국어](#한국어)
 
@@ -44,8 +44,8 @@ scripts/build.mjs    bundles main/preload (rolldown) + copies apps/web/dist into
   notice.
 - **Debug log.** Off by default. When recording is on, the main process mirrors `console.*` and key events (start-up
   versions, renderer / child process crashes, failed loads, web layer fallbacks) into a ring buffer and
-  `<userData>/logs/shell.log` (1 MB, then `shell.old.log`; `%APPDATA%\PDF Reviewer\logs` on Windows,
-  `~/Library/Application Support/PDF Reviewer/logs` on macOS, `~/.config/PDF Reviewer/logs` on Linux). Secrets are
+  `<userData>/logs/shell.log` (1 MB, then `shell.old.log`; `%APPDATA%\Flagmark\logs` on Windows,
+  `~/Library/Application Support/Flagmark/logs` on macOS, `~/.config/Flagmark/logs` on Linux). Secrets are
   redacted. Recording is started, stopped and its level (debug, info, warn, error) chosen in **Help ▸ Debug information**;
   the setting is shared with the web page (`pdfReviewerShell.debug.setLogging()`, shellApi 4) and stored in
   `<userData>/logs/config.json`. The same dialog merges the shell log with the page log for export
@@ -76,7 +76,7 @@ SHA-256 and reports progress over IPC. [Reload] switches the active pointer and 
 says why. `WEB_UPDATE_URL` is a build setting (`WEB_UPDATE_URL=… node scripts/build.mjs`, or the repository
 variable of the same name in the release workflow).
 
-**Shell (E1).** electron-updater, GitHub provider for `Isaac-Kwon/pdf-reviewer`, `autoDownload = false`:
+**Shell (E1).** electron-updater, GitHub provider for `Isaac-Kwon/flagmark`, `autoDownload = false`:
 [Update] → progress → [Restart]. Unsigned macOS builds and Linux deb/rpm cannot update themselves; the modal shows
 [Open download page]. GitHub Releases in this repository are created **only** for shell tags `v<semver>`.
 
@@ -180,7 +180,7 @@ A packaged app ignores all of them (except `PDF_REVIEWER_WEB_UPDATE_URL`, which 
 않고 모달에 이유를 표시합니다. `WEB_UPDATE_URL`은 빌드 설정입니다(`WEB_UPDATE_URL=… node scripts/build.mjs`,
 또는 릴리스 워크플로의 같은 이름 저장소 변수).
 
-**셸(E1).** electron-updater, `Isaac-Kwon/pdf-reviewer`의 GitHub provider, `autoDownload = false`:
+**셸(E1).** electron-updater, `Isaac-Kwon/flagmark`의 GitHub provider, `autoDownload = false`:
 [업데이트] → 진행 바 → [다시 시작]. 서명 없는 macOS와 Linux deb/rpm은 스스로 업데이트할 수 없어 [다운로드
 페이지 열기]를 보여 줍니다. 이 저장소의 GitHub Release는 셸 태그 `v<semver>`에서**만** 만듭니다.
 

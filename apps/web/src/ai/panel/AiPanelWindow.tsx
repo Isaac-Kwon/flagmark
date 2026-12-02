@@ -16,7 +16,7 @@ const CONNECT_GRACE_MS = 2000;
 export function AiPanelWindow() {
   useEffect(() => {
     initAiBridge();
-    document.title = `${t("ai.window.title", "AI tasks")} — PDF Reviewer`;
+    document.title = `${t("ai.window.title", "AI tasks")} — Flagmark`;
   }, []);
   const [grace, setGrace] = useState(true);
   useEffect(() => {
@@ -62,8 +62,8 @@ export function AiPanelWindow() {
           <div class="aip-empty aipw-wait" role="status">
             <p>
               {grace
-                ? t("ai.window.connecting", "Connecting to the PDF Reviewer windows…")
-                : t("ai.window.noOwner", "No PDF Reviewer window is open. AI tasks appear here when you start them in a window with a PDF.")}
+                ? t("ai.window.connecting", "Connecting to the Flagmark windows…")
+                : t("ai.window.noOwner", "No Flagmark window is open. AI tasks appear here when you start them in a window with a PDF.")}
             </p>
           </div>
         )}

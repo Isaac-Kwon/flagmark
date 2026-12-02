@@ -5,7 +5,7 @@ import { openFixture, runMenu } from "./c1-helpers";
 test("About dialog from the menubar (Help ▸ About) and the notes pane", async ({ page, request }) => {
   await page.goto("./");
   await runMenu(page, "help", "help.about");
-  let dlg = page.getByRole("dialog", { name: /About PDF Reviewer/ });
+  let dlg = page.getByRole("dialog", { name: /About Flagmark/ });
   await expect(dlg).toBeVisible();
   const version = await page.locator('meta[name="app-version"]').getAttribute("content");
   await expect(dlg).toContainText(`Web version ${version}`);
@@ -26,12 +26,12 @@ test("About dialog from the menubar (Help ▸ About) and the notes pane", async 
   expect(commit).toMatch(/^[0-9a-f]{40}$/);
   const commitLink = dlg.getByTestId("about-commit").getByRole("link");
   await expect(commitLink).toHaveText(commit.slice(0, 7));
-  await expect(commitLink).toHaveAttribute("href", `https://github.com/Isaac-Kwon/pdf-reviewer/commit/${commit}`);
+  await expect(commitLink).toHaveAttribute("href", `https://github.com/Isaac-Kwon/flagmark/commit/${commit}`);
   const oss = dlg.getByTestId("about-oss");
   await expect(oss.getByRole("row", { name: /^preact 11\./ })).toContainText("MIT");
   await expect(oss.getByRole("row", { name: /^pdf\.js \(pdfjs-dist\)/ })).toContainText("Apache-2.0");
   await expect(oss.getByRole("row", { name: /^Pretendard/ })).toContainText("OFL-1.1");
-  await expect(dlg.getByTestId("about-star")).toHaveAttribute("src", /^https:\/\/ghbtns\.com\/github-btn\.html\?user=Isaac-Kwon&repo=pdf-reviewer&type=star/);
+  await expect(dlg.getByTestId("about-star")).toHaveAttribute("src", /^https:\/\/ghbtns\.com\/github-btn\.html\?user=Isaac-Kwon&repo=flagmark&type=star/);
   const href = await dlg.getByRole("link", { name: /Third-party notices/ }).getAttribute("href");
   expect(href).toBe("/THIRD_PARTY_NOTICES.txt");
   const txt = await (await request.get(href!)).text();
@@ -42,8 +42,8 @@ test("About dialog from the menubar (Help ▸ About) and the notes pane", async 
   await expect(dlg).toHaveCount(0);
 
   await openFixture(page, "ko-xelatex.pdf", { goto: false });
-  await page.getByRole("button", { name: "About" }).click();
-  dlg = page.getByRole("dialog", { name: /About PDF Reviewer/ });
+  await page.getByRole("button", { name: "About", exact: true }).click();
+  dlg = page.getByRole("dialog", { name: /About Flagmark/ });
   await expect(dlg).toBeVisible();
   await dlg.getByRole("button", { name: "Close" }).click();
   await expect(dlg).toHaveCount(0);

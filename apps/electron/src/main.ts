@@ -1,4 +1,4 @@
-// PDF Reviewer desktop shell, main process (spec §12.4, stages E1-E2).
+// Flagmark desktop shell, main process (spec §12.4, stages E1-E2).
 //
 // - Windows load the web layer from the permanent origin app://pdf-reviewer/ (protocol.ts).
 // - Security: contextIsolation + sandbox, no Node in renderers, a narrow preload API (preload.ts), the web CSP
@@ -10,7 +10,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { APP_HOST, APP_SCHEME, APP_URL, BASE_PATH, SHELL_API, bootTimeoutMs, devMode, embeddedWebDir, webSigningKeys, webUpdateUrl } from "./config";
+import { APP_HOST, APP_SCHEME, APP_URL, BASE_PATH, SHELL_API, USER_DATA_DIR, bootTimeoutMs, devMode, embeddedWebDir, webSigningKeys, webUpdateUrl } from "./config";
 import { abortAllFor, abortRequest, keyedProviders, removeProvider, request as aiRequest, saveProvider } from "./aiBridge";
 import { LatexMemory, detectMain, loadProject, readCommentsFile, writeCommentsFile, writeEdits, type LoadedProject, type MainCandidate } from "./latexProject";
 import { installShellLogCapture, setShellLogConfig, shellLogEntries, type ShellLogConfig } from "./debugLog";
@@ -26,8 +26,10 @@ const MAX_LAUNCH_FILE = 1024 * 1024 * 1024; // 1 GiB
 // ---------------------------------------------------------------------------------------------------------
 // Before ready
 
-// Tests and local runs may isolate their profile (never in a packaged app).
+// The profile folder (IndexedDB / localStorage with the user's notes) keeps its pre-rename name: Electron would
+// otherwise derive it from productName. Tests and local runs may isolate their profile (never in a packaged app).
 if (devMode() && process.env.PDF_REVIEWER_USER_DATA) app.setPath("userData", resolve(process.env.PDF_REVIEWER_USER_DATA));
+else app.setPath("userData", join(app.getPath("appData"), USER_DATA_DIR));
 
 // Debug log (console mirror + <userData>/logs/shell.log); installed after userData is final.
 void installShellLogCapture(join(app.getPath("userData"), "logs")).then(() =>
@@ -234,7 +236,7 @@ function createWindow(files: string[] = []): BrowserWindow {
     height: 900,
     minWidth: 480,
     minHeight: 360,
-    title: "PDF Reviewer",
+    title: "Flagmark",
     backgroundColor: "#ffffff",
     autoHideMenuBar: true,
     webPreferences: webPreferences(),
@@ -444,7 +446,7 @@ function hardenSession(): void {
 // Lifecycle
 
 app.on("second-instance", (_e, argv, cwd) => {
-  // Another launch (e.g. "Open with PDF Reviewer" while running): new window(s), new session(s).
+  // Another launch (e.g. "Open with Flagmark" while running): new window(s), new session(s).
   openPaths(pdfPathsFromArgv(argv, cwd));
 });
 
@@ -479,7 +481,7 @@ async function start(): Promise<void> {
   try {
     await store.init();
   } catch (err) {
-    dialog.showErrorBox("PDF Reviewer", `The embedded web app is missing or damaged. Please reinstall.\n\n${String(err)}`);
+    dialog.showErrorBox("Flagmark", `The embedded web app is missing or damaged. Please reinstall.\n\n${String(err)}`);
     app.quit();
     return;
   }

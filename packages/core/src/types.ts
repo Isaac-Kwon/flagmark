@@ -1,4 +1,4 @@
-// Shared types for the PDF Reviewer core (DOM-free, pure TS).
+// Shared types for the Flagmark core (DOM-free, pure TS).
 // Spec references (§) point to docs/INITIAL_PROMPT.md.
 
 /** Line numbering algorithm version written to the header (§4.4). Bump when the algorithm changes. */

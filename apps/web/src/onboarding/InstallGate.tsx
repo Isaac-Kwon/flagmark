@@ -9,7 +9,7 @@ export function InstallGate() {
     <section class="card open-card install-gate" aria-labelledby="install-title" data-testid="install-gate">
       <h2 id="install-title" class="guide-title">
         <Icon name="info" />
-        {t("install.title", "Add PDF Reviewer to your Home Screen")}
+        {t("install.title", "Add Flagmark to your Home Screen")}
       </h2>
       <p class="install-why">
         {t("install.why", "On iPhone and iPad, PDFs open only in the app added to the Home Screen, not in a browser tab.")}
@@ -17,7 +17,7 @@ export function InstallGate() {
       <ol class="guide-steps">
         <li>{t("install.step1", "Tap Share (in Safari it may be in the ··· menu next to the address bar).")}</li>
         <li>{t("install.step2", "Choose Add to Home Screen, then Add.")}</li>
-        <li>{t("install.step3", "Open PDF Reviewer from the Home Screen and open your PDF there.")}</li>
+        <li>{t("install.step3", "Open Flagmark from the Home Screen and open your PDF there.")}</li>
       </ol>
       <p class="open-privacy">
         <Icon name="shield" size="sm" />

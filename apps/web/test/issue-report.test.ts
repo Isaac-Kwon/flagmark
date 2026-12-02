@@ -6,7 +6,7 @@ describe("bugReportUrl", () => {
 
   it("targets the bug report form with pretty JSON environment", () => {
     const u = new URL(bugReportUrl(env));
-    expect(u.origin + u.pathname).toBe("https://github.com/Isaac-Kwon/pdf-reviewer/issues/new");
+    expect(u.origin + u.pathname).toBe("https://github.com/Isaac-Kwon/flagmark/issues/new");
     expect(u.searchParams.get("template")).toBe("bug_report.yml");
     const e = u.searchParams.get("environment")!;
     expect(e).toBe(JSON.stringify(env, null, 2));

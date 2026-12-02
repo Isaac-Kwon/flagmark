@@ -1,6 +1,6 @@
 // Email version (File ▸ Email version…, a button in the Full view dialog, and the Email mode of the full view pane):
 // the whole review as plain text for an email to the author (core/email.ts). Locations use the line numbers the user
-// picks: those PRINTED in the PDF when it was typeset with LaTeX `lineno` (detected per page), PDF Reviewer's own
+// picks: those PRINTED in the PDF when it was typeset with LaTeX `lineno` (detected per page), Flagmark's own
 // (the `line N` of each quote), or none (the quote alone). The comments can be grouped by page under a page heading. Copying it is not an export: the review
 // file's history and "unexported changes" state are untouched.
 //
@@ -158,7 +158,7 @@ function keyLabel(k: EmailTemplateKey): string {
 function caseHint(k: EmailCase): string {
   switch (k) {
     case "quoteLines":
-      return t("email.caseHint.quoteLines", "A quote with line numbers: printed in the PDF or PDF Reviewer's, as chosen under Line numbers.");
+      return t("email.caseHint.quoteLines", "A quote with line numbers: printed in the PDF or Flagmark's, as chosen under Line numbers.");
     case "quoteNoLines":
       return t("email.caseHint.quoteNoLines", "A quote without line numbers (none found, or Line numbers set to None).");
     case "areaItem":
@@ -731,14 +731,14 @@ function useEmailOutput() {
 
   let status: string;
   if (lineNumbers === "app")
-    status = t("email.appLines", "Line numbers as PDF Reviewer counts them on each page (the \"line\" of each quote).");
+    status = t("email.appLines", "Line numbers as Flagmark counts them on each page (the \"line\" of each quote).");
   else if (lineNumbers === "none") status = t("email.noLines", "No line numbers: comments are located by page and quote.");
   else if (lineNumbers === "auto" && scan && !scan.pdfAvailable)
-    status = t("email.autoNoPdf", "Printed line numbers need the PDF in this window: using PDF Reviewer's.");
+    status = t("email.autoNoPdf", "Printed line numbers need the PDF in this window: using Flagmark's.");
   else if (lineNumbers === "auto" && scan && scan.found.length === 0)
-    status = t("email.autoNone", "No printed line numbers (LaTeX lineno) found: using PDF Reviewer's.");
+    status = t("email.autoNone", "No printed line numbers (LaTeX lineno) found: using Flagmark's.");
   else if (lineNumbers === "auto" && scan && scan.found.length < scan.scanned.length)
-    status = t("email.autoFound", "Printed line numbers found on {n} of {m} pages with quotes; PDF Reviewer's on the others.", {
+    status = t("email.autoFound", "Printed line numbers found on {n} of {m} pages with quotes; Flagmark's on the others.", {
       n: scan.found.length,
       m: scan.scanned.length,
     });
@@ -858,9 +858,9 @@ function LineNumbersSelect(props: { testId: string }) {
         value={v}
         onChange={(e) => updateSettings({ emailLines: (e.currentTarget as HTMLSelectElement).value as EmailLineNumbers })}
       >
-        <option value="auto">{t("email.lines.auto", "Auto (printed in the PDF, else PDF Reviewer's)")}</option>
+        <option value="auto">{t("email.lines.auto", "Auto (printed in the PDF, else Flagmark's)")}</option>
         <option value="printed">{t("email.lines.printed", "Printed in the PDF (LaTeX lineno)")}</option>
-        <option value="app">{t("email.lines.app", "PDF Reviewer's")}</option>
+        <option value="app">{t("email.lines.app", "Flagmark's")}</option>
         <option value="none">{t("email.lines.none", "None")}</option>
       </select>
     </label>

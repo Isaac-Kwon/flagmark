@@ -69,8 +69,8 @@ export async function importSettings(): Promise<void> {
   if (!parsed.ok) {
     await importError(
       parsed.reason === "newer"
-        ? t("settings.importNewer", "{name} was exported by a newer version of PDF Reviewer. Update the app, then import it again.", { name: file.name })
-        : t("settings.importNotSettings", "{name} is not a PDF Reviewer settings file.", { name: file.name }),
+        ? t("settings.importNewer", "{name} was exported by a newer version of Flagmark. Update the app, then import it again.", { name: file.name })
+        : t("settings.importNotSettings", "{name} is not a Flagmark settings file.", { name: file.name }),
     );
     return;
   }
@@ -102,7 +102,7 @@ export async function importSettings(): Promise<void> {
                       file: parsed.appVersion,
                       mine,
                     })
-                  : t("settings.importDiff", "This file comes from another version of PDF Reviewer. Some settings do not match:")}
+                  : t("settings.importDiff", "This file comes from another version of Flagmark. Some settings do not match:")}
               </strong>
             </p>
             {unknown.length > 0 && (

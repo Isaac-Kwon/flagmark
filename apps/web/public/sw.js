@@ -1,4 +1,4 @@
-// PDF Reviewer service worker (C2: content-addressed storage + versioned pointer, spec §12.3).
+// Flagmark service worker (C2: content-addressed storage + versioned pointer, spec §12.3).
 // Registered at <base>sw.js with scope <base>. Never touches anything outside its scope.
 //
 // Storage (names are prefixed because the origin is shared with sibling apps, §12.2):

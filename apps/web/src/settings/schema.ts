@@ -68,7 +68,7 @@ export interface Settings {
   pdfSpread: PdfSpreadMode;
   /**
    * Email version (notes/emailView.tsx): user-defined format; which line numbers (auto by default: printed in the
-   * PDF where found, else PDF Reviewer's; or only printed, PDF Reviewer's, none; replaces the older boolean
+   * PDF where found, else Flagmark's; or only printed, Flagmark's, none; replaces the older boolean
    * `emailPrinted`, whose false means none); long quotes shortened; grouped by page.
    */
   emailFormat: EmailFormat;

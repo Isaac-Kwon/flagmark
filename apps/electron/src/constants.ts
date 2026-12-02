@@ -24,9 +24,17 @@ export const LEGACY_BASE_PATH = "/pdf-reviewer/";
 export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 export const APP_URL = `${APP_ORIGIN}${BASE_PATH}`;
 
+/**
+ * PERMANENT — the profile folder under the OS app-data directory (Chromium's IndexedDB / localStorage live in
+ * it). It is the pre-rename product name "PDF Reviewer"; main.ts pins it so renaming productName (now
+ * "Flagmark") never moves the user's notes. The appId (dev.isaack.pdfreviewer) stays for the same reason:
+ * installers upgrade in place instead of installing a second app.
+ */
+export const USER_DATA_DIR = "PDF Reviewer";
+
 /** GitHub repository whose Releases carry the shell installers (tags `v<semver>` only, §12.0). */
 export const GITHUB_OWNER = "Isaac-Kwon";
-export const GITHUB_REPO = "pdf-reviewer";
+export const GITHUB_REPO = "flagmark";
 export const RELEASES_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 
 export const DEFAULT_WEB_UPDATE_URL = "https://flagmark.isaack.dev/";

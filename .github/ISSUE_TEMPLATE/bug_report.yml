@@ -30,8 +30,8 @@ body:
     attributes:
       label: Environment / 환경
       description: |
-        Filled in automatically when you open this form from the app (Help ▸ Report a problem…). Otherwise paste **Help ▸ Debug information… ▸ Usage info ▸ Copy** (after Hide personal info), or pick the app type below and write the version (Help ▸ About PDF Reviewer).
-        앱에서 이 양식을 열면(도움말 ▸ 문제 신고…) 자동으로 채워집니다. 아니면 **도움말 ▸ 디버그 정보… ▸ 사용 정보 ▸ 복사** 한 내용(개인 정보 가리기 후)을 붙여 넣거나, 아래에서 앱 종류를 고르고 버전(도움말 ▸ PDF Reviewer 정보)을 적어 주세요.
+        Filled in automatically when you open this form from the app (Help ▸ Report a problem…). Otherwise paste **Help ▸ Debug information… ▸ Usage info ▸ Copy** (after Hide personal info), or pick the app type below and write the version (Help ▸ About Flagmark).
+        앱에서 이 양식을 열면(도움말 ▸ 문제 신고…) 자동으로 채워집니다. 아니면 **도움말 ▸ 디버그 정보… ▸ 사용 정보 ▸ 복사** 한 내용(개인 정보 가리기 후)을 붙여 넣거나, 아래에서 앱 종류를 고르고 버전(도움말 ▸ Flagmark 정보)을 적어 주세요.
       render: json
   - type: dropdown
     id: variant

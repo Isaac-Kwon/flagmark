@@ -2,7 +2,7 @@ import { test, expect } from "./fixtures";
 
 test("app loads", async ({ page }) => {
   await page.goto("./");
-  await expect(page).toHaveTitle("PDF Reviewer");
+  await expect(page).toHaveTitle("Flagmark");
   await expect(page.locator("#app")).not.toBeEmpty();
 });
 
@@ -94,7 +94,7 @@ test("service worker registers and the app works offline", async ({ page, contex
   issues.allow.push(/ERR_INTERNET_DISCONNECTED/);
   await context.setOffline(true);
   await page.reload();
-  await expect(page).toHaveTitle("PDF Reviewer");
+  await expect(page).toHaveTitle("Flagmark");
   await expect(page.locator("#app")).not.toBeEmpty();
   // pdf.js files are served from the content-addressed cache while offline.
   expect(await page.evaluate(async (p) => (await fetch(p)).ok, worker)).toBe(true);

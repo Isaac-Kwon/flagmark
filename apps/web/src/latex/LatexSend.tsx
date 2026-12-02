@@ -52,7 +52,7 @@ function howLabel(how: LatexHow): string {
 
 function errorText(r: Extract<LatexWriteResult, { ok: false }>): string {
   if (r.code === "changed") return t("latex.err.changed", "{file} changed on disk after it was read. Nothing was written. Reload and try again.", { file: r.detail });
-  if (r.code === "forbidden") return t("latex.err.forbidden", "{file} cannot be written by PDF Reviewer. Nothing was written.", { file: r.detail });
+  if (r.code === "forbidden") return t("latex.err.forbidden", "{file} cannot be written by Flagmark. Nothing was written.", { file: r.detail });
   if (r.code === "no-project") return t("latex.err.noProject", "The sources are no longer loaded. Reload and try again.");
   return t("latex.err.io", "Could not write: {msg}", { msg: r.detail });
 }
@@ -282,7 +282,7 @@ function LatexSend(props: { close: () => void }) {
                   <>
                     <p class="dlg-note">
                       {opts === null
-                        ? t("latex.usage.add", "To show the comments in the PDF, load reviewable.sty with this option in {main} (PDF Reviewer does not change it):", { main: project.main })
+                        ? t("latex.usage.add", "To show the comments in the PDF, load reviewable.sty with this option in {main} (Flagmark does not change it):", { main: project.main })
                         : t("latex.usage.option", "To show the comments in the PDF, add the comments option to \\usepackage{reviewable} in {main}:", { main: project.main })}
                     </p>
                     <div class="latex-line">
