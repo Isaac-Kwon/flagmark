@@ -15,6 +15,8 @@ Spec: docs/INITIAL_PROMPT.md (Korean). Code comments and commit messages in Engl
 - UI strings go through `t(key, englishFallback)`; after adding strings run `node scripts/i18n-extract.mjs`
   and add translations for ko/ja/zh/de/fr/it/es/pt (`npm run i18n:check`). The review output format never uses t().
 - Don't add a lockfile-changing dependency without running `npm install` so `npm ci` in CI stays valid.
+- Known refactoring candidates (similar implementations, theme CSS, large modules) are listed in
+  docs/MAINTENANCE.md. When you work in one of those areas, check whether the cleanup fits into that change.
 
 ## Versioning (every change ships with a version bump)
 - A commit that changes what users get bumps the version of each component it touches, in the same commit
