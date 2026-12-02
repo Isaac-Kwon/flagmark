@@ -83,6 +83,13 @@ function readConfig(): LogConfig {
 /** Current recording state; read from storage at import, kept in sync with other windows. */
 export const logConfig: Signal<LogConfig> = signal(readConfig());
 
+// Signal access in this module never subscribes the caller: logEvent / levelEnabled are called from inside effects
+// (page and zoom traces), and a tracked read there (or `logVersion.value++`, a read plus a write) would make the
+// effect depend on the log and re-run itself on every entry it writes (a cycle, ~100 duplicate lines).
+function bumpVersion(): void {
+  logVersion.value = logVersion.peek() + 1;
+}
+
 function setConfig(next: LogConfig): void {
   logConfig.value = next;
   try {
@@ -90,12 +97,12 @@ function setConfig(next: LogConfig): void {
   } catch {
     /* ignore */
   }
-  logVersion.value++;
+  bumpVersion();
 }
 
 /** True when recording is on and `level` is within the chosen threshold. Cheap; call before any formatting. */
 export function levelEnabled(level: LogLevel): boolean {
-  const c = logConfig.value;
+  const c = logConfig.peek();
   return c.recording && LOG_LEVELS.indexOf(level) <= LOG_LEVELS.indexOf(c.level);
 }
 
@@ -239,7 +246,7 @@ function push(level: LogLevel, src: string, raw: string): void {
   mine.push(e);
   if (pending.length > MAX_MEMORY) pending = pending.slice(-MAX_MEMORY);
   if (mine.length > MAX_MEMORY) mine = mine.slice(-MAX_MEMORY);
-  logVersion.value++;
+  bumpVersion();
   schedule();
 }
 
@@ -271,7 +278,7 @@ function marker(msg: string): void {
 
 /** Start recording (optionally choosing the level; unchanged if omitted). */
 export function startLogRecording(level?: LogLevel): void {
-  const cur = logConfig.value;
+  const cur = logConfig.peek();
   const lv = level && LOG_LEVELS.includes(level) ? level : cur.level;
   if (cur.recording) {
     setLogLevel(lv);
@@ -283,7 +290,7 @@ export function startLogRecording(level?: LogLevel): void {
 
 /** Stop recording; the entries stay so the user can save them. */
 export function stopLogRecording(): void {
-  const cur = logConfig.value;
+  const cur = logConfig.peek();
   if (!cur.recording) return;
   marker("log recording stopped");
   setConfig({ ...cur, recording: false, since: null });
@@ -291,7 +298,7 @@ export function stopLogRecording(): void {
 }
 
 export function setLogLevel(level: LogLevel): void {
-  const cur = logConfig.value;
+  const cur = logConfig.peek();
   if (!LOG_LEVELS.includes(level) || cur.level === level) return;
   if (cur.recording) marker(`log level: ${level}`);
   setConfig({ ...cur, level });
@@ -319,7 +326,7 @@ export function clearLog(): void {
   } catch {
     /* ignore */
   }
-  logVersion.value++;
+  bumpVersion();
 }
 
 export function formatLog(entries: LogEntry[]): string {
@@ -393,7 +400,7 @@ try {
     window.addEventListener("storage", (ev: StorageEvent) => {
       if (ev.key !== null && ev.key !== LOG_CONFIG_KEY) return;
       logConfig.value = parseConfig(ev.key === null ? null : ev.newValue);
-      logVersion.value++;
+      bumpVersion();
     });
   }
 } catch {

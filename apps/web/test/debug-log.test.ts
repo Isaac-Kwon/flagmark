@@ -300,3 +300,26 @@ describe("recording config", () => {
 function m_levels() {
   return ["error", "warn", "info", "debug"] as const;
 }
+
+describe("effects", () => {
+  it("logging inside an effect does not subscribe it to the log (no feedback loop)", async () => {
+    stubStorage({ [CFG]: REC });
+    const m = await fresh();
+    const { effect, signal } = await import("@preact/signals");
+    const page = signal(1);
+    let runs = 0;
+    const stop = effect(() => {
+      runs++;
+      if (m.levelEnabled("debug")) m.logEvent("debug", "app", `page ${page.value}`);
+    });
+    expect(runs).toBe(1);
+    m.logEvent("info", "app", "unrelated entry");
+    m.setLogLevel("warn");
+    m.setLogLevel("debug");
+    expect(runs).toBe(1);
+    page.value = 2;
+    expect(runs).toBe(2);
+    expect(m.logEntries().filter((e) => e.msg.startsWith("page "))).toHaveLength(2);
+    stop();
+  });
+});

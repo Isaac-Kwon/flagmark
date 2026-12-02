@@ -377,6 +377,7 @@
   "debug.levelDebug": "詳細（すべて）",
   "debug.levelError": "エラーのみ",
   "debug.levelInfo": "情報（推奨）",
+  "debug.levelLocked": "レベルを変更するには記録を停止してください。",
   "debug.levelWarn": "警告とエラー",
   "debug.logCounts": "{n}件 · エラー {e}件 · 警告 {w}件",
   "debug.logEmptyRec": "ログ項目はありません。記録を開始して問題を再現してから、ログを保存してください。",

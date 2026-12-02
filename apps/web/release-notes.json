@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.23.1",
+    "date": "2026-12-02",
+    "en": "Debug log fixes: page changes and PDF zoom were written about a hundred times each at the Verbose level; each change is now one entry. The level can no longer be changed while recording (stop recording first), so one recording has one level.",
+    "ko": "디버그 로그 수정: 상세 수준에서 페이지 이동과 PDF 확대가 각각 백 번 가까이 반복 기록되던 문제를 고쳐, 이제 바뀔 때마다 한 줄씩만 남습니다. 기록 중에는 수준을 바꿀 수 없습니다(먼저 기록을 중지하세요). 한 번의 기록은 한 가지 수준으로만 남습니다."
+  },
+  {
     "version": "0.23.0",
     "date": "2026-12-02",
     "en": "The debug log records much more. Info adds app events: version, window, screen and settings when recording starts, commands, dialogs and the button chosen, setting changes, documents opened and closed, pane windows, updates, copy / save / import and AI jobs (model, time, tokens). Verbose adds every input: clicks (which button, where), focus, key combinations, scrolling, zoom, window size, drag and drop and page changes, enough to replay what you did. Typed text, notes, PDF text, file names and API keys are never recorded; only how many characters were typed. Each level is described under the Level menu, and the log keeps the newest 5,000 entries.",

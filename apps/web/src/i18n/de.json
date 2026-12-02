@@ -377,6 +377,7 @@
   "debug.levelDebug": "Ausführlich (alles)",
   "debug.levelError": "Nur Fehler",
   "debug.levelInfo": "Info (empfohlen)",
+  "debug.levelLocked": "Beende die Aufnahme, um die Stufe zu ändern.",
   "debug.levelWarn": "Warnungen und Fehler",
   "debug.logCounts": "{n} Einträge · {e} Fehler · {w} Warnungen",
   "debug.logEmptyRec": "Keine Logeinträge. Starten Sie die Aufzeichnung, reproduzieren Sie das Problem und speichern Sie dann das Log.",

@@ -377,6 +377,7 @@
   "debug.levelDebug": "Dettagliato (tutto)",
   "debug.levelError": "Solo errori",
   "debug.levelInfo": "Info (consigliato)",
+  "debug.levelLocked": "Interrompi la registrazione per cambiare il livello.",
   "debug.levelWarn": "Avvisi ed errori",
   "debug.logCounts": "{n} voci · {e} errori · {w} avvisi",
   "debug.logEmptyRec": "Nessuna voce nel registro. Avvia la registrazione, riproduci il problema, poi salva il registro.",

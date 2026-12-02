@@ -377,6 +377,7 @@
   "debug.levelDebug": "详细（全部）",
   "debug.levelError": "仅错误",
   "debug.levelInfo": "信息（推荐）",
+  "debug.levelLocked": "要更改级别，请先停止记录。",
   "debug.levelWarn": "警告和错误",
   "debug.logCounts": "{n} 条 · {e} 个错误 · {w} 个警告",
   "debug.logEmptyRec": "没有日志条目。请开始记录，重现问题，然后保存日志。",

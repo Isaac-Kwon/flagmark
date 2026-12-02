@@ -177,10 +177,12 @@ function PdfPaneInner({ sessionId }: { sessionId: string }) {
     setCtrl(c);
     let alive = true;
     // Debug log: zoom changes (scale in percent and the preset, e.g. page-width).
+    let lastZoom = "";
     const stopZoomLog = effect(() => {
-      const scale = c.scale.value;
-      const preset = c.scalePreset.value;
-      if (levelEnabled("debug")) logEvent("debug", "app", `pdf zoom ${Math.round(scale * 100)}%${preset ? ` (${preset})` : ""}`);
+      const line = `pdf zoom ${Math.round(c.scale.value * 100)}%${c.scalePreset.value ? ` (${c.scalePreset.value})` : ""}`;
+      if (line === lastZoom) return; // only actual changes
+      lastZoom = line;
+      if (levelEnabled("debug")) logEvent("debug", "app", line);
     });
     (async () => {
       try {

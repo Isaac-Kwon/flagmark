@@ -377,6 +377,7 @@
   "debug.levelDebug": "Verbose (everything)",
   "debug.levelError": "Errors only",
   "debug.levelInfo": "Info (recommended)",
+  "debug.levelLocked": "Stop recording to change the level.",
   "debug.levelWarn": "Warnings and errors",
   "debug.logCounts": "{n} entries · {e} errors · {w} warnings",
   "debug.logEmptyRec": "No log entries. Start recording, reproduce the problem, then save the log.",

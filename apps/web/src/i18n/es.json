@@ -377,6 +377,7 @@
   "debug.levelDebug": "Detallado (todo)",
   "debug.levelError": "Solo errores",
   "debug.levelInfo": "Info (recomendado)",
+  "debug.levelLocked": "Detén la grabación para cambiar el nivel.",
   "debug.levelWarn": "Advertencias y errores",
   "debug.logCounts": "{n} entradas · {e} errores · {w} advertencias",
   "debug.logEmptyRec": "No hay entradas en el registro. Inicia la grabación, reproduce el problema y luego guarda el registro.",

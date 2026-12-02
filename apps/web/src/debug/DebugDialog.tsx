@@ -151,7 +151,15 @@ function DebugBody({ close }: { close: () => void }) {
           </p>
           <label class="debug-rec-level">
             <span>{t("debug.level", "Level")}</span>
-            <select class="field" data-testid="debug-log-level" value={cfg.level} onChange={(e) => setLogLevel((e.currentTarget as HTMLSelectElement).value as LogLevel)}>
+            {/* The level is fixed while recording, so one recording has one level; stop to change it. */}
+            <select
+              class="field"
+              data-testid="debug-log-level"
+              value={cfg.level}
+              disabled={cfg.recording}
+              title={cfg.recording ? t("debug.levelLocked", "Stop recording to change the level.") : undefined}
+              onChange={(e) => setLogLevel((e.currentTarget as HTMLSelectElement).value as LogLevel)}
+            >
               {LOG_LEVELS.map((l) => (
                 <option value={l} selected={l === cfg.level}>{levelLabel(l)}</option>
               ))}
