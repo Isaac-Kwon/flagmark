@@ -167,3 +167,8 @@
 @media (max-width: 560px) {
   .set-control--stack { align-items: flex-start; }
 }
+
+/* Import settings: fields that differ between the file and this version (settingsFile.tsx). */
+.set-import-diff { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--warn); border-radius: var(--radius-sm); background: var(--warn-soft); }
+.set-import-diff p { margin: var(--space-1) 0; overflow-wrap: anywhere; }
+.set-import-diff code { font-size: var(--fs-sm); }

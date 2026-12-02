@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.25.0",
+    "date": "2026-12-02",
+    "en": "Importing settings from another version of PDF Reviewer now lists the differences before anything changes: settings in the file that this version does not know (they are ignored) and settings this version has that the file lacks (they keep their current value instead of being reset). The dialog shows which version exported the file and asks again with \"Import anyway\". Exported files now record the app version.",
+    "ko": "다른 버전의 PDF Reviewer에서 내보낸 설정을 가져올 때, 바꾸기 전에 차이를 먼저 보여 줍니다. 파일에는 있지만 이 버전에 없는 설정(무시됨)과, 이 버전에는 있지만 파일에 없는 설정(초기화하지 않고 지금 값 유지)을 나열하고, 파일을 내보낸 버전을 알려 준 뒤 ‘그래도 가져오기’로 한 번 더 묻습니다. 내보낸 파일에는 이제 앱 버전도 기록됩니다."
+  },
+  {
     "version": "0.24.0",
     "date": "2026-12-02",
     "en": "Help ▸ Debug information has a Hide personal info button. It finds what error messages can carry (user names in folder paths, file names, e-mail and IP addresses, server names, web addresses, AI server error text, font names from PDF warnings) and lists each item with what replaces it. Copy, Save and the previews then use the hidden version. Uncheck an item or a whole group to keep it as is when it matters for the bug; the same value always gets the same placeholder (<user-1>, <file-1>.pdf), so it can still be followed through the log. Time zone, browser details and AI model names are listed but kept unless you check them.",

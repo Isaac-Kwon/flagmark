@@ -105,11 +105,12 @@ test("import: a file with keys stores them; cancel changes nothing; other files 
   await importFile(page, file);
   const confirm = page.getByRole("dialog", { name: "Import settings?" });
   await expect(confirm).toContainText("The file contains API keys");
+  await expect(confirm.getByTestId("import-missing")).toContainText("theme");
   await confirm.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByTestId("set-name")).toHaveValue("J. Doe");
 
   await importFile(page, file);
-  await confirm.getByRole("button", { name: "Import", exact: true }).click();
+  await confirm.getByRole("button", { name: "Import anyway" }).click();
   await expect(page.getByTestId("set-name")).toHaveValue("From File");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pdf-reviewer:ai")!).providers[0].apiKey)).toBe(KEY);
   // The key box now appears for export.
@@ -120,4 +121,44 @@ test("import: a file with keys stores them; cancel changes nothing; other files 
   await expect(err).toContainText("notes.json is not a PDF Reviewer settings file.");
   await err.getByRole("button", { name: "Close" }).click();
   await expect(page.getByTestId("set-name")).toHaveValue("From File");
+});
+
+test("import from another version: lists unknown and missing fields, asks, keeps missing ones as they are", async ({ page }) => {
+  await setup(page, null);
+  await page.getByTestId("set-theme-light").check();
+  const exported = await exportJson(page);
+  expect(exported.json.appVersion).toMatch(/^\d+\.\d+\.\d+$/);
+  const file = exported.json;
+  file.appVersion = "0.1.0";
+  file.settings.reviewerName = "From File";
+  file.settings.futureOption = 3;
+  delete file.settings.theme;
+  // The file has no theme: change it here so we can see it is kept.
+  await page.getByTestId("set-theme-dark").check();
+
+  await importFile(page, { name: "old.json", buffer: Buffer.from(JSON.stringify(file)) });
+  const confirm = page.getByRole("dialog", { name: "Import settings?" });
+  await expect(confirm.getByTestId("import-diff")).toContainText("exported by version 0.1.0");
+  await expect(confirm.getByTestId("import-unknown")).toContainText("futureOption");
+  await expect(confirm.getByTestId("import-missing")).toContainText("theme");
+  await expect(confirm.getByTestId("import-missing")).not.toContainText("reviewerName");
+  // Cancel keeps everything.
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByTestId("set-name")).toHaveValue("J. Doe");
+
+  await importFile(page, { name: "old.json", buffer: Buffer.from(JSON.stringify(file)) });
+  await confirm.getByRole("button", { name: "Import anyway" }).click();
+  await expect(page.getByTestId("set-name")).toHaveValue("From File");
+  await expect(page.getByTestId("set-theme-dark")).toBeChecked();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pdf-reviewer:settings")!).futureOption)).toBeUndefined();
+});
+
+test("import of a matching file shows no difference block", async ({ page }) => {
+  await setup(page, null);
+  const exported = await exportJson(page);
+  await importFile(page, exported.path);
+  const confirm = page.getByRole("dialog", { name: "Import settings?" });
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByTestId("import-diff")).toHaveCount(0);
+  await expect(confirm.getByRole("button", { name: "Import", exact: true })).toBeVisible();
 });
