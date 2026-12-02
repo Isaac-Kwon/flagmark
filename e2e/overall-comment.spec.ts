@@ -14,6 +14,19 @@ const pageEd = (page: Page) => page.locator("textarea.notes-editor:not(.notes-ov
 const overallEd = (page: Page) => page.getByTestId("notes-overall-editor");
 const overallPane = (page: Page) => page.getByTestId("notes-overall");
 const toggle = (page: Page) => page.getByTestId("notes-overall-toggle");
+const overallCm = (page: Page) => page.getByTestId("notes-overall-cm");
+const overallCmContent = (page: Page) => overallCm(page).locator(".cm-content");
+const pageCm = (page: Page) => page.locator(".notes-cm:not(.notes-overall__cm) .cm-content");
+const pageBar = (page: Page) => page.getByTestId("notes-format-toolbar");
+const overallBar = (page: Page) => page.getByTestId("notes-overall-format-toolbar");
+
+async function enablePretty(page: Page) {
+  const pretty = page.getByTestId("notes-pretty");
+  await pretty.click();
+  await expect(pretty).toHaveAttribute("aria-pressed", "true");
+  await expect(overallCmContent(page)).toBeVisible({ timeout: 10_000 });
+  await expect(pageCm(page)).toBeVisible({ timeout: 10_000 });
+}
 
 async function showPane(page: Page) {
   await toggle(page).click();
@@ -179,7 +192,7 @@ test("formatting, tags and Tab act on the overall editor when it had the focus l
   // Toolbar button: focus moves to the button, the overall editor stays the target.
   await overallEd(page).fill("quoted");
   await overallEd(page).click();
-  await page.getByTestId("notes-format-toolbar").locator('[data-format="quote"]').click();
+  await overallBar(page).locator('[data-format="quote"]').click();
   await expect(overallEd(page)).toHaveValue("> quoted");
 
   await expect(pageEd(page)).toHaveValue("page");
@@ -239,4 +252,120 @@ test("the overall comment is not a page: no next-page-with-notes, no PDF dot", a
   await expect(prev).toBeDisabled();
   await expect(page.locator('[data-pr-has-notes][data-page-number="2"]')).toHaveCount(1);
   await expect(page.locator("[data-pr-has-notes]")).toHaveCount(1);
+});
+
+test("formatted mode: the overall comment uses the formatted editor, keeps text across mode switches and exports it", async ({ page }) => {
+  await openFixture(page, PDF);
+  await showPane(page);
+  await overallEd(page).click();
+  await page.keyboard.type("typed in markdown");
+  await pageEd(page).click();
+  await page.keyboard.type("page note");
+
+  await enablePretty(page);
+  await expect(overallEd(page)).toBeHidden();
+  await expect(overallCmContent(page)).toContainText("typed in markdown");
+  await expect(pageCm(page)).toContainText("page note");
+
+  // Typing Markdown renders: the bold run gets its mark element.
+  await overallCmContent(page).click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" **bold** text");
+  await expect(overallCmContent(page).locator(".cm-md-strong")).toHaveCount(1);
+  await expect(pageCm(page).locator(".cm-md-strong")).toHaveCount(0);
+
+  const text = await outputText(page);
+  expect(text.startsWith(`${HEADER}
+
+typed in markdown **bold** text
+
+---
+[1p]
+page note
+
+---
+`), text).toBe(true);
+
+  // Back to Markdown: same text in the textarea.
+  await page.getByTestId("notes-pretty").click();
+  await expect(overallEd(page)).toBeVisible();
+  await expect(overallEd(page)).toHaveValue("typed in markdown **bold** text");
+  await expect(pageEd(page)).toHaveValue("page note");
+});
+
+test("toolbars: each acts only on its own editor; the overall one reflects the overall selection", async ({ page }) => {
+  await openFixture(page, PDF);
+  await showPane(page);
+  await expect(pageBar(page)).toBeVisible();
+  await expect(overallBar(page)).toBeVisible();
+
+  await pageEd(page).click();
+  await page.keyboard.type("page");
+  await overallEd(page).click();
+  await page.keyboard.type("word");
+  await page.keyboard.press(`${mod}+a`);
+  await overallBar(page).locator('[data-format="bold"]').click();
+  await expect(overallEd(page)).toHaveValue("**word**");
+  await expect(pageEd(page)).toHaveValue("page");
+
+  // Caret inside the bold text: the overall Bold button is pressed, the page one is not.
+  await overallEd(page).click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(overallBar(page).locator('[data-format="bold"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(pageBar(page).locator('[data-format="bold"]')).toHaveAttribute("aria-pressed", "false");
+
+  // The page toolbar acts on the page editor only.
+  await pageEd(page).click();
+  await page.keyboard.press(`${mod}+a`);
+  await pageBar(page).locator('[data-format="bold"]').click();
+  await expect(pageEd(page)).toHaveValue("**page**");
+  await expect(overallEd(page)).toHaveValue("**word**");
+
+  // Tag buttons follow the same split.
+  const tag = overallBar(page).locator("[data-tag]").first();
+  await expect(tag).toBeVisible();
+  const label = (await tag.getAttribute("data-tag"))!;
+  await overallEd(page).click();
+  await page.keyboard.press("End");
+  await tag.click();
+  await expect(overallEd(page)).toHaveValue(`**word** [${label}] `);
+  await expect(pageEd(page)).toHaveValue("**page**");
+});
+
+test("toolbars in formatted mode: the overall Bold wraps the overall selection only", async ({ page }) => {
+  await openFixture(page, PDF);
+  await showPane(page);
+  await pageEd(page).click();
+  await page.keyboard.type("page");
+  await enablePretty(page);
+
+  await overallCmContent(page).click();
+  await page.keyboard.type("word");
+  await page.keyboard.press(`${mod}+a`);
+  await overallBar(page).locator('[data-format="bold"]').click();
+  // Move the caret out of the overall editor so its markers are hidden and the run renders as bold.
+  await pageCm(page).click();
+  await expect(overallCmContent(page).locator(".cm-md-strong")).toHaveCount(1);
+  await expect(pageCm(page)).toContainText("page");
+  await expect(pageCm(page).locator(".cm-md-strong")).toHaveCount(0);
+
+  // Page toolbar after focusing the page editor: page only.
+  await pageCm(page).click();
+  await page.keyboard.press(`${mod}+a`);
+  await pageBar(page).locator('[data-format="bold"]').click();
+
+  const text = await outputText(page);
+  expect(text.startsWith(`${HEADER}
+
+**word**
+
+---
+[1p]
+**page**
+
+---
+`), text).toBe(true);
 });

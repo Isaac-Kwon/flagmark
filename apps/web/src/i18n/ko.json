@@ -795,6 +795,7 @@
   "open.privacy": "PDF와 노트는 이 기기 밖으로 나가지 않습니다.",
   "open.privacyAi": "AI 기능은 선택한 텍스트만 설정한 AI 제공자에게 직접 전송합니다.",
   "overall.editorLabel": "전체 코멘트 (PDF 전체에 대한 의견)",
+  "overall.formatToolbar": "서식 (전체 코멘트)",
   "overall.hide": "전체 코멘트 창 숨기기",
   "overall.hint": "PDF 전체",
   "overall.pageTitle": "{p}쪽",

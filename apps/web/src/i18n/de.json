@@ -795,6 +795,7 @@
   "open.privacy": "Ihre PDFs und Notizen verlassen dieses Gerät nie.",
   "open.privacyAi": "KI-Funktionen senden nur den von dir gewählten Text, direkt an den von dir eingerichteten KI-Anbieter.",
   "overall.editorLabel": "Gesamtkommentar (zum ganzen PDF)",
+  "overall.formatToolbar": "Formatierung (Gesamtkommentar)",
   "overall.hide": "Bereich für Gesamtkommentar ausblenden",
   "overall.hint": "ganzes PDF",
   "overall.pageTitle": "Seite {p}",

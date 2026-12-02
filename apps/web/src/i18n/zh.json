@@ -795,6 +795,7 @@
   "open.privacy": "你的 PDF 和笔记不会离开此设备。",
   "open.privacyAi": "AI 功能只会将你选择的文字直接发送给你设置的 AI 提供方。",
   "overall.editorLabel": "总体评论（针对整个 PDF）",
+  "overall.formatToolbar": "格式（总体评论）",
   "overall.hide": "隐藏总体评论栏",
   "overall.hint": "整个 PDF",
   "overall.pageTitle": "第 {p} 页",

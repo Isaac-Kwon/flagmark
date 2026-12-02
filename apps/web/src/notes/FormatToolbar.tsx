@@ -1,14 +1,14 @@
 // Formatting commands for the notes editor: the toolbar above the editor, the editor shortcuts (NotesPane) and
 // the Edit menu all run runFormat(). The edit itself is computed by ./mdFormat.ts (DOM-free) and applied by the
 // editor as one undoable change, so plain and formatted mode produce the same text.
-import { signal } from "@preact/signals";
+import { signal, type Signal } from "@preact/signals";
 import { notesReadOnly } from "../app/state";
 import { t } from "../app/i18n";
 import { IconButton } from "../app/IconButton";
 import type { IconName } from "../app/Icon";
 import { formatShortcut } from "../menu/registry";
 import { SHORTCUTS } from "../menu/shortcuts";
-import { getTypingEditor } from "./controller";
+import { getEditor, getOverallEditor, getTypingEditor } from "./controller";
 import type { NotesEditor } from "./editor";
 import { isMac } from "./keys";
 import { activeFormats, applyFormat, continueList, type FormatKind } from "./mdFormat";
@@ -37,12 +37,22 @@ export const FORMATS: FormatDef[] = [
   { kind: "quote", icon: "quote", label: () => t("format.blockquote", "Block quote"), shortcut: SHORTCUTS.quoteBlock },
 ];
 
-/** Formats active at the editor's selection (pressed toolbar buttons). */
-const active = signal<ReadonlySet<FormatKind>>(new Set());
+/** Which editor a toolbar belongs to: the page notes, or the overall comment (notes/OverallPane.tsx). */
+export type FormatTarget = "page" | "overall";
 
-/** Apply `kind` to the notes editor's selection (commits an IME composition first, §6). */
-export async function runFormat(kind: FormatKind): Promise<void> {
-  const ed = getTypingEditor();
+/** Formats active at each editor's selection (pressed toolbar buttons). */
+const active: Record<FormatTarget, Signal<ReadonlySet<FormatKind>>> = {
+  page: signal(new Set()),
+  overall: signal(new Set()),
+};
+
+const editorOf = (target: FormatTarget): NotesEditor | null => (target === "overall" ? getOverallEditor() : getEditor());
+
+/**
+ * Apply `kind` to an editor's selection (commits an IME composition first, §6). Without `ed`: the editor being
+ * typed in (shortcuts, Edit menu); a toolbar passes its own editor.
+ */
+export async function runFormat(kind: FormatKind, ed: NotesEditor | null = getTypingEditor()): Promise<void> {
   if (!ed || notesReadOnly.peek()) return;
   if (ed.isComposing()) await ed.commitComposition();
   const edit = applyFormat(ed.getValue(), ed.getSelection(), kind);
@@ -54,8 +64,7 @@ export async function runFormat(kind: FormatKind): Promise<void> {
 }
 
 /** Insert "[label] " at the notes editor's cursor (toolbar tag button). */
-export async function insertTag(label: string): Promise<void> {
-  const ed = getTypingEditor();
+export async function insertTag(label: string, ed: NotesEditor | null = getTypingEditor()): Promise<void> {
   if (!ed || notesReadOnly.peek()) return;
   if (ed.isComposing()) await ed.commitComposition();
   const edit = insertTagEdit(ed.getValue(), ed.getSelection(), label);
@@ -74,15 +83,16 @@ export function continueListInEditor(): boolean {
 }
 
 /** Keep the toolbar's pressed state in sync with `ed` (one recompute per frame). Returns an unsubscribe function. */
-export function trackFormats(ed: NotesEditor): () => void {
+export function trackFormats(ed: NotesEditor, target: FormatTarget = "page"): () => void {
+  const state = active[target];
   let frame = 0;
   const update = () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       const next = activeFormats(ed.getValue(), ed.getSelection());
-      const prev = active.peek();
-      if (next.size !== prev.size || [...next].some((k) => !prev.has(k))) active.value = next;
+      const prev = state.peek();
+      if (next.size !== prev.size || [...next].some((k) => !prev.has(k))) state.value = next;
     });
   };
   const off = ed.onSelectionChange(update);
@@ -90,12 +100,12 @@ export function trackFormats(ed: NotesEditor): () => void {
   return () => {
     off();
     if (frame) cancelAnimationFrame(frame);
-    active.value = new Set();
+    state.value = new Set();
   };
 }
 
 /** Review tags (Settings ▸ Tags): one button per tag inserts it; the last button edits the list. */
-function TagButtons(props: { readOnly: boolean }) {
+function TagButtons(props: { readOnly: boolean; target: FormatTarget }) {
   const mac = isMac();
   const tags = tagList.value.filter((x) => x.label.trim());
   return (
@@ -114,7 +124,7 @@ function TagButtons(props: { readOnly: boolean }) {
               data-tag={label}
               disabled={props.readOnly}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => void insertTag(label)}
+              onClick={() => void insertTag(label, editorOf(props.target))}
             >
               <TagChip tag={tag} />
             </button>
@@ -133,12 +143,18 @@ function TagButtons(props: { readOnly: boolean }) {
   );
 }
 
-export function FormatToolbar() {
+export function FormatToolbar(props: { target?: FormatTarget }) {
+  const target = props.target ?? "page";
   const mac = isMac();
   const readOnly = notesReadOnly.value;
-  const on = active.value;
+  const on = active[target].value;
   return (
-    <div class="notes-fmt" role="toolbar" aria-label={t("format.toolbar", "Formatting")} data-testid="notes-format-toolbar">
+    <div
+      class="notes-fmt"
+      role="toolbar"
+      aria-label={target === "overall" ? t("overall.formatToolbar", "Formatting (overall comment)") : t("format.toolbar", "Formatting")}
+      data-testid={target === "overall" ? "notes-overall-format-toolbar" : "notes-format-toolbar"}
+    >
       {FORMATS.map((f, i) => (
         <>
           {(i === 4 || i === 5) && <span class="notes-fmt__sep" aria-hidden="true" />}
@@ -153,11 +169,11 @@ export function FormatToolbar() {
             disabled={readOnly}
             // Keep the focus (and the selection) in the editor while clicking.
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => void runFormat(f.kind)}
+            onClick={() => void runFormat(f.kind, editorOf(target))}
           />
         </>
       ))}
-      {settings.value.tagsInToolbar && <TagButtons readOnly={readOnly} />}
+      {settings.value.tagsInToolbar && <TagButtons readOnly={readOnly} target={target} />}
     </div>
   );
 }

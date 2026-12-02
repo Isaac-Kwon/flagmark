@@ -795,6 +795,7 @@
   "open.privacy": "Tus PDF y tus notas nunca salen de este dispositivo.",
   "open.privacyAi": "Las funciones de IA envían solo el texto que eliges, directamente al proveedor de IA que configuraste.",
   "overall.editorLabel": "Comentario general (sobre todo el PDF)",
+  "overall.formatToolbar": "Formato (comentario general)",
   "overall.hide": "Ocultar el panel de comentario general",
   "overall.hint": "todo el PDF",
   "overall.pageTitle": "Página {p}",

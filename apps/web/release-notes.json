@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.25.1",
+    "date": "2026-12-02",
+    "en": "The overall comment pane follows the Markdown / Formatted switch like the page notes (bold, lists, headings and tags are shown formatted) and has its own formatting toolbar, which acts only on the overall comment.",
+    "ko": "전체 코멘트 창도 페이지 메모처럼 Markdown / 서식 전환을 따릅니다(굵게, 목록, 제목, 태그가 서식으로 보임). 전체 코멘트 창에 별도의 서식 도구 모음이 생겼고, 이 도구 모음은 전체 코멘트에만 적용됩니다."
+  },
+  {
     "version": "0.25.0",
     "date": "2026-12-02",
     "en": "Importing settings from another version of PDF Reviewer now lists the differences before anything changes: settings in the file that this version does not know (they are ignored) and settings this version has that the file lacks (they keep their current value instead of being reset). The dialog shows which version exported the file and asks again with \"Import anyway\". Exported files now record the app version.",

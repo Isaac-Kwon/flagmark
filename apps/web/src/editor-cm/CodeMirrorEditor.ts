@@ -141,8 +141,14 @@ export class CodeMirrorEditor implements NotesEditor {
   private cleanup: Array<() => void> = [];
   private flashTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(parent: HTMLElement, opts: { page?: number } = {}) {
+  /** Accessible name / placeholder overrides (the overall comment editor); null = the page notes texts. */
+  private labelText: (() => string) | null = null;
+  private placeholderText: (() => string) | null = null;
+
+  constructor(parent: HTMLElement, opts: { page?: number; label?: () => string; placeholder?: () => string } = {}) {
     this.ctx.page = opts.page ?? 1;
+    this.labelText = opts.label ?? null;
+    this.placeholderText = opts.placeholder ?? null;
     this.view = new EditorView({ parent, state: this.makeState("") });
     const dom = this.view.dom;
     const content = this.view.contentDOM;
@@ -185,12 +191,13 @@ export class CodeMirrorEditor implements NotesEditor {
   private label(): Extension {
     return [
       EditorView.contentAttributes.of({
-        "aria-label": t("notes.editorLabel", "Notes for page {p}", { p: this.ctx.page }),
+        "aria-label": this.labelText ? this.labelText() : t("notes.editorLabel", "Notes for page {p}", { p: this.ctx.page }),
         spellcheck: "false",
         autocorrect: "off",
         autocapitalize: "off",
       }),
       placeholder(
+        this.placeholderText?.() ??
         t(
           "notes.placeholder",
           "Notes for this page (Markdown).\n\nText written here, before any quote, is a page comment: about the page as a whole.\nQuote text from the PDF (Quote button, Q) and write below the quote: that is a comment on those lines.",

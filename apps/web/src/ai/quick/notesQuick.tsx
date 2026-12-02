@@ -77,7 +77,7 @@ function buildItems(hasSel: boolean): QuickItem[] {
 function editorSurface(notes: HTMLElement): { ta: HTMLTextAreaElement | null; cm: HTMLElement | null } {
   // The page notes textarea, not the overall comment editor above it (notes/OverallPane.tsx).
   const ta = notes.querySelector<HTMLTextAreaElement>("textarea.notes-editor:not(.notes-overall__editor)");
-  const cm = notes.querySelector<HTMLElement>(".notes-cm");
+  const cm = notes.querySelector<HTMLElement>(".notes-cm:not(.notes-overall__cm)");
   return { ta: ta && ta.offsetParent !== null ? ta : null, cm: cm && !cm.hidden ? cm : null };
 }
 

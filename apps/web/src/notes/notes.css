@@ -180,7 +180,8 @@
   flex: 0 1 30%; min-height: 4.5em; display: flex; flex-direction: column;
   border-bottom: 1px solid var(--border);
 }
-.notes-overall__editor { flex: 1; }
+.notes-overall__editor, .notes-overall__cm { flex: 1; }
+.notes-overall__editor[hidden] { display: none; }
 /* Small label bars: the overall comment's head, and the divider that labels the page notes below it. */
 .notes-sub-head {
   flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px var(--space-2) 2px var(--space-4);

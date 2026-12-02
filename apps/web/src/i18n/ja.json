@@ -795,6 +795,7 @@
   "open.privacy": "PDFとノートがこのデバイスの外に出ることはありません。",
   "open.privacyAi": "AI機能は、選択したテキストのみを、設定したAIプロバイダーへ直接送信します。",
   "overall.editorLabel": "全体コメント（PDF 全体について）",
+  "overall.formatToolbar": "書式（全体コメント）",
   "overall.hide": "全体コメント欄を隠す",
   "overall.hint": "PDF 全体",
   "overall.pageTitle": "{p} ページ",

@@ -9,8 +9,12 @@ import { IconButton } from "../app/IconButton";
 import { isPhone } from "../mobile/device";
 import { OVERALL_PANE_MAX, OVERALL_PANE_MIN } from "../settings/schema";
 import { settings, updateSettings } from "../settings/store";
+import { showStatus } from "../app/state";
+import { prettyEditorOn, setPrettyEditor } from "../editor-cm/prefs";
 import { attachOverallEditor } from "./controller";
 import { TextareaEditor } from "./editor";
+import type { NotesEditor } from "./editor";
+import { FormatToolbar, trackFormats } from "./FormatToolbar";
 import { handleTypingKey } from "./typingKeys";
 
 /** The split can be used here: not in the phone layout (the Notes sheet is too short for two editors). */
@@ -26,22 +30,63 @@ export function setOverallPane(on: boolean): void {
   updateSettings({ overallPane: on });
 }
 
+const editorLabel = () => t("overall.editorLabel", "Overall comment (about the whole PDF)");
+const placeholderText = () =>
+  t(
+    "overall.placeholder",
+    "Comments about the PDF as a whole (Markdown).\nThey go at the top of the review, before page 1. Quotes always go to the page notes below.",
+  );
+
 const clampSize = (pct: number) => Math.round(Math.min(OVERALL_PANE_MAX, Math.max(OVERALL_PANE_MIN, pct)));
 
 export function OverallPane(props: { page: number }) {
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const cmRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLElement>(null);
+  /** Caret/focus carried over when switching between plain and formatted mode (like the page editor). */
+  const handoffRef = useRef<{ cursor: number; focused: boolean } | null>(null);
   const size = settings.value.overallPaneSize;
   const mono = settings.value.monospace;
+  // Same Markdown / Formatted switch as the page notes (§8.1).
+  const pretty = prettyEditorOn();
 
   useEffect(() => {
-    const ed = new TextareaEditor(taRef.current!);
-    const offs = [ed.onKeyDown((e) => void handleTypingKey(e)), attachOverallEditor(ed)];
-    return () => {
-      offs.forEach((f) => f());
-      ed.destroy();
+    let ed: NotesEditor | null = null;
+    let offs: Array<() => void> = [];
+    let cancelled = false;
+    const handoff = handoffRef.current;
+    const mount = (e: NotesEditor) => {
+      ed = e;
+      offs = [e.onKeyDown((ev) => void handleTypingKey(ev)), attachOverallEditor(e), trackFormats(e, "overall")];
+      if (handoff) {
+        e.setCursor(Math.min(handoff.cursor, e.getValue().length));
+        if (handoff.focused) e.focus();
+      }
     };
-  }, []);
+    if (!pretty) {
+      mount(new TextareaEditor(taRef.current!));
+    } else {
+      // The CodeMirror chunk is shared with the page editor (loaded once).
+      import("../editor-cm/CodeMirrorEditor").then(
+        (m) => {
+          if (!cancelled && cmRef.current) mount(new m.CodeMirrorEditor(cmRef.current, { page: 0, label: editorLabel, placeholder: placeholderText }));
+        },
+        (err) => {
+          console.error("[notes] pretty editor failed to load", err);
+          showStatus(t("notes.prettyFailed", "The formatted view could not be loaded; showing raw Markdown."), "error");
+          if (!cancelled) setPrettyEditor(false);
+        },
+      );
+    }
+    return () => {
+      cancelled = true;
+      if (ed) {
+        handoffRef.current = { cursor: ed.getCursor(), focused: ed.hasFocus() };
+        offs.forEach((f) => f());
+        ed.destroy();
+      }
+    };
+  }, [pretty]);
 
   /** Height in percent of the Notes pane for a divider at clientY. */
   const pctAt = (clientY: number): number | null => {
@@ -88,16 +133,21 @@ export function OverallPane(props: { page: number }) {
           <span class="notes-spacer" />
           <IconButton icon="x" label={t("overall.hide", "Hide the overall comment pane")} onClick={() => setOverallPane(false)} />
         </div>
+        {settings.value.formatToolbar && <FormatToolbar target="overall" />}
         <textarea
           ref={taRef}
+          hidden={pretty}
           class={mono ? "notes-editor notes-editor--mono notes-overall__editor" : "notes-editor notes-overall__editor"}
           data-testid="notes-overall-editor"
-          aria-label={t("overall.editorLabel", "Overall comment (about the whole PDF)")}
+          aria-label={editorLabel()}
           spellcheck={false}
-          placeholder={t(
-            "overall.placeholder",
-            "Comments about the PDF as a whole (Markdown).\nThey go at the top of the review, before page 1. Quotes always go to the page notes below.",
-          )}
+          placeholder={placeholderText()}
+        />
+        <div
+          ref={cmRef}
+          class={mono ? "notes-cm notes-cm--mono notes-overall__cm" : "notes-cm notes-overall__cm"}
+          data-testid="notes-overall-cm"
+          hidden={!pretty}
         />
       </section>
       <div

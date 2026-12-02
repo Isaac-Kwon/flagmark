@@ -795,6 +795,7 @@
   "open.privacy": "Your PDFs and notes never leave this device.",
   "open.privacyAi": "AI features send only the text you choose, directly to the AI provider you set up.",
   "overall.editorLabel": "Overall comment (about the whole PDF)",
+  "overall.formatToolbar": "Formatting (overall comment)",
   "overall.hide": "Hide the overall comment pane",
   "overall.hint": "whole PDF",
   "overall.pageTitle": "Page {p}",
