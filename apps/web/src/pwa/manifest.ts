@@ -25,6 +25,8 @@ export interface ReleaseManifest {
   commit?: string;
   minShell: number;
   notes: ReleaseNote[];
+  /** npm packages this release ships, "name@version" (absent before web 0.14.0). */
+  packages?: string[];
   files: ReleaseFile[];
 }
 

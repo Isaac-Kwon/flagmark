@@ -36,6 +36,15 @@
 .upd-notes { margin: 0; padding-left: 18px; max-height: 30vh; overflow: auto; font-size: var(--fs-md); }
 .upd-notes li { margin-bottom: 6px; }
 .upd-note-text { white-space: pre-line; }
+/* npm package changes of the update. */
+.upd-pkgs-msg { margin: 0 0 var(--space-1); }
+.upd-pkgs-list { list-style: none; margin: 0; padding: 0; max-height: 24vh; overflow: auto; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.upd-pkgs-list li { display: flex; align-items: baseline; gap: var(--space-2); padding: 2px 0; }
+.upd-pkg-kind { flex: none; min-width: 5.5em; padding: 0 6px; border-radius: var(--radius-full); background: var(--surface-3); color: var(--text-muted); font-size: var(--fs-xs); text-align: center; }
+.upd-pkgs-list li[data-kind="added"] .upd-pkg-kind { color: var(--warn-text); font-weight: var(--fw-medium); }
+.upd-pkgs-list li[data-kind="changed"] .upd-pkg-kind { color: var(--accent-text); }
+.upd-pkg-name { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.upd-pkg-ver { margin-left: auto; color: var(--text-muted); white-space: nowrap; }
 /* Footer: last check (left), [Check for updates] and Close / Later (right). */
 .upd-foot { flex-wrap: wrap; align-items: center; }
 .upd-last { margin-right: auto; font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.4; }

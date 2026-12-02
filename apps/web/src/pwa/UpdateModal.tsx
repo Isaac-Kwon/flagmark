@@ -1,12 +1,14 @@
 // Update modal (§12.3 steps 3-5, §12.4): one card per layer (web; web + shell in Electron). Each card always shows
 // a table — current / latest version, status, current size, size after the update, download size, progress — plus
-// the release notes of skipped versions and the layer's action. The footer has [Check for updates], the time of
-// the last check and Close / Later.
+// the release notes of skipped versions, the npm package changes (so users can review new or updated
+// dependencies before installing) and the layer's action. The footer has [Check for updates], the time of the
+// last check and Close / Later.
 import { useEffect, useState } from "preact/hooks";
 import { lang, t } from "../app/i18n";
 import { Icon } from "../app/Icon";
 import { Modal } from "../notes/dialog";
 import { formatBytes, formatReleased, noteText } from "./manifest";
+import type { PackageChange, PackageDiff } from "./packages";
 import type { UpdateLayer, UpdateProvider } from "./provider";
 
 function Size(props: { bytes: number | null | undefined; testid: string }) {
@@ -69,6 +71,51 @@ function progressText(layer: UpdateLayer): string {
   if (layer.phase === "uptodate") return t("update.progressNone", "Nothing to download");
   if (layer.next && layer.sizes) return t("update.progressWaiting", "Not started ({size} to download)", { size: formatBytes(layer.sizes.download) });
   return "—";
+}
+
+function changeKind(c: PackageChange): "added" | "removed" | "changed" {
+  return c.from.length === 0 ? "added" : c.to.length === 0 ? "removed" : "changed";
+}
+
+/** npm packages added, removed or re-versioned by this update (transitive dependencies included). */
+function PackageChanges({ diff }: { diff: PackageDiff | null }) {
+  const count = (k: ReturnType<typeof changeKind>) => (diff ?? []).filter((c) => changeKind(c) === k).length;
+  return (
+    <div class="upd-notes-box upd-pkgs" data-testid="update-packages" data-count={diff ? diff.length : ""}>
+      <h4 class="upd-notes-title">{t("update.packagesTitle", "Package changes")}</h4>
+      {diff == null ? (
+        <p class="upd-sub upd-pkgs-msg">{t("update.packagesUnknown", "The package list of this update is not available.")}</p>
+      ) : diff.length === 0 ? (
+        <p class="upd-sub upd-pkgs-msg">{t("update.packagesNone", "No npm packages are added, removed or changed.")}</p>
+      ) : (
+        <>
+          <p class="upd-sub upd-pkgs-msg">
+            {t("update.packagesSummary", "{added} added · {changed} updated · {removed} removed (npm, including dependencies)", {
+              added: count("added"),
+              changed: count("changed"),
+              removed: count("removed"),
+            })}
+          </p>
+          <ul class="upd-pkgs-list">
+            {diff.map((c) => {
+              const kind = changeKind(c);
+              return (
+                <li key={c.name} data-kind={kind}>
+                  <span class="upd-pkg-kind">
+                    {kind === "added" ? t("update.pkgAdded", "Added") : kind === "removed" ? t("update.pkgRemoved", "Removed") : t("update.pkgUpdated", "Updated")}
+                  </span>
+                  <code class="upd-pkg-name">{c.name}</code>
+                  <span class="upd-pkg-ver">
+                    {kind === "added" ? c.to.join(", ") : kind === "removed" ? c.from.join(", ") : `${c.from.join(", ")} → ${c.to.join(", ")}`}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </div>
+  );
 }
 
 function LayerRow({ layer, provider, multi }: { layer: UpdateLayer; provider: UpdateProvider; multi: boolean }) {
@@ -178,6 +225,7 @@ function LayerRow({ layer, provider, multi }: { layer: UpdateLayer; provider: Up
           </ul>
         </div>
       )}
+      {next && !layer.readyElsewhere && <PackageChanges diff={layer.packages} />}
       {layer.error && (
         <p class="upd-error" role="alert" data-testid="update-error">
           {layer.error}

@@ -34,7 +34,15 @@ class UpdateError extends Error {
 const idOf = (m: { version: string; build: string }) => `${m.version}+${m.build}`;
 
 function info(m: ParsedManifest): WebReleaseInfo {
-  return { id: idOf(m), version: m.version, build: m.build, released: m.released, minShell: m.minShell, notes: m.notes };
+  return {
+    id: idOf(m),
+    version: m.version,
+    build: m.build,
+    released: m.released,
+    minShell: m.minShell,
+    notes: m.notes,
+    ...(m.packages ? { packages: m.packages } : {}),
+  };
 }
 
 /** Unique-by-hash files of `m`. */

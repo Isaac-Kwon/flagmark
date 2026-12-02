@@ -17,6 +17,8 @@ import {
   type ReleaseRef,
   type VersionRecord,
 } from "./manifest";
+import { diffPackages, parsePackageList } from "./packages";
+import { RUNNING_PACKAGES } from "./runningPackages";
 import type { UpdateLayer, UpdateProvider } from "./provider";
 import { announceSwitched, prepareSession, reloadSessionPeers } from "./reloadSync";
 
@@ -102,6 +104,7 @@ export class PwaUpdateProvider implements UpdateProvider {
       nextDetail: null,
       phase: "idle",
       notes: [],
+      packages: null,
       sizes: null,
       progress: null,
       error: null,
@@ -157,6 +160,7 @@ export class PwaUpdateProvider implements UpdateProvider {
         error: null,
         progress: null,
         notes: notesBetween(m.notes ?? [], running.version, m.version),
+        packages: diffPackages(RUNNING_PACKAGES, parsePackageList(m.packages)),
       });
     } catch (err) {
       if (opts.manual) this.patch({ phase: "error", error: t("update.checkFailed", "Could not check for updates: {msg}", { msg: String((err as Error)?.message ?? err) }) });

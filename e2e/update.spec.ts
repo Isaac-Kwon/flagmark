@@ -74,6 +74,11 @@ async function fakeRelease(
       ...(opts.base ? [] : [{ version: "8.5.0", en: "Skipped release notes", ko: "건너뛴 릴리스 노트" }]),
       ...current.notes,
     ],
+    // Package changes shown in the modal: preact re-versioned, one package added.
+    packages: [
+      ...((current.packages as string[] | undefined) ?? []).map((p) => (p.startsWith("preact@") ? "preact@99.0.0" : p)),
+      "zz-new-package@1.0.0",
+    ].sort(),
     files,
   };
   return {
@@ -284,6 +289,11 @@ test.describe("PWA update (C2)", () => {
     // Notes of every skipped version, in the UI language (en here).
     await expect(modal.getByTestId("update-notes")).toContainText("Release 9.0.0 notes");
     await expect(modal.getByTestId("update-notes")).toContainText("Skipped release notes");
+    // npm packages added / re-versioned against the running build's compiled-in list.
+    const pkgs = modal.getByTestId("update-packages");
+    await expect(pkgs).toHaveAttribute("data-count", "2");
+    await expect(pkgs.locator('li[data-kind="added"]')).toContainText("zz-new-package");
+    await expect(pkgs.locator('li[data-kind="changed"]')).toContainText(/preact\s*[\d.]+ → 99\.0\.0/);
     await expect(modal.getByTestId("upd-size-current")).toHaveAttribute("data-bytes", String(r.expected.current));
     await expect(modal.getByTestId("upd-size-after")).toHaveAttribute("data-bytes", String(r.expected.after));
     await expect(modal.getByTestId("upd-size-download")).toHaveAttribute("data-bytes", String(r.expected.download));

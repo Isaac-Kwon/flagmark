@@ -9,6 +9,7 @@ import { manifestPlugin } from "./build/manifest-plugin.ts";
 import { BUILD_PLACEHOLDER, COMMIT_PLACEHOLDER, RELEASED_PLACEHOLDER, releasePlugin } from "./build/release-plugin.ts";
 import { noticesPlugin } from "./build/notices-plugin.ts";
 import { CSP } from "./build/csp.ts";
+import { webPackages } from "../../scripts/package-inventory.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -17,6 +18,9 @@ const PDFJS_VERSION: string = JSON.parse(
 ).version;
 const APP_VERSION: string = JSON.parse(readFileSync(resolve(here, "package.json"), "utf8")).version;
 const BASE_PATH = process.env.BASE_PATH ?? "/pdf-reviewer/";
+// npm packages this release ships (transitive, from package-lock.json): compiled in for the running app and
+// written to release-manifest.json, so the update modal can list package changes between two releases.
+const APP_PACKAGES: string[] = webPackages();
 
 // Spec §7.2. Injected as <meta> only in production builds (dev server needs ws: for HMR). The string lives in
 // build/csp.ts so the Electron shell sends the identical policy as a response header (§12.4).
@@ -86,10 +90,11 @@ export default defineConfig({
     manifestPlugin(BASE_PATH),
     preact(),
     hashProbe(),
-    releasePlugin({ version: APP_VERSION, notesFile: resolve(here, "release-notes.json") }),
+    releasePlugin({ version: APP_VERSION, notesFile: resolve(here, "release-notes.json"), packages: APP_PACKAGES }),
   ],
   define: {
     __PDFJS_VERSION__: JSON.stringify(PDFJS_VERSION),
+    __APP_PACKAGES__: JSON.stringify(APP_PACKAGES),
   },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },

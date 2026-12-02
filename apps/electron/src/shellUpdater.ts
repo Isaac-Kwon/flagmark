@@ -5,11 +5,12 @@
 //
 // electron-updater is loaded lazily: an unpackaged run (or a build without the module) reports "unavailable"
 // instead of failing to start. GitHub Releases of this repository hold only shell releases (`v*` tags, §12.6).
-import { app, shell } from "electron";
+import { app, net, shell } from "electron";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { compareVersions } from "../../web/src/pwa/manifest";
-import { GITHUB_OWNER, GITHUB_REPO, RELEASES_URL, macSigned } from "./config";
+import { parsePackageList } from "../../web/src/pwa/packages";
+import { GITHUB_OWNER, GITHUB_REPO, RELEASES_URL, macSigned, shellPackageList } from "./config";
 import type { ActionResult, ShellProgress, ShellUpdateCheck } from "./shellApi";
 
 /** The parts of electron-updater's AppUpdater used here. */
@@ -57,11 +58,32 @@ function canSelfUpdate(): boolean {
   return nsisInstalled(); // unsigned NSIS installers still update (SmartScreen may warn)
 }
 
+/** Name of the Release asset with the shell's package list (written by scripts/build.mjs, uploaded by release-shell.yml). */
+export const SHELL_PACKAGES_ASSET = "shell-packages.json";
+
+/**
+ * Package list of shell release `version` (GitHub Release asset), or null when it is missing or invalid.
+ * Display only: it comes from the same Release as the installer electron-updater verifies and installs.
+ */
+async function fetchShellPackages(version: string): Promise<string[] | null> {
+  try {
+    const url = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/v${version}/${SHELL_PACKAGES_ASSET}`;
+    const res = await net.fetch(url, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) return null;
+    const text = await res.text();
+    return text.length > 512 * 1024 ? null : parsePackageList(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
 export class ShellUpdater {
   private mod: UpdaterModule | null | undefined;
   private available: { version: string; size: number | null } | null = null;
   private downloaded: string | null = null;
   private token: { cancel(): void } | null = null;
+  /** Package lists fetched per shell version (a Release asset does not change once published). */
+  private packages = new Map<string, string[]>();
 
   constructor(private readonly onEvent: (e: { kind: "progress"; progress: ShellProgress } | { kind: "downloaded"; version: string }) => void) {}
 
@@ -103,7 +125,19 @@ export class ShellUpdater {
       }
       const size = r.updateInfo.files?.[0]?.size ?? null;
       this.available = { version: v, size };
-      return { status: "available", version: v, size, autoUpdate: canSelfUpdate(), downloaded: this.downloaded === v };
+      let next = this.packages.get(v) ?? null;
+      if (!next) {
+        next = await fetchShellPackages(v);
+        if (next) this.packages.set(v, next);
+      }
+      return {
+        status: "available",
+        version: v,
+        size,
+        autoUpdate: canSelfUpdate(),
+        downloaded: this.downloaded === v,
+        packages: { current: shellPackageList(), next },
+      };
     } catch (err) {
       return { status: "error", detail: String((err as Error)?.message ?? err) };
     }

@@ -2,6 +2,7 @@
 import { app } from "electron";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parsePackageList } from "../../web/src/pwa/packages";
 import { DEFAULT_WEB_UPDATE_URL } from "./constants";
 import { WEB_SIGNING_KEYS, type WebSigningKey } from "./keys";
 
@@ -12,6 +13,8 @@ interface BuildInfo {
   webUpdateUrl?: string;
   /** macOS build was signed + notarized (electron-updater cannot update an unsigned mac app). */
   macSigned?: boolean;
+  /** npm packages this shell ships, "name@version" (scripts/package-inventory.mjs shellPackages()). */
+  packages?: string[];
 }
 
 let buildInfo: BuildInfo | null = null;
@@ -60,6 +63,9 @@ export function webSigningKeys(): readonly WebSigningKey[] {
 }
 
 export const macSigned = (): boolean => info().macSigned === true;
+
+/** npm packages of this shell build (update modal "Package changes"); null for builds without the list. */
+export const shellPackageList = (): string[] | null => parsePackageList(info().packages);
 
 /** Fallback watchdog for a downloaded web layer that never says "booted" (§12.3 step 6, §12.4). */
 export function bootTimeoutMs(): number {

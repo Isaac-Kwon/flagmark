@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.14.0",
+    "date": "2026-12-02",
+    "en": "The update window now lists the npm packages an update adds, updates or removes (including their dependencies), so you can review new third-party code before you install it. The desktop app shows the same list for its own update. You will see it from the update after this one: the window that shows an update is the one from the version you are running.",
+    "ko": "업데이트 창에 이번 업데이트로 추가·업데이트·삭제되는 npm 패키지(하위 의존성 포함) 목록이 나옵니다. 설치하기 전에 새로 들어오는 외부 코드를 확인할 수 있습니다. 데스크톱 앱 자체의 업데이트에도 같은 목록이 나옵니다. 업데이트 창은 지금 쓰는 버전의 것이 뜨므로, 이 목록은 다음 업데이트부터 보입니다."
+  },
+  {
     "version": "0.13.0",
     "date": "2026-12-02",
     "en": "New in Settings ▸ Appearance: Interface size enlarges the whole app (menus, toolbars, buttons and text) from 90% to 200%, while the PDF keeps its own zoom and stays sharp. Buttons and fields now grow with a larger font size, so text no longer touches their borders (also with high contrast), and the Theme choices no longer break in the middle of a word.",

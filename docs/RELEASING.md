@@ -14,7 +14,15 @@
    The build keeps the latest 10 entries. The update modal shows the notes of every version between the
    user's version and the new one, in Korean when the UI is Korean and in English otherwise (text only).
 2. **Build.** `npm run build` writes `apps/web/dist/` including `release-manifest.json`
-   (`app, channel, version, build, released, commit?, minShell, notes, files[{path, sha256, size, gz}]`).
+   (`app, channel, version, build, released, commit?, minShell, notes, packages, files[{path, sha256, size, gz}]`).
+   `packages` is the sorted list (`name@version`) of npm packages the release ships: apps/web `dependencies`
+   with their transitive dependencies, read from `package-lock.json` by `scripts/package-inventory.mjs`
+   (optional dependencies and build tools are left out). The same list is compiled into the app
+   (`__APP_PACKAGES__`), so the update modal shows **Package changes** (added / updated / removed) between the
+   running release and the new one before the user installs it. The desktop shell does the same for its own
+   packages (Electron + what `apps/electron/scripts/build.mjs` bundles): its list is in `build-info.json`, and
+   `release-shell.yml` uploads `shell-packages.json` as a Release asset that older shells read when they check.
+   Print a list by hand with `node scripts/package-inventory.mjs [web|shell]`.
    `build` is a content hash of all files except `index.html`; it is also stamped into
    `<meta name="app-build">`. `released` = `RELEASE_DATE` env, else the note's `date`, else today (UTC).
    `build` is not a git commit: identical output from two commits has the same `build` (no update shown).
@@ -125,7 +133,13 @@ rules `web-v*` and `sty-v*` (otherwise tag-triggered deploys are rejected; the `
    빌드는 최근 10개만 남긴다. 업데이트 모달은 사용자 버전과 새 버전 사이의 모든 노트를 보여 준다(UI가
    한국어면 한국어, 아니면 영어, 텍스트만).
 2. **빌드.** `npm run build`가 `apps/web/dist/`와 `release-manifest.json`
-   (`app, channel, version, build, released, commit?, minShell, notes, files[{path, sha256, size, gz}]`)을 만든다.
+   (`app, channel, version, build, released, commit?, minShell, notes, packages, files[{path, sha256, size, gz}]`)을 만든다.
+   `packages`는 릴리스에 실제로 들어가는 npm 패키지 목록(`name@version`, 정렬)이다. apps/web `dependencies`와
+   그 하위 의존성을 `scripts/package-inventory.mjs`가 `package-lock.json`에서 읽는다(optional 의존성과 빌드 도구 제외).
+   같은 목록이 앱에도 컴파일되어(`__APP_PACKAGES__`) 업데이트 창이 설치 전에 지금 버전과 새 버전 사이의
+   **패키지 변경**(추가/업데이트/삭제)을 보여 준다. 데스크톱 셸도 자기 패키지(Electron + `apps/electron/scripts/build.mjs`가
+   번들하는 것)에 대해 똑같이 한다. 목록은 `build-info.json`에 들어가고, `release-shell.yml`이 `shell-packages.json`을
+   Release 에셋으로 올려 이전 셸이 확인할 때 읽는다. 직접 보려면 `node scripts/package-inventory.mjs [web|shell]`.
    `build`는 `index.html`을 뺀 모든 파일의 내용 해시이고 `<meta name="app-build">`에도 들어간다.
    `build`는 git 커밋 해시가 아니다(두 커밋의 결과물이 같으면 `build`도 같고 업데이트로 뜨지 않는다).
    `commit`(선택)은 빌드한 git SHA(Actions는 `GITHUB_SHA`, 그 외 `git rev-parse HEAD`)로

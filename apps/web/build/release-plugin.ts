@@ -35,6 +35,8 @@ export interface ReleaseManifest {
   /** Lowest Electron shell API that can run this web layer (§12.4). */
   minShell: number;
   notes: ReleaseNote[];
+  /** npm packages this release ships, "name@version", sorted (scripts/package-inventory.mjs). */
+  packages?: string[];
   files: ReleaseFile[];
 }
 
@@ -117,7 +119,7 @@ export function signManifest(bytes: Buffer, key: string): string {
  * index.html and sw.js), stamps the build id into index.html and writes release-manifest.json
  * (+ release-manifest.json.sig when WEB_SIGNING_KEY is set). Spec §12.3.
  */
-export function releasePlugin(opts: { version: string; notesFile: string }): Plugin {
+export function releasePlugin(opts: { version: string; notesFile: string; packages?: string[] }): Plugin {
   let outDir = "";
   return {
     name: "pdf-reviewer:release-manifest",
@@ -161,6 +163,7 @@ export function releasePlugin(opts: { version: string; notesFile: string }): Plu
           ...(commit ? { commit } : {}),
           minShell: MIN_SHELL,
           notes,
+          ...(opts.packages ? { packages: opts.packages } : {}),
           files,
         };
         const bytes = Buffer.from(JSON.stringify(manifest, null, 1) + "\n");

@@ -1,6 +1,7 @@
 // Validation and signature verification of release-manifest.json (spec §12.3, §12.4). Pure Node code (no
 // Electron imports) so it is unit-tested directly (apps/electron/test).
 import { createPublicKey, verify } from "node:crypto";
+import { parsePackageList } from "../../web/src/pwa/packages";
 
 export interface FileEntry {
   sha256: string;
@@ -20,6 +21,8 @@ export interface ParsedManifest {
   released: string;
   minShell: number;
   notes: { version: string; date?: string; en: string; ko: string }[];
+  /** npm packages the release ships ("name@version"); absent in older or malformed manifests (display only). */
+  packages?: string[];
   files: ManifestFile[];
 }
 
@@ -64,6 +67,7 @@ export function parseReleaseManifest(bytes: Uint8Array): ParseResult {
     if (!Number.isSafeInteger(f.gz) || f.gz < 0) f.gz = f.size;
   }
   if (!seen.has("index.html")) return { ok: false, detail: "index.html missing" };
+  const packages = parsePackageList(m.packages);
   const notes = Array.isArray(m.notes)
     ? m.notes.filter((n) => n && typeof n.version === "string" && typeof n.en === "string" && typeof n.ko === "string")
     : [];
@@ -77,6 +81,7 @@ export function parseReleaseManifest(bytes: Uint8Array): ParseResult {
       released: m.released,
       minShell: m.minShell,
       notes: notes.map((n) => ({ version: n.version, ...(typeof n.date === "string" ? { date: n.date } : {}), en: n.en, ko: n.ko })),
+      ...(packages ? { packages } : {}),
       files: m.files.map((f) => ({ path: f.path, sha256: f.sha256, size: f.size, gz: f.gz })),
     },
   };

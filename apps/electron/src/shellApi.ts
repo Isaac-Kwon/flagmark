@@ -23,6 +23,8 @@ export interface WebReleaseInfo {
   released: string;
   minShell: number;
   notes: ShellReleaseNote[];
+  /** npm packages the release ships, "name@version" (from the signed manifest; absent before web 0.14.0). */
+  packages?: string[];
 }
 
 export type WebErrorCode =
@@ -86,6 +88,11 @@ export type ShellUpdateCheck =
       /** False: the platform cannot self-update (unsigned macOS, deb/rpm): offer the download page. */
       autoUpdate: boolean;
       downloaded: boolean;
+      /**
+       * npm packages of this shell and of the new one ("name@version"): `current` from build-info.json, `next`
+       * from the Release asset shell-packages.json. Null when unknown. Absent from shells before 0.3.0.
+       */
+      packages?: { current: string[] | null; next: string[] | null };
     }
   | { status: "error"; detail: string };
 

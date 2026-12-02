@@ -115,6 +115,7 @@ describe("provider summary", () => {
     next: "1.1.0",
     phase: "available",
     notes: [],
+    packages: null,
     sizes: null,
     progress: null,
     error: null,

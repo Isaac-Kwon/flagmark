@@ -4,6 +4,7 @@
 import type { ReadonlySignal } from "@preact/signals";
 import type { DownloadProgress } from "./download";
 import type { ReleaseNote, UpdateSizes } from "./manifest";
+import type { PackageDiff } from "./packages";
 
 export type UpdatePhase =
   /** Nothing known yet (no check finished). */
@@ -29,6 +30,11 @@ export interface UpdateLayer {
   phase: UpdatePhase;
   /** Release notes of every skipped version, newest first. */
   notes: ReleaseNote[];
+  /**
+   * npm package changes from the running release to `next` (empty: none). Null when either side's list is
+   * unknown (a release built before package lists existed, or the shell's list could not be fetched).
+   */
+  packages: PackageDiff | null;
   /** Null while unknown (computed when the modal opens). */
   sizes: UpdateSizes | null;
   progress: DownloadProgress | null;

@@ -7,7 +7,9 @@ import { actions } from "../app/actions";
 import { t } from "../app/i18n";
 import { showStatus } from "../app/state";
 import { compareVersions, isUpdate, notesBetween, releaseDetail, releaseId, releaseLabel, type ReleaseRef } from "../pwa/manifest";
+import { diffPackages, parsePackageList } from "../pwa/packages";
 import type { UpdateLayer, UpdateProvider } from "../pwa/provider";
+import { RUNNING_PACKAGES } from "../pwa/runningPackages";
 import { runningRelease } from "../pwa/pwaProvider";
 import { announceSwitched, prepareSession, reloadSessionPeers } from "../pwa/reloadSync";
 import type { PdfReviewerShell } from "./electron";
@@ -62,6 +64,7 @@ export class ElectronUpdateProvider implements UpdateProvider {
       nextDetail: null,
       phase: "idle",
       notes: [],
+      packages: null,
       sizes: null,
       progress: null,
       error: null,
@@ -123,6 +126,7 @@ export class ElectronUpdateProvider implements UpdateProvider {
         next: releaseLabel(latest, running),
         nextDetail: releaseDetail(latest),
         notes: notesBetween(latest.notes, running.version, latest.version),
+        packages: diffPackages(RUNNING_PACKAGES, parsePackageList(latest.packages)),
         progress: null,
         readyElsewhere,
         ...(r.needsShell
@@ -137,7 +141,7 @@ export class ElectronUpdateProvider implements UpdateProvider {
     if (r.active.id !== releaseId(running) && compareVersions(r.active.version, running.version) >= 0) {
       // Another window already switched to a newer layer: only this window's reload is missing.
       this.nextWebId = r.active.id;
-      this.patch("web", { next: r.active.version, nextDetail: r.active.version, phase: "ready", readyElsewhere: true, error: null, notes: [], progress: null });
+      this.patch("web", { next: r.active.version, nextDetail: r.active.version, phase: "ready", readyElsewhere: true, error: null, notes: [], packages: null, progress: null });
       return;
     }
     this.nextWebId = null;
@@ -163,6 +167,7 @@ export class ElectronUpdateProvider implements UpdateProvider {
         // Without self-update there is nothing to download here: the only action opens the download page.
         phase: !r.autoUpdate || r.downloaded ? "ready" : "available",
         sizes: size != null ? { current: null, after: size, download: size, downloadGz: size, downloadFiles: 1 } : null,
+        packages: diffPackages(parsePackageList(r.packages?.current), parsePackageList(r.packages?.next)),
         error: null,
         progress: null,
       });

@@ -1,7 +1,10 @@
 // Builds the Electron shell into apps/electron/dist:
 //   dist/main.js, dist/preload.js   bundled with rolldown (CommonJS; electron stays external)
 //   dist/web/                       the embedded web layer: apps/web/dist files listed in release-manifest.json
-//   dist/build-info.json            build settings read by the main process (WEB_UPDATE_URL, mac signing)
+//   dist/build-info.json            build settings read by the main process (WEB_UPDATE_URL, mac signing,
+//                                   the shell's npm package list)
+//   dist/shell-packages.json        the same package list, uploaded as a Release asset (release-shell.yml) so
+//                                   older shells can show the package changes before updating
 //
 // Run `npm run build` (web, BASE_PATH=/pdf-reviewer/) first. Usage: node apps/electron/scripts/build.mjs
 import { createHash } from "node:crypto";
@@ -9,6 +12,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { shellPackages } from "../../../scripts/package-inventory.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -69,9 +73,13 @@ for (const [name, input] of [
 }
 
 // 3. Build settings ----------------------------------------------------------------------------------------
+// npm packages the shell ships: the Electron runtime and what rolldown bundled from node_modules.
+const packages = shellPackages({ withUpdater: hasUpdater });
 const info = {
   webUpdateUrl: process.env.WEB_UPDATE_URL || undefined,
   macSigned: process.env.PDF_REVIEWER_MAC_SIGNED === "1",
+  packages,
 };
 writeFileSync(join(out, "build-info.json"), JSON.stringify(info, null, 1) + "\n");
+writeFileSync(join(out, "shell-packages.json"), JSON.stringify(packages, null, 1) + "\n");
 console.log("electron build: dist/main.js, dist/preload.js written");

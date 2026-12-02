@@ -87,6 +87,11 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           # electron-builder must not publish from here (the release job does).
           GH_TOKEN: ""
+      # The shell's npm package list (identical on every OS): a Release asset that older shells read to show
+      # "Package changes" in the update modal before updating.
+      - name: Package list asset
+        shell: bash
+        run: cp apps/electron/dist/shell-packages.json apps/electron/release/shell-packages.json
       - uses: actions/upload-artifact@v4
         with:
           name: shell-${{ runner.os }}
@@ -99,6 +104,7 @@ jobs:
             apps/electron/release/*.AppImage
             apps/electron/release/*.blockmap
             apps/electron/release/latest*.yml
+            apps/electron/release/shell-packages.json
 
   release:
     needs: build
