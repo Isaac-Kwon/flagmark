@@ -19,6 +19,8 @@ import { isStateOwner } from "../session/role";
 import { openInNewWindow } from "../session/newWindow";
 import { classifyFiles, isPdfFile } from "./dropFiles";
 import { electronShell } from "../platform/electron";
+import { logEvent } from "../debug/log";
+import { recordUsage } from "../debug/usage";
 
 let opening = false;
 let heldSha: string | null = null;
@@ -100,6 +102,9 @@ export async function installDocument(
     doc.value = { sessionId: d.sessionId ?? crypto.randomUUID(), fileName, sha256, blob, numPages: 0 };
     patch?.();
   });
+  // Debug log / usage counter: size and state only, never the file name or hash.
+  recordUsage("doc.open");
+  logEvent("info", "app", `document opened (${blob.size} bytes, ${notes.peek().size} noted pages${writable ? "" : ", read-only"})`);
   if (!settings.peek().onboardingDone) updateSettings({ onboardingDone: true });
   // "Keep a copy" (7.1): store the bytes on this device so the recent list can reopen it without the file.
   if (settings.peek().pdfStorage === "copy" && writable) {

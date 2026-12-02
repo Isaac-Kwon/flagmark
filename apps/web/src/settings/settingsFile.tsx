@@ -6,66 +6,11 @@ import { useState } from "preact/hooks";
 import { showStatus } from "../app/state";
 import { LANGS, setLang, t, type Lang } from "../app/i18n";
 import { choiceDialog } from "../notes/dialog";
-import { isIOSLike } from "../notes/keys";
 import { chooseFiles } from "../storage/fileInput";
-import { electronShell } from "../platform/electron";
+import { saveTextFile } from "../storage/saveText";
 import { aiConfig, replaceAiConfig, shellAi } from "../ai/store";
 import { settings, updateSettings } from "./store";
 import { buildSettingsExport, hasApiKeys, parseSettingsFile, settingsExportFileName, settingsExportText } from "./backup";
-
-function isAbort(err: unknown): boolean {
-  return err instanceof DOMException && err.name === "AbortError";
-}
-
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-/** Save `text` as `name`. False = the user cancelled. Throws when writing the chosen file fails. */
-async function saveJson(name: string, text: string): Promise<boolean> {
-  // Desktop app: a download opens the native Save dialog. (The page's save picker cannot write there, and falling
-  // back to a download after it would show a second dialog.)
-  if (electronShell) {
-    download(name, text);
-    return true;
-  }
-  const w = window as any;
-  if (typeof w.showSaveFilePicker === "function") {
-    let handle: any;
-    try {
-      handle = await w.showSaveFilePicker({ suggestedName: name, types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
-    } catch (err) {
-      if (isAbort(err)) return false;
-      // The picker did not open (e.g. no user activation): download instead.
-      download(name, text);
-      return true;
-    }
-    const writable = await handle.createWritable();
-    await writable.write(text);
-    await writable.close();
-    return true;
-  }
-  if (isIOSLike() && typeof navigator.canShare === "function") {
-    const file = new File([text], name, { type: "application/json" });
-    if (navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-        return true;
-      } catch (err) {
-        if (isAbort(err)) return false;
-      }
-    }
-  }
-  download(name, text);
-  return true;
-}
 
 /** Export every setting as JSON; API keys only with `includeKeys`. */
 export async function exportSettings(includeKeys: boolean): Promise<void> {
@@ -73,7 +18,7 @@ export async function exportSettings(includeKeys: boolean): Promise<void> {
   const name = settingsExportFileName(now);
   const text = settingsExportText(buildSettingsExport({ settings: settings.peek(), ai: aiConfig.peek(), includeKeys, now }));
   try {
-    if (!(await saveJson(name, text))) return;
+    if (!(await saveTextFile(name, text, "application/json", ".json", "JSON"))) return;
   } catch (err) {
     showStatus(t("export.saveFailed", "Could not save the file: {msg}", { msg: String(err) }), "error");
     return;

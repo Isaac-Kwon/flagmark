@@ -13,6 +13,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { APP_HOST, APP_SCHEME, APP_URL, BASE_PATH, SHELL_API, bootTimeoutMs, devMode, embeddedWebDir, webSigningKeys, webUpdateUrl } from "./config";
 import { abortAllFor, abortRequest, keyedProviders, removeProvider, request as aiRequest, saveProvider } from "./aiBridge";
 import { LatexMemory, detectMain, loadProject, readCommentsFile, writeCommentsFile, writeEdits, type LoadedProject, type MainCandidate } from "./latexProject";
+import { installShellLogCapture, shellLogEntries } from "./debugLog";
 import { installProtocolHandler, registerAppScheme } from "./protocol";
 import { IPC, type BootReply, type LatexFindResult, type LatexWriteEdit, type LaunchFile, type ShellEvent } from "./shellApi";
 import { ShellUpdater } from "./shellUpdater";
@@ -27,6 +28,11 @@ const MAX_LAUNCH_FILE = 1024 * 1024 * 1024; // 1 GiB
 
 // Tests and local runs may isolate their profile (never in a packaged app).
 if (devMode() && process.env.PDF_REVIEWER_USER_DATA) app.setPath("userData", resolve(process.env.PDF_REVIEWER_USER_DATA));
+
+// Debug log (console mirror + <userData>/logs/shell.log); installed after userData is final.
+void installShellLogCapture(join(app.getPath("userData"), "logs")).then(() =>
+  console.info(`pdf-reviewer shell ${app.getVersion()} (api ${SHELL_API}) start: electron ${process.versions.electron}, chrome ${process.versions.chrome}, node ${process.versions.node}, ${process.platform}/${process.arch}${app.isPackaged ? "" : ", unpackaged"}`),
+);
 
 registerAppScheme();
 app.enableSandbox();
@@ -302,6 +308,11 @@ function wireWebContents(wc: WebContents): void {
   wc.on("did-start-navigation", (d) => {
     if (d.isMainFrame && !d.isSameDocument && isAppUrl(d.url)) armBootWatchdog(wc, store.current.id);
   });
+  wc.on("render-process-gone", (_e, d) => console.error(`pdf-reviewer: render process gone (wc ${wc.id}): ${d.reason}, exit code ${d.exitCode}`));
+  wc.on("did-fail-load", (_e, code, desc, url, isMainFrame) => {
+    if (code !== -3) console.error(`pdf-reviewer: load failed (wc ${wc.id}${isMainFrame ? ", main frame" : ""}): ${desc} (${code}) ${url.split("?")[0]}`); // -3: aborted by a newer navigation
+  });
+  wc.on("preload-error", (_e, path, err) => console.error(`pdf-reviewer: preload error in ${path}: ${err?.message ?? err}`));
   wc.on("destroyed", () => {
     const b = boots.get(wc.id);
     if (b?.timer) clearTimeout(b.timer);
@@ -400,6 +411,9 @@ function installIpc(): void {
   });
 
   // AI provider bridge (docs/LLM.md A.2-A.3)
+  // Debug log of this process (read by the web app's Debug information dialog)
+  handle(IPC.debugShellLog, () => shellLogEntries());
+
   handle(IPC.aiSave, (_e, p) => saveProvider((p ?? {}) as Parameters<typeof saveProvider>[0]));
   handle(IPC.aiRemove, (_e, id) => removeProvider(id));
   handle(IPC.aiKeyed, () => keyedProviders());
@@ -437,6 +451,8 @@ app.on("open-file", (e, path) => {
   e.preventDefault();
   openPaths([path]);
 });
+
+app.on("child-process-gone", (_e, d) => console.error(`pdf-reviewer: child process gone: ${d.type}${d.name ? ` (${d.name})` : ""}, ${d.reason}, exit code ${d.exitCode}`));
 
 app.on("web-contents-created", (_e, wc) => wireWebContents(wc));
 

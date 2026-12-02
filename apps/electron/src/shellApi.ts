@@ -186,6 +186,14 @@ export type AiHttpEvent =
   | { type: "end" }
   | { type: "error"; message: string };
 
+/** One line of the main-process debug log. */
+export interface ShellLogEntry {
+  /** Epoch milliseconds. */
+  t: number;
+  level: "debug" | "info" | "warn" | "error";
+  msg: string;
+}
+
 export interface PdfReviewerShell {
   readonly platform: { readonly isElectron: true; readonly os: string };
   /** Shell (installer) version, e.g. "1.2.0". */
@@ -253,6 +261,8 @@ export interface PdfReviewerShell {
     request(req: AiHttpRequest, sink: (e: AiHttpEvent) => void): string;
     abort(requestId: string): void;
   };
+  /** Debug log of the main process (shellApi >= 4, absent in older shells). */
+  readonly debug?: { shellLog(): Promise<ShellLogEntry[]> };
 }
 
 /** IPC channel names (main <-> preload). */
@@ -284,4 +294,5 @@ export const IPC = {
   aiAbort: "pr:ai-abort",
   /** main -> preload: { id, event: AiHttpEvent } */
   aiEvent: "pr:ai-event",
+  debugShellLog: "pr:debug-shell-log",
 } as const;

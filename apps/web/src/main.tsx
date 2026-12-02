@@ -1,3 +1,6 @@
+// Debug log capture first, so errors thrown while the other modules load are recorded (Help ▸ Debug information).
+// (A side-effect import: imports are evaluated in order, while a call here would run after all of them.)
+import "./debug/install";
 // Design tokens and base component styles first (docs/DESIGN.md); feature stylesheets imported later refine them.
 import "./app/tokens.css";
 import "./app/ui.css";

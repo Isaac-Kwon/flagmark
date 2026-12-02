@@ -4,6 +4,7 @@
 // visible / label callbacks read signals, so a rendering component re-renders when any of them change.
 // DOM-free (unit tested in test/menu-registry.test.ts).
 import { signal } from "@preact/signals";
+import { recordUsage } from "../debug/usage";
 
 export interface Command {
   id: string;
@@ -95,6 +96,21 @@ function isSeparator(e: MenuEntry): boolean {
   return e === "-" || (typeof e === "object" && "separator" in e);
 }
 
+/** Same command whose `run` also counts one use (debug usage info; ids are normalized there). */
+function withUsage<C extends { id: string; run: () => unknown }>(c: C): C {
+  return {
+    ...c,
+    run: () => {
+      try {
+        recordUsage(c.id);
+      } catch {
+        /* usage counting must never block a command */
+      }
+      return c.run();
+    },
+  };
+}
+
 export function createMenuRegistry() {
   const commands = new Map<string, Command>();
   const menus = new Map<string, MenuDef>();
@@ -106,10 +122,11 @@ export function createMenuRegistry() {
   const bump = () => void revision.value++;
 
   function registerCommand(cmd: Command): () => void {
-    commands.set(cmd.id, cmd);
+    const wrapped = withUsage(cmd);
+    commands.set(cmd.id, wrapped);
     bump();
     return () => {
-      if (commands.get(cmd.id) === cmd) {
+      if (commands.get(cmd.id) === wrapped) {
         commands.delete(cmd.id);
         bump();
       }
@@ -193,7 +210,7 @@ export function createMenuRegistry() {
       const cmd = commands.get(e);
       return cmd ? itemFrom(cmd, cmd.id, undefined, mac) : null;
     }
-    if ("inline" in e) return itemFrom(e, e.id, undefined, mac);
+    if ("inline" in e) return itemFrom(withUsage(e), e.id, undefined, mac);
     if ("command" in e) {
       const cmd = commands.get(e.command);
       return cmd ? itemFrom(cmd, cmd.id, e.label, mac) : null;

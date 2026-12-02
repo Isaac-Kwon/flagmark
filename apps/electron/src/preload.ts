@@ -53,6 +53,9 @@ const api: PdfReviewerShell = {
     writeComments: (token, name, text, original) => ipcRenderer.invoke(IPC.latexWriteComments, String(token), String(name), String(text), original),
     readComments: (token, name) => ipcRenderer.invoke(IPC.latexReadComments, String(token), String(name)),
   },
+  debug: {
+    shellLog: () => ipcRenderer.invoke(IPC.debugShellLog),
+  },
   ai: {
     saveProvider: (p) => ipcRenderer.invoke(IPC.aiSave, { id: String(p?.id), baseUrl: String(p?.baseUrl), key: p?.key === undefined ? undefined : p.key === null ? null : String(p.key) }),
     removeProvider: (id) => ipcRenderer.invoke(IPC.aiRemove, String(id)),

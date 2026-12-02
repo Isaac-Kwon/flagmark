@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.20.0",
+    "date": "2026-12-02",
+    "en": "Help ▸ Debug information… shows usage info and logs you can copy or save when reporting a problem. Usage info (JSON) lists versions, browser and screen, settings, AI providers without their keys, and how often each menu command was used. The log keeps recent console messages, errors and app events on this device, across reloads and windows; the desktop app adds its own log. Neither contains PDFs, notes, file names or API keys, and nothing is sent anywhere.",
+    "ko": "도움말 ▸ 디버그 정보…에서 사용 정보와 로그를 보고, 문제를 신고할 때 복사하거나 파일로 저장할 수 있습니다. 사용 정보(JSON)에는 버전, 브라우저와 화면, 설정, 키를 뺀 AI 제공자, 메뉴 명령별 사용 횟수가 들어갑니다. 로그는 최근 콘솔 메시지, 오류, 앱 이벤트를 이 기기에 보관하며 새로 고침과 여러 창에 걸쳐 유지됩니다. 데스크톱 앱은 자체 로그도 함께 보여 줍니다. 둘 다 PDF, 메모, 파일 이름, API 키는 담지 않으며 어디로도 자동 전송되지 않습니다."
+  },
+  {
     "version": "0.19.0",
     "date": "2026-12-02",
     "en": "Notes can be split in two: an overall comment about the whole PDF on top, the current page's notes below. Turn it on with the new button in the Notes toolbar, View ▸ Overall comment pane or Settings ▸ Editor; drag the bar between them to resize. The overall comment goes at the top of the review (right under the title, before page 1) in Copy, Save and the full view, comes back on Import, and opens the email version after the greeting. Quotes still go to the page notes; Ctrl+Alt+↑ / ↓ move between the two.",
