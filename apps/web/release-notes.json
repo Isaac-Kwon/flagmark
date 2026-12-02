@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.18.0",
+    "date": "2026-12-02",
+    "en": "Settings ▸ Advanced can now import settings: pick an exported JSON file and, after a confirmation, every setting and the AI providers are replaced by the ones in the file. Providers without a key in the file keep the key they already have. Export changes too: when an AI provider has an API key, an \"Include API keys\" box above the Export button chooses whether the keys go in (off by default), instead of a separate dialog. The desktop app says up front that keys are not included, and it now shows a single Save dialog instead of two.",
+    "ko": "설정 ▸ 고급에서 설정을 가져올 수 있습니다. 내보낸 JSON 파일을 고르고 확인하면 모든 설정과 AI 제공자가 파일 내용으로 바뀝니다. 파일에 키가 없는 제공자는 이미 가진 키를 그대로 씁니다. 내보내기도 바뀌었습니다. API 키가 있는 AI 제공자가 있으면 별도 창 대신 내보내기 버튼 위의 ‘API 키 포함’ 체크박스로 키를 넣을지 고릅니다(기본은 넣지 않음). 데스크톱 앱에서는 키가 포함되지 않는다고 처음부터 안내하고, 저장 창이 두 번 뜨던 문제를 고쳤습니다."
+  },
+  {
     "version": "0.17.0",
     "date": "2026-12-02",
     "en": "Notes editing keys. Ctrl+1–9 (Cmd on a Mac) or Alt+1–9 insert your review tags in the order set in Settings ▸ Tags. Tab inserts 2 spaces, or indents a list item and every selected line; Shift+Tab outdents; Settings ▸ Editor switches to 4 spaces or back to moving the focus (Esc, then Tab, always leaves the editor). Lines that start with > or | are shown as a quote in Formatted mode and the full view, and the new Block quote button (Ctrl+Shift+.) adds or removes the >. Ctrl+Alt+← / → move between the PDF, the notes and the full view.",

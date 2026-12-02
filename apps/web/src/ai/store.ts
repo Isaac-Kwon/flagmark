@@ -186,6 +186,41 @@ export function setQuickAccess(changes: Partial<AiQuickAccess>): void {
   persist({ ...cfg, quickAccess: { ...cfg.quickAccess, ...changes } });
 }
 
+/**
+ * Replace the whole AI configuration (Settings ▸ Advanced ▸ Import settings). A provider without a key in `next`
+ * keeps the key it already has here (same id). Shell: keys go to the main process; providers not in `next` are
+ * removed there. Returns the names of providers the shell refused.
+ */
+export async function replaceAiConfig(next: AiConfig): Promise<string[]> {
+  const prev = aiConfig.peek();
+  const prevKeys = new Map(prev.providers.map((p) => [p.id, p.apiKey]));
+  const ids = new Set(next.providers.map((p) => p.id));
+  const failed: string[] = [];
+  const providers: AiProvider[] = [];
+  for (const src of next.providers) {
+    const p: AiProvider = { ...src, baseUrl: normalizeBaseUrl(src.baseUrl) };
+    const fileKey = p.apiKey.trim();
+    if (shellAi) {
+      try {
+        const r = await shellAi.saveProvider({ id: p.id, baseUrl: p.baseUrl, key: fileKey ? fileKey : undefined });
+        if (!r.ok) failed.push(p.name);
+      } catch {
+        failed.push(p.name);
+      }
+      p.apiKey = "";
+    } else {
+      p.apiKey = fileKey || (prevKeys.get(p.id) ?? "");
+    }
+    providers.push(p);
+  }
+  if (shellAi) {
+    for (const p of prev.providers) if (!ids.has(p.id)) await shellAi.removeProvider(p.id).catch(() => {});
+  }
+  persist({ ...next, providers, defaultId: next.defaultId !== null && ids.has(next.defaultId) ? next.defaultId : null });
+  if (shellAi) await refreshShellKeys();
+  return failed;
+}
+
 /** Every key this page knows (to redact them from error messages). */
 export function knownSecrets(): string[] {
   return aiConfig.peek().providers.map((p) => p.apiKey).filter(Boolean);

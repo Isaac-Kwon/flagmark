@@ -159,3 +159,11 @@
   .tag-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .tag-row__preview { grid-column: 1 / -1; }
 }
+
+/* Settings ▸ Advanced ▸ Export settings (settingsFile.tsx): "Include API keys" above the button. */
+.set-control--stack { flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+.set-check { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.set-check input { margin: 0; accent-color: var(--accent); }
+@media (max-width: 560px) {
+  .set-control--stack { align-items: flex-start; }
+}

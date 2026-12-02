@@ -1,7 +1,7 @@
-// Settings export (Settings ▸ Advanced ▸ Export settings): every setting as one JSON file. Pure (no DOM):
+// Settings export / import (Settings ▸ Advanced): every setting as one JSON file. Pure (no DOM):
 // unit tested in test/settings-backup.test.ts.
-import type { AiConfig } from "../ai/config";
-import type { Settings } from "./schema";
+import { parseAiConfig, type AiConfig } from "../ai/config";
+import { normalizeSettings, type Settings } from "./schema";
 
 /** `format` marker of an exported settings file. */
 export const SETTINGS_EXPORT_FORMAT = "pdf-reviewer-settings";
@@ -47,4 +47,33 @@ export function settingsExportText(exp: SettingsExport): string {
 export function settingsExportFileName(now: Date = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `pdf-reviewer-settings-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.json`;
+}
+
+export type ParsedSettingsFile =
+  | { ok: true; settings: Settings; ai: AiConfig; keysIncluded: boolean; exportedAt: string | null }
+  /** json = not JSON · format = not a PDF Reviewer settings file · newer = written by a newer version of the format. */
+  | { ok: false; reason: "json" | "format" | "newer" };
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === "object" && !Array.isArray(v);
+}
+
+/** Read an exported settings file. Invalid values fall back to the defaults, field by field. */
+export function parseSettingsFile(text: string): ParsedSettingsFile {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text.replace(/^﻿/, ""));
+  } catch {
+    return { ok: false, reason: "json" };
+  }
+  if (!isObject(raw) || raw.format !== SETTINGS_EXPORT_FORMAT || typeof raw.version !== "number") return { ok: false, reason: "format" };
+  if (raw.version > SETTINGS_EXPORT_VERSION) return { ok: false, reason: "newer" };
+  const ai = parseAiConfig(JSON.stringify(isObject(raw.ai) ? raw.ai : {}));
+  return {
+    ok: true,
+    settings: normalizeSettings(isObject(raw.settings) ? raw.settings : {}),
+    ai,
+    keysIncluded: hasApiKeys(ai),
+    exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : null,
+  };
 }

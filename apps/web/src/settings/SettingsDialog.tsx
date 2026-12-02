@@ -19,7 +19,7 @@ import { coarsePointer } from "../mobile/device";
 import { isPhone } from "../mobile/device";
 import { aiConfig, defaultProvider } from "../ai/store";
 import { openAiSettings } from "../ai/ui";
-import { exportSettings } from "./exportSettings";
+import { SettingsFileRows } from "./settingsFile";
 
 // Language names are shown in their own language and are never translated.
 export const LANG_NAMES: Record<Lang, string> = {
@@ -394,14 +394,7 @@ function SettingsBody(props: { close: () => void }) {
               {t("settings.showGuide", "Show the quick guide")}
             </button>
           </Row>
-          <Row
-            label={t("settings.export", "Export settings")}
-            hint={t("settings.exportHint", "Saves every setting, including AI providers and review tags, as a JSON file. If AI providers have API keys, you choose whether the keys go in.")}
-          >
-            <button type="button" class="btn" data-testid="set-export" onClick={() => void exportSettings()}>
-              {t("settings.exportButton", "Export as JSON…")}
-            </button>
-          </Row>
+          <SettingsFileRows />
         </Section>
       </div>
       <div class="dlg-actions">

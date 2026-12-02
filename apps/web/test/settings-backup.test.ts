@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyAiConfig, presetById, providerFromPreset, type AiConfig } from "../src/ai/config";
 import { DEFAULT_SETTINGS } from "../src/settings/schema";
-import { SETTINGS_EXPORT_FORMAT, buildSettingsExport, hasApiKeys, settingsExportFileName, settingsExportText } from "../src/settings/backup";
+import { SETTINGS_EXPORT_FORMAT, buildSettingsExport, hasApiKeys, parseSettingsFile, settingsExportFileName, settingsExportText } from "../src/settings/backup";
 
 function aiWithKeys(...keys: string[]): AiConfig {
   const cfg = emptyAiConfig();
@@ -56,5 +56,41 @@ describe("settings export", () => {
 
   it("names the file after the local date", () => {
     expect(settingsExportFileName(new Date(2026, 0, 5, 23, 59))).toBe("pdf-reviewer-settings-2026-01-05.json");
+  });
+});
+
+describe("settings import", () => {
+  it("reads back what export wrote", () => {
+    const settings = { ...DEFAULT_SETTINGS, reviewerName: "R", theme: "dark" as const, lang: "ko", tabIndent: 4 as const };
+    const ai = aiWithKeys("sk-ant-secret");
+    ai.explore = true;
+    const now = new Date(2026, 11, 2);
+    for (const includeKeys of [false, true]) {
+      const r = parseSettingsFile(settingsExportText(buildSettingsExport({ settings, ai, includeKeys, now })));
+      if (!r.ok) throw new Error(r.reason);
+      expect(r.settings).toEqual(settings);
+      expect(r.ai.explore).toBe(true);
+      expect(r.ai.defaultId).toBe("p0");
+      expect(r.keysIncluded).toBe(includeKeys);
+      expect(r.ai.providers[0].apiKey).toBe(includeKeys ? "sk-ant-secret" : "");
+      expect(r.exportedAt).toBe(now.toISOString());
+    }
+  });
+
+  it("tolerates a BOM and falls back to defaults for invalid fields", () => {
+    const text = "\uFEFF" + JSON.stringify({ format: SETTINGS_EXPORT_FORMAT, version: 1, settings: { fontScale: 99, theme: "dark", bogus: 1 } });
+    const r = parseSettingsFile(text);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.settings.fontScale).toBe(DEFAULT_SETTINGS.fontScale);
+    expect(r.settings.theme).toBe("dark");
+    expect(r.ai.providers).toEqual([]);
+    expect(r.keysIncluded).toBe(false);
+  });
+
+  it("rejects other files and newer formats", () => {
+    expect(parseSettingsFile("{nope")).toEqual({ ok: false, reason: "json" });
+    expect(parseSettingsFile("[]")).toEqual({ ok: false, reason: "format" });
+    expect(parseSettingsFile(JSON.stringify({ reviewerName: "x" }))).toEqual({ ok: false, reason: "format" });
+    expect(parseSettingsFile(JSON.stringify({ format: SETTINGS_EXPORT_FORMAT, version: 2 }))).toEqual({ ok: false, reason: "newer" });
   });
 });
