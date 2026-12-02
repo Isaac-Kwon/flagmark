@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.24.0",
+    "date": "2026-12-02",
+    "en": "Help ▸ Debug information has a Hide personal info button. It finds what error messages can carry (user names in folder paths, file names, e-mail and IP addresses, server names, web addresses, AI server error text, font names from PDF warnings) and lists each item with what replaces it. Copy, Save and the previews then use the hidden version. Uncheck an item or a whole group to keep it as is when it matters for the bug; the same value always gets the same placeholder (<user-1>, <file-1>.pdf), so it can still be followed through the log. Time zone, browser details and AI model names are listed but kept unless you check them.",
+    "ko": "도움말 ▸ 디버그 정보에 ‘개인 정보 가리기’ 버튼이 생겼습니다. 오류 메시지에 섞일 수 있는 정보(폴더 경로의 사용자 이름, 파일 이름, 이메일·IP 주소, 서버 이름, 웹 주소, AI 서버 오류 내용, PDF 경고의 글꼴 이름)를 찾아 무엇이 무엇으로 바뀌는지 목록으로 보여 주고, 복사·저장·미리보기에는 가린 내용이 들어갑니다. 버그를 고치는 데 필요한 항목은 항목별 또는 묶음별로 체크를 풀면 그대로 들어갑니다. 같은 값은 늘 같은 이름(<user-1>, <file-1>.pdf)으로 바뀌어 가린 채로도 로그를 따라갈 수 있습니다. 시간대, 브라우저 정보, AI 모델 이름은 목록에만 보이고, 체크해야 가려집니다."
+  },
+  {
     "version": "0.23.1",
     "date": "2026-12-02",
     "en": "Debug log fixes: page changes and PDF zoom were written about a hundred times each at the Verbose level; each change is now one entry. The level can no longer be changed while recording (stop recording first), so one recording has one level.",

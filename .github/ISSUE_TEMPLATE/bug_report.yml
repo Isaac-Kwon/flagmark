@@ -30,8 +30,8 @@ body:
     attributes:
       label: Environment / 환경
       description: |
-        Filled in automatically when you open this form from the app (Help ▸ Report a problem…). Otherwise paste **Help ▸ Debug information… ▸ Usage info ▸ Copy**, or pick the app type below and write the version (Help ▸ About PDF Reviewer).
-        앱에서 이 양식을 열면(도움말 ▸ 문제 신고…) 자동으로 채워집니다. 아니면 **도움말 ▸ 디버그 정보… ▸ 사용 정보 ▸ 복사** 한 내용을 붙여 넣거나, 아래에서 앱 종류를 고르고 버전(도움말 ▸ PDF Reviewer 정보)을 적어 주세요.
+        Filled in automatically when you open this form from the app (Help ▸ Report a problem…). Otherwise paste **Help ▸ Debug information… ▸ Usage info ▸ Copy** (after Hide personal info), or pick the app type below and write the version (Help ▸ About PDF Reviewer).
+        앱에서 이 양식을 열면(도움말 ▸ 문제 신고…) 자동으로 채워집니다. 아니면 **도움말 ▸ 디버그 정보… ▸ 사용 정보 ▸ 복사** 한 내용(개인 정보 가리기 후)을 붙여 넣거나, 아래에서 앱 종류를 고르고 버전(도움말 ▸ PDF Reviewer 정보)을 적어 주세요.
       render: json
   - type: dropdown
     id: variant
@@ -49,8 +49,8 @@ body:
     attributes:
       label: Debug log (optional) / 디버그 로그 (선택)
       description: |
-        Help ▸ Debug information… ▸ Start recording, reproduce the problem, then copy the log here. Check it for private content first.
-        도움말 ▸ 디버그 정보… ▸ 기록 시작 후 문제를 재현하고 로그를 복사해 붙여 넣으세요. 개인 내용이 없는지 먼저 확인해 주세요.
+        Help ▸ Debug information… ▸ Start recording, reproduce the problem, press **Hide personal info** (it lists what it hides; uncheck anything the bug needs), then copy the log here.
+        도움말 ▸ 디버그 정보… ▸ 기록 시작 후 문제를 재현하고, **개인 정보 가리기**를 누른 뒤(가린 항목이 목록으로 보이고, 버그에 필요한 항목은 체크를 풀면 됩니다) 로그를 복사해 붙여 넣으세요.
       render: text
   - type: textarea
     id: screenshots

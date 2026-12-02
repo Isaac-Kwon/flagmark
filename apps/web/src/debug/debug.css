@@ -4,3 +4,12 @@
 .debug-rec { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 8px); margin: var(--space-1, 4px) 0; }
 .debug-rec-status { flex: 1 1 100%; margin: 0; }
 .debug-rec-level { display: inline-flex; align-items: center; gap: var(--space-1, 4px); }
+.debug-scrub-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 8px); }
+.debug-scrub-top .dlg-note { flex: 1 1 14em; margin: 0; }
+.debug-scrub-list { max-height: 14em; overflow: auto; margin: var(--space-1, 4px) 0; padding: var(--space-1, 4px) var(--space-2, 8px); border: 1px solid var(--border, #8884); border-radius: var(--radius-sm, 4px); background: var(--surface-2, transparent); }
+.debug-scrub-group + .debug-scrub-group { margin-top: var(--space-2, 8px); }
+.debug-scrub-cat, .debug-scrub-item { display: flex; align-items: baseline; gap: var(--space-2, 8px); font-size: var(--fs-sm, 12px); }
+.debug-scrub-item { padding-left: var(--space-4, 16px); }
+.debug-scrub-item code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+.debug-scrub-ok { margin-right: auto; align-self: center; font-size: var(--fs-sm, 12px); color: var(--text-muted); }
+.debug-scrub-warn { margin-right: auto; align-self: center; font-size: var(--fs-sm, 12px); color: var(--warn-text, #a60); }
