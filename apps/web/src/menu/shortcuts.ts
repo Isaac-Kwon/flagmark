@@ -38,4 +38,7 @@ export const SHORTCUTS = {
   // Pane focus (app/paneFocus.ts).
   paneLeft: "Ctrl+Alt+←",
   paneRight: "Ctrl+Alt+→",
+  // Overall comment pane <-> page notes (notes/OverallPane.tsx), when the Notes pane is split.
+  paneUp: "Ctrl+Alt+↑",
+  paneDown: "Ctrl+Alt+↓",
 } as const;

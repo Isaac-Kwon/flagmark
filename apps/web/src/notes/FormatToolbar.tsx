@@ -8,7 +8,7 @@ import { IconButton } from "../app/IconButton";
 import type { IconName } from "../app/Icon";
 import { formatShortcut } from "../menu/registry";
 import { SHORTCUTS } from "../menu/shortcuts";
-import { getEditor } from "./controller";
+import { getTypingEditor } from "./controller";
 import type { NotesEditor } from "./editor";
 import { isMac } from "./keys";
 import { activeFormats, applyFormat, continueList, type FormatKind } from "./mdFormat";
@@ -42,7 +42,7 @@ const active = signal<ReadonlySet<FormatKind>>(new Set());
 
 /** Apply `kind` to the notes editor's selection (commits an IME composition first, §6). */
 export async function runFormat(kind: FormatKind): Promise<void> {
-  const ed = getEditor();
+  const ed = getTypingEditor();
   if (!ed || notesReadOnly.peek()) return;
   if (ed.isComposing()) await ed.commitComposition();
   const edit = applyFormat(ed.getValue(), ed.getSelection(), kind);
@@ -55,7 +55,7 @@ export async function runFormat(kind: FormatKind): Promise<void> {
 
 /** Insert "[label] " at the notes editor's cursor (toolbar tag button). */
 export async function insertTag(label: string): Promise<void> {
-  const ed = getEditor();
+  const ed = getTypingEditor();
   if (!ed || notesReadOnly.peek()) return;
   if (ed.isComposing()) await ed.commitComposition();
   const edit = insertTagEdit(ed.getValue(), ed.getSelection(), label);
@@ -65,7 +65,7 @@ export async function insertTag(label: string): Promise<void> {
 
 /** Enter on a list item: continue (or end) the list. True when handled (the caller swallows the key). */
 export function continueListInEditor(): boolean {
-  const ed = getEditor();
+  const ed = getTypingEditor();
   if (!ed || notesReadOnly.peek() || ed.isComposing()) return false;
   const edit = continueList(ed.getValue(), ed.getSelection());
   if (!edit) return false;

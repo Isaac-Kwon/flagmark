@@ -24,7 +24,8 @@ export interface QuotedComment {
 /** Every comment with a quote block, in page order. Comments whose quote and body are both empty are skipped. */
 export function collectQuotedComments(notes: ReadonlyMap<number, string>): QuotedComment[] {
   const out: QuotedComment[] = [];
-  const pages = [...notes.keys()].sort((a, b) => a - b);
+  // Pages only: key 0 is the overall comment, which has no quotes to check.
+  const pages = [...notes.keys()].filter((p) => p >= 1).sort((a, b) => a - b);
   for (const page of pages) {
     const note = notes.get(page) ?? "";
     if (!note.trim()) continue;

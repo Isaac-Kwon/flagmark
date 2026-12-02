@@ -16,6 +16,7 @@ import {
 } from "./emailFormat";
 import { computeItemBoxes, isCjk, isTextItem } from "./lines";
 import type { AnyTextItem, LineRange, PageLines, PageNotes, QuoteHead, ViewportLike } from "./types";
+import { OVERALL_NOTE } from "./types";
 
 // ---------------------------------------------------------------------------
 // Printed line numbers (LaTeX lineno)
@@ -323,14 +324,15 @@ export interface EmailContext {
  * kind (EmailOptions.lineNumbers), {quote} the quote flattened to one line, {comment} the comment as written, {area} the
  * rough position of a marked area without text ("top right"). Each comment is rendered with the template of its
  * case (collectEmailItems). Header / footer get {file} {reviewer} {date}
- * {count}. Grouped by page, each page's comments follow its pageHeading ({page}). Ends with a single LF; "" when there are no notes.
+ * {count}. Grouped by page, each page's comments follow its pageHeading ({page}). The overall comment (PageNotes key 0)
+ * comes as written after the header. Ends with a single LF; "" when there are no notes.
  */
 export function formatEmailReview(notes: PageNotes, opts: EmailOptions = {}): string {
   return renderEmail(notes, opts).text;
 }
 
-/** Which part of the format produced a block of the email text. */
-export type EmailBlockKind = EmailCase | "pageHeading" | "header" | "footer";
+/** Which part of the format produced a block of the email text ("overall": the overall comment, as written). */
+export type EmailBlockKind = EmailCase | "pageHeading" | "header" | "footer" | "overall";
 
 /** A block of the email text: a comment (with its case), or the greeting / closing; lines as tagged spans. */
 export interface EmailBlock {
@@ -379,7 +381,9 @@ function withMarker(lines: TemplateSpan[][], marker: string): TemplateSpan[][] {
 export function renderEmail(notes: PageNotes, opts: EmailOptions = {}): RenderedEmail {
   const fmt = opts.format ?? DEFAULT_EMAIL_FORMAT;
   const items = collectEmailItems(notes, opts);
-  if (!items.length) return { text: "", blocks: [] };
+  // The overall comment (about the whole PDF) comes as written, after the greeting and before the comments.
+  const overall = trimBlankLines(splitLines(notes.get(OVERALL_NOTE) ?? ""));
+  if (!items.length && !overall.length) return { text: "", blocks: [] };
 
   const count = String(items.length);
   const frameVars = { ...EMPTY_VARS, ...contextVars(opts), count };
@@ -396,12 +400,14 @@ export function renderEmail(notes: PageNotes, opts: EmailOptions = {}): Rendered
     const c = block(it.case, fmt[it.case], { ...it.vars, n: String(k + 1), count });
     body.push({ ...c, page: it.page, n: k + 1, lineKind: it.lineKind, lines: withMarker(c.lines, markerText(fmt.marker, k + 1)) });
   });
-  const blocks = [block("header", fmt.header, frameVars), ...body, block("footer", fmt.footer, frameVars)].filter((b) => b.lines.length > 0);
+  const overallBlock: EmailBlock = { kind: "overall", lines: overall.map((l) => (l ? [{ text: l }] : [])), gapBefore: false };
+  const blocks = [block("header", fmt.header, frameVars), overallBlock, ...body, block("footer", fmt.footer, frameVars)].filter((b) => b.lines.length > 0);
 
   const out: string[] = [];
   blocks.forEach((b, i) => {
     const prev = blocks[i - 1];
-    b.gapBefore = !!prev && (prev.kind === "header" || b.kind === "footer" || b.kind === "pageHeading" || fmt.blankLineBetween);
+    b.gapBefore =
+      !!prev && (prev.kind === "header" || prev.kind === "overall" || b.kind === "footer" || b.kind === "pageHeading" || fmt.blankLineBetween);
     if (b.gapBefore) out.push("");
     out.push(...spanLinesText(b.lines));
   });
@@ -438,7 +444,7 @@ export function collectEmailItems(notes: PageNotes, opts: EmailOptions = {}): Em
   const pageVar = (page: number) => (opts.groupByPage ? "" : String(page));
 
   const items: EmailItem[] = [];
-  for (const page of [...notes.keys()].sort((a, b) => a - b)) {
+  for (const page of [...notes.keys()].filter((p) => p >= 1).sort((a, b) => a - b)) {
     const note = notes.get(page) ?? "";
     if (!note.trim()) continue;
     const st = parseNote(note);

@@ -1,6 +1,6 @@
 // Export (copy / save) and import of review files (§4.7, §4.8 step 1).
 import { batch } from "@preact/signals";
-import { LINE_ALGO, exportReview, parseReview, reviewFileName } from "@pdf-reviewer/core";
+import { LINE_ALGO, OVERALL_NOTE, exportReview, parseReview, reviewFileName } from "@pdf-reviewer/core";
 import type { ExportResult } from "@pdf-reviewer/core";
 import { dirtySinceExport, doc, history, notes, showStatus } from "../app/state";
 import { t } from "../app/i18n";
@@ -202,7 +202,7 @@ export async function importReview(file: File): Promise<void> {
     showStatus(t("import.failed", "Could not read this review file: {msg}", { msg: String(err) }), "error");
     return;
   }
-  if (parsed.pages.size === 0 && parsed.history.length === 0) {
+  if (parsed.pages.size === 0 && parsed.history.length === 0 && !parsed.overall.trim()) {
     showStatus(t("import.empty", "No notes found in this file."), "error");
     return;
   }
@@ -235,9 +235,14 @@ export async function importReview(file: File): Promise<void> {
     } else if (choice !== "asis") return;
   }
 
+  // The overall comment is merged like a page (key OVERALL_NOTE); rematching never moves it.
+  const imported = new Map(parsed.pages);
+  if (parsed.overall.trim()) imported.set(OVERALL_NOTE, parsed.overall);
+
   // Pages that already have notes: ask (default = append per page).
   let mode: "append" | "replace" = "append";
-  const conflicts = conflictingPages(notes.peek(), parsed.pages);
+  const conflicts = conflictingPages(notes.peek(), imported);
+  const conflictLabels = conflicts.map((p) => (p === OVERALL_NOTE ? t("overall.title", "Overall comment") : String(p)));
   if (conflicts.length > 0) {
     const choice = await choiceDialog({
       title: t("import.conflictTitle", "Pages already have notes"),
@@ -245,7 +250,7 @@ export async function importReview(file: File): Promise<void> {
         <p>
           {t("import.conflictBody", "{n} page(s) already have notes: {pages}. Append the imported text, or replace?", {
             n: conflicts.length,
-            pages: conflicts.slice(0, 20).join(", ") + (conflicts.length > 20 ? ", ..." : ""),
+            pages: conflictLabels.slice(0, 20).join(", ") + (conflicts.length > 20 ? ", ..." : ""),
           })}
         </p>
       ),
@@ -261,10 +266,14 @@ export async function importReview(file: File): Promise<void> {
 
   // The document may have changed while dialogs were open.
   if (doc.peek()?.sha256 !== d.sha256) return;
-  const merged = mergeImportedNotes(notes.peek(), parsed.pages, mode);
+  const merged = mergeImportedNotes(notes.peek(), imported, mode);
   // History: imported entries first (they are the review's own record), then current ones not contained in them.
   history.value = mergeHistory(history.peek(), parsed.history);
   setNotesExternal(merged);
   void flush();
-  showStatus(t("import.done", "Imported notes for {n} page(s).", { n: parsed.pages.size }));
+  showStatus(
+    parsed.overall.trim()
+      ? t("import.doneOverall", "Imported the overall comment and notes for {n} page(s).", { n: parsed.pages.size })
+      : t("import.done", "Imported notes for {n} page(s).", { n: parsed.pages.size }),
+  );
 }

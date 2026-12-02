@@ -89,6 +89,8 @@
 }
 .ep-k-header { --ep: var(--ep-header); }
 .ep-k-footer { --ep: var(--ep-footer); }
+/* The overall comment (as written, no template): neutral. */
+.ep-k-overall { --ep: var(--ep-footer); }
 .ep-k-pageHeading { --ep: var(--ep-pageHeading); }
 .ep-k-quoteLines { --ep: var(--ep-quoteLines); }
 .ep-k-quoteNoLines { --ep: var(--ep-quoteNoLines); }

@@ -15,7 +15,7 @@ interface Layout {
 }
 
 const findTa = (root: HTMLElement | null) =>
-  root?.closest<HTMLElement>(".notes")?.querySelector<HTMLTextAreaElement>("textarea.notes-editor") ?? null;
+  root?.closest<HTMLElement>(".notes")?.querySelector<HTMLTextAreaElement>("textarea.notes-editor:not(.notes-overall__editor)") ?? null;
 
 export function TextareaSuggestions({ list, handlers }: { list: readonly InlineSuggestion[]; handlers: InlineHandlers }) {
   const root = useRef<HTMLSpanElement>(null);

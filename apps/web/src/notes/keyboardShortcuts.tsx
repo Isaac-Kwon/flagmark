@@ -15,6 +15,7 @@ import { can, startAsk, startPolish } from "../ai/entry";
 import { canToggleAiPanel } from "../ai/menu";
 import { toggleAiPanel } from "../ai/panel/panelState";
 import { focusAdjacentPane } from "../app/paneFocus";
+import { getEditor, getOverallEditor } from "./controller";
 import { insertTag } from "./FormatToolbar";
 import { tagList } from "./tagStore";
 
@@ -82,6 +83,7 @@ export function openShortcutsDialog(): void {
         [k(SHORTCUTS.help), t("keys.help", "Show this table (outside text fields)")],
         [mac ? k(SHORTCUTS.menubar) : `${k(SHORTCUTS.menubar)} / Alt`, t("keys.menubar", "Focus the menu bar (arrow keys move, Enter opens, Esc returns)")],
         [k(SHORTCUTS.paneLeft, SHORTCUTS.paneRight), t("keys.pane", "Move to the pane on the left / right (PDF, notes, full view)")],
+        [k(SHORTCUTS.paneUp, SHORTCUTS.paneDown), t("keys.paneOverall", "Move between the overall comment and the page notes (when Notes is split)")],
         ["Esc", t("keys.esc", "Close a dialog")],
       ],
     },
@@ -138,6 +140,15 @@ function onKeyDown(e: KeyboardEvent): void {
   if (e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
     if (isDialogOpen()) return;
     if (focusAdjacentPane(e.key === "ArrowLeft" ? -1 : 1)) e.preventDefault();
+    return;
+  }
+  // Ctrl+Alt+Up / Down: the overall comment editor / the page notes editor (Notes split in two).
+  if (e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+    if (isDialogOpen()) return;
+    const target = e.key === "ArrowUp" ? getOverallEditor() : getOverallEditor() && getEditor();
+    if (!target) return;
+    e.preventDefault();
+    target.focus();
     return;
   }
   // Mod+1-9 / Alt+1-9: insert review tag N at the notes cursor (from the notes editor or a non-text control).

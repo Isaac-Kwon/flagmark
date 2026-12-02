@@ -10,6 +10,7 @@ import {
   isRuleLine,
   matchPageMarker,
   normalizeNoteForExport,
+  normalizeOverallLines,
   parseHistoryLine,
   parseReview,
 } from "../src/format";
@@ -43,10 +44,12 @@ function exp(partial: Partial<ExportInput> & { notes: PageNotes }): ReturnType<t
 /** export(import(f)) as another person / later time. */
 function reexport(f: string, exporter: string | null, now: Date, sha = SHA): string {
   const p = parseReview(f);
+  const all = new Map(p.pages);
+  if (p.overall) all.set(0, p.overall);
   return exportReview({
     pdfFileName: "report.pdf",
     pdfSha256: sha,
-    notes: p.pages,
+    notes: all,
     history: p.history,
     exporter,
     now,

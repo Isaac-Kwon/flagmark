@@ -48,6 +48,10 @@ export interface Settings {
   monospace: boolean;
   /** Formatting toolbar (bold, italic, code, lists…) above the notes editor. */
   formatToolbar: boolean;
+  /** Notes pane split in two: the overall comment (whole PDF) on top, the page notes below (notes/OverallPane.tsx). */
+  overallPane: boolean;
+  /** Height of the overall comment pane, in percent of the notes pane's editor area. */
+  overallPaneSize: number;
   /** Tab key in the notes editor: 2 or 4 = insert/indent that many spaces, 0 = move focus (browser default). */
   tabIndent: 0 | 2 | 4;
   /** UI + editor font scale. */
@@ -81,6 +85,10 @@ export interface Settings {
   tagsInToolbar: boolean;
 }
 
+/** Bounds of overallPaneSize (percent). */
+export const OVERALL_PANE_MIN = 10;
+export const OVERALL_PANE_MAX = 80;
+
 export const FONT_SCALES = [0.9, 1, 1.15, 1.3, 1.5] as const;
 export const UI_SCALES = [0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
 
@@ -95,6 +103,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lineOverlay: null,
   monospace: false,
   formatToolbar: true,
+  overallPane: false,
+  overallPaneSize: 30,
   tabIndent: 2,
   fontScale: 1,
   uiScale: 1,
@@ -153,6 +163,11 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
     lineOverlay: typeof raw.lineOverlay === "boolean" ? raw.lineOverlay : null,
     monospace: bool(raw.monospace, d.monospace),
     formatToolbar: bool(raw.formatToolbar, d.formatToolbar),
+    overallPane: bool(raw.overallPane, d.overallPane),
+    overallPaneSize:
+      typeof raw.overallPaneSize === "number" && raw.overallPaneSize >= OVERALL_PANE_MIN && raw.overallPaneSize <= OVERALL_PANE_MAX
+        ? raw.overallPaneSize
+        : d.overallPaneSize,
     tabIndent: raw.tabIndent === 0 || raw.tabIndent === 2 || raw.tabIndent === 4 ? raw.tabIndent : d.tabIndent,
     fontScale: scale,
     uiScale,

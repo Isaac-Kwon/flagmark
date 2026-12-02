@@ -75,7 +75,8 @@ function buildItems(hasSel: boolean): QuickItem[] {
 
 /** The visible notes editor element the pointer/selection is in: the Markdown textarea or the formatted view. */
 function editorSurface(notes: HTMLElement): { ta: HTMLTextAreaElement | null; cm: HTMLElement | null } {
-  const ta = notes.querySelector<HTMLTextAreaElement>("textarea.notes-editor");
+  // The page notes textarea, not the overall comment editor above it (notes/OverallPane.tsx).
+  const ta = notes.querySelector<HTMLTextAreaElement>("textarea.notes-editor:not(.notes-overall__editor)");
   const cm = notes.querySelector<HTMLElement>(".notes-cm");
   return { ta: ta && ta.offsetParent !== null ? ta : null, cm: cm && !cm.hidden ? cm : null };
 }

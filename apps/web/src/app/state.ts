@@ -43,7 +43,8 @@ export const dirtySinceExport = signal(false);
 /** Pages that have non-blank notes (for PDF pane dot markers, §8). */
 export const pagesWithNotes = computed(() => {
   const s = new Set<number>();
-  for (const [p, t] of notes.value) if (t.trim() !== "") s.add(p);
+  // Key 0 is the overall comment (OVERALL_NOTE), not a page.
+  for (const [p, t] of notes.value) if (p >= 1 && t.trim() !== "") s.add(p);
   return s;
 });
 

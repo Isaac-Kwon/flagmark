@@ -80,7 +80,8 @@ export function AiDock() {
     const body = bodyRef.current;
     const notes = rootRef.current?.parentElement;
     if (!body || !notes) return dockHeight.peek();
-    const editor = [...notes.querySelectorAll<HTMLElement>(".notes-editor, .notes-cm")].find((el) => !el.hidden);
+    // The page notes editor (the overall comment editor above it has a fixed share of the pane).
+    const editor = [...notes.querySelectorAll<HTMLElement>(".notes-editor:not(.notes-overall__editor), .notes-cm")].find((el) => !el.hidden);
     // Under the PDF (a window without the notes pane) the dock may take up to 60% of the pane.
     if (!editor) return Math.max(DOCK_MIN_HEIGHT, layoutRect(notes).height * 0.6);
     const room = layoutRect(editor).height - EDITOR_MIN_HEIGHT;

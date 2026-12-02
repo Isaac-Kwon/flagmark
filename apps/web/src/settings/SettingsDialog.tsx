@@ -311,6 +311,23 @@ function SettingsBody(props: { close: () => void }) {
               onChange={(e) => updateSettings({ formatToolbar: (e.currentTarget as HTMLInputElement).checked })}
             />
           </Row>
+          {!isPhone.value && (
+            <Row
+              label={t("settings.overallPane", "Overall comment pane above the page notes")}
+              labelFor="set-overall-pane"
+              hint={t("settings.overallPaneHint", "Splits Notes in two: comments about the whole PDF on top, the current page's notes below. The overall comment is exported at the top of the review either way.")}
+            >
+              <input
+                id="set-overall-pane"
+                class="switch"
+                type="checkbox"
+                role="switch"
+                data-testid="set-overall-pane"
+                checked={s.overallPane}
+                onChange={(e) => updateSettings({ overallPane: (e.currentTarget as HTMLInputElement).checked })}
+              />
+            </Row>
+          )}
           <Row
             label={t("settings.tabIndent", "Tab key")}
             labelFor="set-tab-indent"

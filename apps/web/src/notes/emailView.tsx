@@ -579,6 +579,7 @@ function markerLabel(m: EmailMarker): string {
 
 /** Label of the part that produced a block. */
 function blockLabel(b: EmailBlock): string {
+  if (b.kind === "overall") return t("overall.title", "Overall comment");
   if (b.kind === "header" || b.kind === "footer" || b.kind === "pageHeading") return keyLabel(b.kind);
   return `${t("email.tpl.comment", "Comment")} · ${keyLabel(b.kind)}`;
 }
@@ -590,7 +591,7 @@ function spanLabel(field: string, b: EmailBlock): string {
   return fieldLabel(field);
 }
 
-const PART_KINDS: readonly EmailBlockKind[] = ["header", "pageHeading", ...EMAIL_CASES, "footer"];
+const PART_KINDS: readonly EmailBlockKind[] = ["header", "overall", "pageHeading", ...EMAIL_CASES, "footer"];
 
 /**
  * The result as tagged parts: each block (greeting, a comment of some case, closing) in its own colour with its
@@ -606,7 +607,7 @@ function EmailParts(props: { rendered: RenderedEmail; onPick: (k: EmailTemplateK
       <div class="ep-legend" aria-label={t("email.legend", "Parts")}>
         {PART_KINDS.filter((k) => present.has(k)).map((k) => (
           <span key={k} class={`ep-key ep-k-${k}`}>
-            {keyLabel(k)}
+            {k === "overall" ? t("overall.title", "Overall comment") : keyLabel(k)}
           </span>
         ))}
         {[...lineKinds].map((k) => (
@@ -618,16 +619,18 @@ function EmailParts(props: { rendered: RenderedEmail; onPick: (k: EmailTemplateK
       <div class="ep-doc">
         {blocks.map((b, i) => {
           const gap = b.gapBefore;
+          // The overall comment is the note itself, not made by a template: nothing to open.
+          const kind = b.kind === "overall" ? null : b.kind;
           return (
             <div
               key={i}
               class={`ep-block ep-k-${b.kind}${gap ? " has-gap" : ""}`}
               data-kind={b.kind}
-              role="button"
-              tabIndex={0}
-              title={t("email.partEdit", "{part}: click to edit this template", { part: blockLabel(b) })}
-              onClick={() => props.onPick(b.kind)}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), props.onPick(b.kind))}
+              role={kind ? "button" : undefined}
+              tabIndex={kind ? 0 : undefined}
+              title={kind ? t("email.partEdit", "{part}: click to edit this template", { part: blockLabel(b) }) : blockLabel(b)}
+              onClick={kind ? () => props.onPick(kind) : undefined}
+              onKeyDown={kind ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), props.onPick(kind)) : undefined}
             >
               <span class="ep-tag" data-testid="ep-tag">
                 {blockLabel(b)}

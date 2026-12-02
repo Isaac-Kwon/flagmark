@@ -11,19 +11,20 @@ import { isEditable } from "../pdf/keys";
 import { isPhone } from "../mobile/device";
 import { settings, updateSettings } from "../settings/store";
 import { prettyEditorOn, prettySupported, setPrettyEditor } from "../editor-cm/prefs";
-import { getEditor, goPageDelta, goPageWithNotes } from "./controller";
+import { getEditor, getTypingEditor, goPageDelta, goPageWithNotes } from "./controller";
 import { FORMATS, runFormat } from "./FormatToolbar";
 import { openShortcutsDialog } from "./keyboardShortcuts";
 import { openFullView, openOutOfRange } from "./NotesDialogs";
 import { openEmailView } from "./emailView";
 import { fullViewJumpRequest, fullViewSplitShown, fullViewSplitToggleAvailable, setFullViewSplit } from "./FullView";
 import { outOfRangePages } from "./pure";
+import { overallPaneAvailable, overallPaneShown, setOverallPane } from "./OverallPane";
 
 const hasDoc = () => !!doc.value;
 
 /** Undo / redo in the field that had focus before the menu opened; the notes editor otherwise. */
 function editHistory(which: "undo" | "redo"): void {
-  const ed = getEditor();
+  const ed = getTypingEditor();
   const active = document.activeElement;
   if (ed && (ed.hasFocus() || !isEditable(active))) {
     ed[which]?.();
@@ -106,7 +107,14 @@ export function registerNotesMenu(): void {
     checked: () => settings.value.formatToolbar,
     run: () => updateSettings({ formatToolbar: !settings.peek().formatToolbar }),
   });
-  registerMenuItems(MENU.view, ["view.markdown", "view.formatted", "-", "view.monospace", "view.formatToolbar"], { group: "editor", order: 10 });
+  registerCommand({
+    id: "view.overallPane",
+    label: () => t("menu.overallPane", "Overall comment pane"),
+    checked: overallPaneShown,
+    visible: overallPaneAvailable,
+    run: () => setOverallPane(!overallPaneShown()),
+  });
+  registerMenuItems(MENU.view, ["view.markdown", "view.formatted", "-", "view.monospace", "view.formatToolbar", "view.overallPane"], { group: "editor", order: 10 });
   // Full view beside the editor: inside Notes-only windows (detached Notes, or main while the PDF is detached),
   // or as the third pane of a window with both panes (PDF | page notes | full view).
   registerCommand({

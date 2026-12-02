@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.19.0",
+    "date": "2026-12-02",
+    "en": "Notes can be split in two: an overall comment about the whole PDF on top, the current page's notes below. Turn it on with the new button in the Notes toolbar, View ▸ Overall comment pane or Settings ▸ Editor; drag the bar between them to resize. The overall comment goes at the top of the review (right under the title, before page 1) in Copy, Save and the full view, comes back on Import, and opens the email version after the greeting. Quotes still go to the page notes; Ctrl+Alt+↑ / ↓ move between the two.",
+    "ko": "노트 창을 위아래로 나눌 수 있습니다. 위는 PDF 전체에 대한 전체 코멘트, 아래는 현재 페이지 메모입니다. 노트 도구 모음의 새 버튼, 보기 ▸ 전체 코멘트 창, 설정 ▸ 편집기에서 켜고 끄며, 사이의 막대를 끌어 크기를 바꿉니다. 전체 코멘트는 복사·저장·전체 보기에서 리뷰 맨 위(제목 바로 아래, 1쪽 앞)에 들어가고, 가져오기로 다시 불러오며, 이메일용 출력에서는 인사말 다음에 들어갑니다. 인용은 그대로 페이지 메모로 들어가고, Ctrl+Alt+↑ / ↓ 로 두 칸 사이를 오갑니다."
+  },
+  {
     "version": "0.18.1",
     "date": "2026-12-02",
     "en": "Help ▸ Report a problem… and a new link in About open the project's GitHub issue page, with forms for bug reports and feature requests. Issues are public, so leave out private PDFs, notes and API keys.",

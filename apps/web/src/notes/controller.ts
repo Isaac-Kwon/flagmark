@@ -1,6 +1,6 @@
 // Binds the NotesEditor to the shared state: per-page text, page navigation, quote insertion (§4.5, §6, §8).
 import { batch, effect, signal } from "@preact/signals";
-import { formatQuoteBlock, planQuoteInsertion } from "@pdf-reviewer/core";
+import { OVERALL_NOTE, formatQuoteBlock, planQuoteInsertion } from "@pdf-reviewer/core";
 import { currentPage, dirtySinceExport, doc, notes, notesEditorFocused, notesReadOnly, setCurrentPage, showStatus } from "../app/state";
 import type { QuoteRequest } from "../app/actions";
 import { t } from "../app/i18n";
@@ -23,6 +23,56 @@ let hasCursor = false;
 
 export function getEditor(): NotesEditor | null {
   return editor;
+}
+
+/** The overall comment editor (notes/OverallPane.tsx), while it is shown. */
+let overallEditor: NotesEditor | null = null;
+/** Which notes editor had the focus last: formatting, tag, indent and list keys go to that one. */
+let lastFocused: "page" | "overall" = "page";
+
+/**
+ * The editor the user is typing in: the overall comment editor when it had the focus last, else the page editor.
+ * Formatting (toolbar, shortcuts), review tags, Tab indent and list continuation use it; quotes, AI and recall stay
+ * on the page editor (getEditor).
+ */
+export function getTypingEditor(): NotesEditor | null {
+  return lastFocused === "overall" && overallEditor ? overallEditor : editor;
+}
+
+export function getOverallEditor(): NotesEditor | null {
+  return overallEditor;
+}
+
+/** Bind the overall comment editor to the OVERALL_NOTE entry of the notes (stored, synced and exported with them). */
+export function attachOverallEditor(e: NotesEditor): () => void {
+  overallEditor = e;
+  e.setValue(notes.peek().get(OVERALL_NOTE) ?? "");
+  const offs = [
+    e.onChange((value) => {
+      if (notesReadOnly.peek()) return;
+      const m = new Map(notes.peek());
+      if ((m.get(OVERALL_NOTE) ?? "") === value) return;
+      if (value === "") m.delete(OVERALL_NOTE);
+      else m.set(OVERALL_NOTE, value);
+      notes.value = m;
+      dirtySinceExport.value = true;
+      scheduleSave(OVERALL_NOTE);
+    }),
+    e.onFocusChange((f) => {
+      if (f) lastFocused = "overall";
+    }),
+    // Changes from outside this editor (import, another window, another document): show them.
+    effect(() => {
+      const v = notes.value.get(OVERALL_NOTE) ?? "";
+      if (!e.isComposing() && e.getValue() !== v) e.setValue(v);
+    }),
+    effect(() => e.setReadOnly(notesReadOnly.value)),
+  ];
+  return () => {
+    offs.forEach((f) => f());
+    if (overallEditor === e) overallEditor = null;
+    if (!overallEditor) lastFocused = "page";
+  };
 }
 
 function syncEditor(): void {
@@ -66,7 +116,10 @@ export function attachEditor(e: NotesEditor): () => void {
     e.onChange(onEditorChange),
     e.onFocusChange((f) => {
       notesEditorFocused.value = f;
-      if (f) hasCursor = true;
+      if (f) {
+        hasCursor = true;
+        lastFocused = "page";
+      }
     }),
     effect(() => {
       currentPage.value.page;

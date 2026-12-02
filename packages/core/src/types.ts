@@ -22,8 +22,14 @@ export interface HistoryEntry {
   raw?: string;
 }
 
-/** Notes keyed by 1-based physical PDF page number. */
+/**
+ * Notes keyed by 1-based physical PDF page number. Key 0 (OVERALL_NOTE) holds the overall comment: the note about
+ * the PDF as a whole, exported between the header line and the first page (§4.2).
+ */
 export type PageNotes = Map<number, string>;
+
+/** PageNotes key of the overall comment (about the whole PDF, not one page). Real pages start at 1. */
+export const OVERALL_NOTE = 0;
 
 /** Result of parsing a review .md file (§4.2 import). */
 export interface ParsedReview {
@@ -33,8 +39,13 @@ export interface ParsedReview {
   sha256: string | null;
   /** `lineAlgo:<n>` token from the header, or null. */
   lineAlgo: number | null;
-  /** Page notes; duplicate page blocks are concatenated in file order (§4.2). Pages beyond the PDF are kept. */
+  /**
+   * Page notes; duplicate page blocks are concatenated in file order (§4.2). Pages beyond the PDF are kept.
+   * Never has the OVERALL_NOTE key: the overall comment is in `overall`.
+   */
   pages: PageNotes;
+  /** Overall comment: header lines after the `# review:` line (all header lines without one), trimmed; "" if none. */
+  overall: string;
   /** Export history entries (with `raw` set). */
   history: HistoryEntry[];
 }
@@ -45,6 +56,7 @@ export interface ExportInput {
   pdfFileName: string;
   /** Full SHA-256 hex of the currently open PDF. */
   pdfSha256: string;
+  /** Page notes; the OVERALL_NOTE key (0), if present, is written as the overall comment under the header. */
   notes: PageNotes;
   /** History carried so far (from import and earlier exports). */
   history: HistoryEntry[];

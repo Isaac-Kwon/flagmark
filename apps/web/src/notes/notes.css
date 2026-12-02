@@ -174,3 +174,26 @@
 .notes-fmt__tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
 .notes-fmt .notes-fmt__tag { padding: 0 3px; min-width: 0; max-width: 10rem; }
 .notes-fmt .notes-fmt__tag:disabled .tag-chip { opacity: 0.5; }
+
+/* ---- Overall comment pane (notes/OverallPane.tsx): Notes split in two, overall comment on top ---- */
+.notes-overall {
+  flex: 0 1 30%; min-height: 4.5em; display: flex; flex-direction: column;
+  border-bottom: 1px solid var(--border);
+}
+.notes-overall__editor { flex: 1; }
+/* Small label bars: the overall comment's head, and the divider that labels the page notes below it. */
+.notes-sub-head {
+  flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px var(--space-2) 2px var(--space-4);
+  background: var(--surface-2); color: var(--text-muted); font-size: var(--fs-sm); user-select: none;
+}
+.notes-sub-head .icon { flex: none; }
+.notes-sub-head__title { font-weight: var(--fw-semibold); color: var(--text); }
+.notes-sub-head__hint { color: var(--text-muted); }
+.notes-sub-head .btn--icon { color: var(--text-muted); }
+.notes-overall > .notes-sub-head { border-bottom: 1px solid var(--border); }
+.notes-divider { cursor: row-resize; touch-action: none; border-bottom: 1px solid var(--border); padding-right: var(--space-4); }
+.notes-divider__grip { margin-left: auto; width: 28px; height: 3px; border-radius: var(--radius-full); background: var(--border-strong); }
+.notes-divider:hover .notes-divider__grip, .notes-divider:active .notes-divider__grip { background: var(--accent); }
+.notes-divider:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+/* Keep the page editor usable when the overall pane is large: the overall pane shrinks first. */
+.notes-overall ~ .notes-editor, .notes-overall ~ .notes-cm { min-height: 6em; }

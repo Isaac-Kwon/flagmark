@@ -10,7 +10,8 @@ export async function openFixture(page: Page, name: string, opts: { goto?: boole
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: /Open a PDF/ }).click();
   await (await chooser).setFiles(FIX(name));
-  await expect(page.locator("textarea.notes-editor")).toBeVisible({ timeout: 20_000 });
+  // (the overall comment editor, when shown, is also a textarea.notes-editor)
+  await expect(page.locator("textarea.notes-editor:not(.notes-overall__editor)")).toBeVisible({ timeout: 20_000 });
   if (opts.text !== false) await expect(page.locator(".textLayer [data-pr-item]").first()).toBeAttached({ timeout: 20_000 });
 }
 

@@ -1,7 +1,7 @@
 // Review file format: parse / export (§4.1, §4.2). OWNER: core-format agent.
 import { FIELD_SEP, fenceMask, isBlankLine, matchFenceOpen, scanFences, splitLines, trimBlankLines, unclosedFence } from "./blocks";
 import type { ExportInput, ExportResult, HistoryEntry, PageNotes, ParsedReview } from "./types";
-import { LINE_ALGO } from "./types";
+import { LINE_ALGO, OVERALL_NOTE } from "./types";
 
 export const HISTORY_HEADING = "## Export history";
 export const ANONYMOUS = "(anonymous)";
@@ -18,6 +18,11 @@ export function isRuleLine(line: string): boolean {
 export function matchPageMarker(line: string): number | null {
   const m = /^\[(\d+)p\][ \t]*$/.exec(line);
   return m ? Number(m[1]) : null;
+}
+
+/** The exported header line `# review: …` (§4.2). */
+export function isReviewTitle(line: string): boolean {
+  return /^# review:/.test(line);
 }
 
 export function isHistoryHeading(line: string): boolean {
@@ -187,17 +192,28 @@ export function parseReview(text: string): ParsedReview {
   }
   if (i >= lines.length) flush();
 
+  // The header line is the first non-blank line when it is a `# review:` heading; the other header lines are the
+  // overall comment. Without that line (hand-made files) the whole header is the overall comment and the tokens
+  // are searched in all of it, as before.
+  const titleIdx = headerLines.findIndex((l) => !isBlankLine(l));
+  const hasTitle = titleIdx >= 0 && isReviewTitle(headerLines[titleIdx]);
+  const tokenSrc = hasTitle ? headerLines[titleIdx] : headerLines.join("\n");
+  const overallParts = [trimBlankLines(hasTitle ? headerLines.slice(titleIdx + 1) : headerLines).join("\n")];
+  // A hand-written `[0p]` block is the overall comment too (page numbers start at 1).
+  overallParts.push(...(chunks.get(OVERALL_NOTE) ?? []));
+  chunks.delete(OVERALL_NOTE);
+
   const pages: PageNotes = new Map();
   for (const p of [...chunks.keys()].sort((a, b) => a - b)) pages.set(p, chunks.get(p)!.join("\n\n"));
 
-  const header = headerLines.join("\n");
-  const sha = /sha256:([0-9a-fA-F]+)/.exec(header);
-  const algo = /lineAlgo:\s*(\d+)/.exec(header);
+  const sha = /sha256:([0-9a-fA-F]+)/.exec(tokenSrc);
+  const algo = /lineAlgo:\s*(\d+)/.exec(tokenSrc);
   return {
     headerLines,
     sha256: sha ? sha[1].toLowerCase() : null,
     lineAlgo: algo ? Number(algo[1]) : null,
     pages,
+    overall: overallParts.filter((x) => x !== "").join("\n\n"),
     history,
   };
 }
@@ -241,6 +257,17 @@ export function normalizeNoteForExport(note: string): string {
   return normalizeNoteLines(note).join("\n");
 }
 
+/**
+ * The overall comment as exported (§4.2): normalized like a page note, without the blank line a page note may get
+ * in front (the header line is an ATX heading, so a setext underline cannot reach it). [] when blank.
+ */
+export function normalizeOverallLines(note: string): string[] {
+  const lines = normalizeNoteLines(note);
+  let a = 0;
+  while (a < lines.length && isBlankLine(lines[a])) a++;
+  return lines.slice(a);
+}
+
 /** Header line `# review: <pdf> · <authors> · sha256:<8> · lineAlgo:<n>` (§4.2). */
 export function formatHeader(pdfFileName: string, authors: string[], hash8: string, lineAlgo = LINE_ALGO): string {
   const fields = [`# review: ${pdfFileName}`];
@@ -256,7 +283,10 @@ export function exportReview(input: ExportInput): ExportResult {
   const history = appendHistory(input.history, { name: input.exporter, hash8, now: input.now, tzOffsetMinutes: tz });
 
   const out: string[] = [formatHeader(input.pdfFileName, authorsFromHistory(history), hash8)];
-  const pages = [...input.notes.keys()].sort((a, b) => a - b);
+  // Overall comment: a blank line after the header, the comment, and the blank line every block ends with (§4.1).
+  const overall = normalizeOverallLines(input.notes.get(OVERALL_NOTE) ?? "");
+  if (overall.some((l) => !isBlankLine(l))) out.push("", ...overall, "");
+  const pages = [...input.notes.keys()].filter((p) => p >= 1).sort((a, b) => a - b);
   for (const p of pages) {
     const lines = normalizeNoteLines(input.notes.get(p) ?? "");
     if (!lines.some((l) => !isBlankLine(l))) continue;

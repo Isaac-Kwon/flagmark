@@ -419,3 +419,25 @@ describe("old preset templates and pageHeading", () => {
     expect(() => emailFormatFromJson('{"format":{"pageHeading":1}}')).toThrow(/pageHeading/);
   });
 });
+
+describe("overall comment (notes key 0)", () => {
+  const format: EmailFormat = { ...DEFAULT_EMAIL_FORMAT, header: "Hi", footer: "Bye" };
+
+  test("comes as written after the greeting, before the numbered comments, and is not counted", () => {
+    const notes = new Map<number, string>([
+      [0, "\nThe paper reads well.\n\n  Two general points:\n"],
+      [5, "Only.\n"],
+    ]);
+    expect(formatEmailReview(notes, { format })).toBe(
+      ["Hi", "", "The paper reads well.", "", "  Two general points:", "", "1. p. 5: Only.", "", "Bye", ""].join("\n"),
+    );
+    expect(emailCaseCounts(notes)).toEqual({ quoteLines: 0, quoteNoLines: 0, areaItem: 0, pageItem: 1 });
+    const blocks = renderEmail(notes, { format }).blocks;
+    expect(blocks.map((b) => `${b.kind}:${b.gapBefore}`)).toEqual(["header:false", "overall:true", "pageItem:true", "footer:true"]);
+  });
+
+  test("an email with only the overall comment", () => {
+    expect(formatEmailReview(new Map([[0, "Fine as is."]]), { format })).toBe(["Hi", "", "Fine as is.", "", "Bye", ""].join("\n"));
+    expect(formatEmailReview(new Map([[0, "  \n"]]), { format })).toBe("");
+  });
+});

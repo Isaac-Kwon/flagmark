@@ -1,14 +1,14 @@
 // Tab / Shift+Tab in the notes editor: indent / outdent (setting `tabIndent`), see ./indent.ts.
 import { notesReadOnly } from "../app/state";
 import { settings } from "../settings/store";
-import { getEditor } from "./controller";
+import { getTypingEditor } from "./controller";
 import { indentEdit } from "./indent";
 
 /** The previous key in the editor was Escape: the next Tab moves focus (keyboard-accessibility escape hatch). */
 let afterEscape = false;
 
 async function applyIndent(outdent: boolean, size: 2 | 4): Promise<void> {
-  const ed = getEditor();
+  const ed = getTypingEditor();
   if (!ed || notesReadOnly.peek()) return;
   if (ed.isComposing()) await ed.commitComposition();
   const edit = indentEdit(ed.getValue(), ed.getSelection(), size, outdent);
