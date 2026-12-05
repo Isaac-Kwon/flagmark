@@ -2,6 +2,7 @@
 // notes persisting across restarts (same origin), file association launch, external links, detached panes.
 import { rmSync } from "node:fs";
 import { test, expect } from "@playwright/test";
+import { SHELL_API } from "../apps/electron/src/constants";
 import { APP_URL, FIX, launch, newProfile, openFixture, selectSentence } from "./helpers";
 
 const SENTENCE = "이 문서는 PDF 리뷰어의 시험용 고정 입력 파일이다.";
@@ -34,7 +35,7 @@ test("loads the web layer from app:// with the CSP header, no service worker and
     expect(info.swCount).toBe(0);
     expect(info.origin).toBe("app://pdf-reviewer");
     expect(info.isElectron).toBe(true);
-    expect(info.shellApi).toBe(2);
+    expect(info.shellApi).toBe(SHELL_API);
     expect(info.node).toBe("undefinedundefinedundefined");
     expect(info.secure).toBe(true);
     expect(issues.errors).toEqual([]); // before the probes below, which log their 4xx responses

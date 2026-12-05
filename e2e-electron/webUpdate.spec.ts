@@ -105,7 +105,7 @@ test("a downloaded web layer that never boots falls back to the embedded layer",
   }
 });
 
-test("bad signature, unsigned manifest, missing keys, lower version and too-high minShell are refused", async () => {
+test("bad signature, unsigned manifest, untrusted key, lower version and too-high minShell are refused", async () => {
   const host = await startHost();
   const profile = newProfile();
   try {
@@ -134,10 +134,12 @@ test("bad signature, unsigned manifest, missing keys, lower version and too-high
     expect(await appVersion(page)).toBe(EMBEDDED_VERSION());
     await app.close();
 
-    // A shell without any embedded public key refuses every web update (fail closed).
+    // Without the throwaway test key only the embedded production key is trusted, so a release signed by
+    // anyone else is refused (fail closed). (The shell now ships a real key, so the "no keys" state is not
+    // reachable from E2E any more; that branch is a one-line guard in webUpdater.check().)
     host.release = makeRelease({ version: "99.0.0" });
     ({ app, page } = await launch({ userData: profile, env: env(host, { PDF_REVIEWER_TEST_PUBKEYS: "" }) }));
-    expect(await manualCheckStatus(page)).toMatch(/turned off/);
+    expect(await manualCheckStatus(page)).toMatch(/invalid signature/);
     expect(host.downloads).toEqual([]);
     await app.close();
   } finally {
