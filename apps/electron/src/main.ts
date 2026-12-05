@@ -1,6 +1,6 @@
 // Flagmark desktop shell, main process (spec §12.4, stages E1-E2).
 //
-// - Windows load the web layer from the permanent origin app://pdf-reviewer/ (protocol.ts).
+// - Windows load the web layer from the permanent origin app://flagmark/ (protocol.ts).
 // - Security: contextIsolation + sandbox, no Node in renderers, a narrow preload API (preload.ts), the web CSP
 //   as a response header, external URLs (and links inside PDFs) open in the default browser, same-origin
 //   window.open (detached panes ?pane=…, the full-view window ?view=full…, new-PDF windows ?open=…) creates app windows with the same preload.

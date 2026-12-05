@@ -973,7 +973,7 @@ Cache Storage, IndexedDB, localStorage, BroadcastChannel, Web Locks는 **경로�
 - 외부 URL과 PDF 안 링크는 기본 브라우저로 연다.
 
 **웹 층 로드 방식(origin 고정)**
-- 커스텀 스킴 `app://pdf-reviewer/`를 쓴다(앱 이름이 Flagmark로 바뀌어도 host는 `pdf-reviewer` 그대로). `protocol.registerSchemesAsPrivileged`로 standard + secure 권한을 주고, `protocol.handle`로 처리한다. `file://`는 금지.
+- 커스텀 스킴 `app://flagmark/`를 쓴다(셸 0.8.0에서 `app://pdf-reviewer/`에서 바꿈. 이전 origin의 메모는 옮기지 않음). `protocol.registerSchemesAsPrivileged`로 standard + secure 권한을 주고, `protocol.handle`로 처리한다. `file://`는 금지.
 - **이 origin은 영구 불변이다**(바뀌면 IndexedDB 메모가 사라진다).
 - 경로를 PWA의 `BASE_PATH`(현재 `/`, 사이트 루트)와 맞춰 같은 빌드를 그대로 쓴다. 경로는 origin에 포함되지 않으므로 바꿔도 데이터는 유지된다. 예전 경로(`/pdf-reviewer/`)로 만든 웹 층과 주소는 `LEGACY_BASE_PATH`로 계속 받는다.
 - 프로토콜 핸들러가 "활성 버전의 `path → sha256` → 파일" 매핑을 한다. 그래서 Electron에서는 service worker를 등록하지 않는다.

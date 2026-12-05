@@ -9,14 +9,15 @@
 export const SHELL_API = 5;
 
 /**
- * PERMANENT ORIGIN — never change APP_SCHEME or APP_HOST.
- * IndexedDB / localStorage (the user's notes) are keyed by origin, so `app://pdf-reviewer` must stay the same
- * across every shell and web release forever; changing it silently "loses" every note (§12.4, E1 item 9).
+ * PERMANENT ORIGIN — do not change APP_SCHEME or APP_HOST again.
+ * IndexedDB / localStorage (the user's notes and settings) are keyed by origin, so a change hides everything the
+ * previous origin stored (§12.4, E1 item 9). It changed once, on purpose, from `app://pdf-reviewer` to
+ * `app://flagmark` in shell 0.8.0 (owner decision after the rename; desktop notes were not migrated).
  * BASE_PATH equals the PWA's base so the very same web build runs in both (§12.1). The path is not part of the
  * origin: it moved from /pdf-reviewer/ to / when the site moved to its own host (shell API 5).
  */
 export const APP_SCHEME = "app";
-export const APP_HOST = "pdf-reviewer";
+export const APP_HOST = "flagmark";
 export const BASE_PATH = "/";
 /** Base of web releases built before shell API 5. Stored layers may still be such a release: its requests
  *  (`/pdf-reviewer/assets/…`, `/pdf-reviewer/?pane=…`) are served as if made under BASE_PATH. */

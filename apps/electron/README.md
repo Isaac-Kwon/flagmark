@@ -26,11 +26,13 @@ src/keys.ts          trusted web-signing public keys
 scripts/build.mjs    bundles main/preload (rolldown) + copies apps/web/dist into dist/web (embedded layer)
 ```
 
-- **Permanent origin.** Windows load `app://pdf-reviewer/`. The scheme is registered privileged
+- **Permanent origin.** Windows load `app://flagmark/`. The scheme is registered privileged
   (standard, secure, fetch, CORS, stream) before `ready`; `protocol.handle` maps a request path to the served
   layer's `path → sha256 → file`. Navigation requests (the base, `?pane=…`, `?open=…`, extensionless paths) get
-  `index.html`. `file://` is never used. **Never change the scheme, host or base path**: IndexedDB (the notes)
-  is keyed by the origin, and shell updates keep the notes only because it never changes.
+  `index.html`. `file://` is never used. **Never change the scheme or host**: IndexedDB (the notes)
+  is keyed by the origin, and shell updates keep the notes only because it never changes. (It changed once, in
+  shell 0.8.0, from `app://pdf-reviewer` to `app://flagmark`; notes stored under the old origin were not carried
+  over. The base path is not part of the origin.)
 - **No service worker** in Electron: the scheme has no `allowServiceWorkers`, and the web app skips registration
   when `window.pdfReviewerShell` exists (`apps/web/src/platform/electron.ts`). The update modal uses the
   Electron `UpdateProvider` (`apps/web/src/platform/electronUpdates.ts`) with two rows: web layer and shell.
@@ -56,7 +58,7 @@ scripts/build.mjs    bundles main/preload (rolldown) + copies apps/web/dist into
 ### Security model
 
 - `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, no `<webview>`; the renderer only sees the
-  small `window.pdfReviewerShell` API, and every IPC handler checks that the sender is an `app://pdf-reviewer` page.
+  small `window.pdfReviewerShell` API, and every IPC handler checks that the sender is an `app://flagmark` page.
 - The CSP of the web build (`apps/web/build/csp.ts`, one definition) is also sent as a response header.
 - `window.open` of same-origin app URLs (detached panes, new-PDF windows) creates app windows with the same
   preload/session (the opener is kept, so the §5 handshakes work). Every other URL — including links inside
@@ -140,11 +142,13 @@ A packaged app ignores all of them (except `PDF_REVIEWER_WEB_UPDATE_URL`, which 
 
 ### 구조
 
-- **영구 origin.** 창은 `app://pdf-reviewer/`를 엽니다. 스킴은 `ready` 전에 privileged(standard,
+- **영구 origin.** 창은 `app://flagmark/`를 엽니다. 스킴은 `ready` 전에 privileged(standard,
   secure, fetch, CORS, stream)로 등록하고, `protocol.handle`이 요청 경로를 활성 웹 층의 `path → sha256 → 파일`로
   매핑합니다. 내비게이션 요청(기본 경로, `?pane=…`, `?open=…`, 확장자 없는 경로)은 `index.html`을 받습니다.
-  `file://`은 쓰지 않습니다. **스킴, 호스트, 기본 경로를 절대 바꾸지 마세요.** 메모(IndexedDB)가 origin에
-  묶여 있어서, origin이 바뀌지 않기 때문에 셸을 업데이트해도 메모가 유지됩니다.
+  `file://`은 쓰지 않습니다. **스킴과 호스트를 절대 바꾸지 마세요.** 메모(IndexedDB)가 origin에
+  묶여 있어서, origin이 바뀌지 않기 때문에 셸을 업데이트해도 메모가 유지됩니다. (셸 0.8.0에서 한 번
+  `app://pdf-reviewer`에서 `app://flagmark`로 바꿨고, 이전 origin의 메모는 옮기지 않았습니다. 기본 경로는
+  origin에 포함되지 않습니다.)
 - **service worker 없음**: 스킴에 `allowServiceWorkers`를 주지 않고, 웹 앱은 `window.pdfReviewerShell`이 있으면
   등록을 건너뜁니다(`apps/web/src/platform/electron.ts`). 업데이트 모달은 Electron용 `UpdateProvider`
   (`apps/web/src/platform/electronUpdates.ts`)로 웹 층과 셸을 두 줄로 보여 줍니다.
@@ -161,7 +165,7 @@ A packaged app ignores all of them (except `PDF_REVIEWER_WEB_UPDATE_URL`, which 
 ### 보안 모델
 
 - `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, `<webview>` 금지. 렌더러는 작은
-  `window.pdfReviewerShell` API만 보며, 모든 IPC 처리기는 보낸 쪽이 `app://pdf-reviewer` 페이지인지 확인합니다.
+  `window.pdfReviewerShell` API만 보며, 모든 IPC 처리기는 보낸 쪽이 `app://flagmark` 페이지인지 확인합니다.
 - 웹 빌드의 CSP(`apps/web/build/csp.ts` 한 곳에서 정의)를 응답 헤더로도 보냅니다.
 - 같은 origin 앱 URL의 `window.open`(분리 pane, 새 PDF 창)은 같은 preload/세션의 앱 창이 됩니다(opener 유지,
   §5 핸드셰이크 그대로 동작). 그 밖의 URL(PDF 안 링크, 페이지 이동 시도 포함)은 기본 브라우저로 엽니다

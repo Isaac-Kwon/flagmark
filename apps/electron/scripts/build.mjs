@@ -31,7 +31,7 @@ if (!existsSync(manifestPath)) fail(`${manifestPath} not found. Build the web ap
 const manifestBytes = readFileSync(manifestPath);
 const manifest = JSON.parse(manifestBytes.toString("utf8"));
 const index = readFileSync(join(webDist, "index.html"), "utf8");
-// The shell serves the web layer at app://pdf-reviewer/ (permanent origin, site-root base, §12.4).
+// The shell serves the web layer at app://flagmark/ (permanent origin, site-root base, §12.4).
 if (!index.includes('src="/assets/')) fail("apps/web/dist was not built with BASE_PATH=/");
 
 rmSync(out, { recursive: true, force: true });

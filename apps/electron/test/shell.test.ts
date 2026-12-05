@@ -105,17 +105,19 @@ describe("app:// routing", () => {
       const x = resolveRequest(s, method, url, dest);
       return x.file ? `${x.status}:${x.file.path}${x.navigation ? ":nav" : ""}` : `${x.status}${x.location ? `>${x.location}` : ""}`;
     };
-    expect(r("app://pdf-reviewer/")).toBe("200:index.html:nav");
-    expect(r("app://pdf-reviewer")).toBe("200:index.html:nav");
-    expect(r("app://pdf-reviewer/?pane=notes&session=x")).toBe("200:index.html:nav");
-    expect(r("app://pdf-reviewer/some/route")).toBe("200:index.html:nav");
-    expect(r("app://pdf-reviewer/assets/app.js")).toBe("200:assets/app.js");
-    expect(r("app://pdf-reviewer/THIRD_PARTY_NOTICES.txt", "document")).toBe("200:THIRD_PARTY_NOTICES.txt");
-    expect(r("app://pdf-reviewer/assets/missing.js")).toBe("404");
-    expect(r("app://pdf-reviewer/other/index.html")).toBe("404");
+    expect(r("app://flagmark/")).toBe("200:index.html:nav");
+    expect(r("app://flagmark")).toBe("200:index.html:nav");
+    expect(r("app://flagmark/?pane=notes&session=x")).toBe("200:index.html:nav");
+    expect(r("app://flagmark/some/route")).toBe("200:index.html:nav");
+    expect(r("app://flagmark/assets/app.js")).toBe("200:assets/app.js");
+    expect(r("app://flagmark/THIRD_PARTY_NOTICES.txt", "document")).toBe("200:THIRD_PARTY_NOTICES.txt");
+    expect(r("app://flagmark/assets/missing.js")).toBe("404");
+    expect(r("app://flagmark/other/index.html")).toBe("404");
     expect(r("app://evil/index.html")).toBe("404");
-    expect(r("app://pdf-reviewer/a%2f..%2fb.js")).toBe("400");
-    expect(r("app://pdf-reviewer/assets/app.js", null, "POST")).toBe("405");
+    // The origin before shell 0.8.0 is no longer served (its notes stay behind, by decision).
+    expect(r("app://pdf-reviewer/")).toBe("404");
+    expect(r("app://flagmark/a%2f..%2fb.js")).toBe("400");
+    expect(r("app://flagmark/assets/app.js", null, "POST")).toBe("405");
   });
 
   it("serves a layer built for the legacy /pdf-reviewer/ base from the same files", () => {
@@ -124,11 +126,11 @@ describe("app:// routing", () => {
       const x = resolveRequest(s, "GET", url, null);
       return x.file ? `${x.status}:${x.file.path}${x.navigation ? ":nav" : ""}` : `${x.status}`;
     };
-    expect(r("app://pdf-reviewer/pdf-reviewer/")).toBe("200:index.html:nav");
-    expect(r("app://pdf-reviewer/pdf-reviewer")).toBe("200:index.html:nav");
-    expect(r("app://pdf-reviewer/pdf-reviewer/?pane=notes&session=x")).toBe("200:index.html:nav");
-    expect(r("app://pdf-reviewer/pdf-reviewer/assets/app.js")).toBe("200:assets/app.js");
-    expect(r("app://pdf-reviewer/pdf-reviewer/a%2f..%2fb.js")).toBe("400");
+    expect(r("app://flagmark/pdf-reviewer/")).toBe("200:index.html:nav");
+    expect(r("app://flagmark/pdf-reviewer")).toBe("200:index.html:nav");
+    expect(r("app://flagmark/pdf-reviewer/?pane=notes&session=x")).toBe("200:index.html:nav");
+    expect(r("app://flagmark/pdf-reviewer/assets/app.js")).toBe("200:assets/app.js");
+    expect(r("app://flagmark/pdf-reviewer/a%2f..%2fb.js")).toBe("400");
     expect(appPath("/pdf-reviewer/assets/app.js")).toBe("assets/app.js");
     expect(appPath("/pdf-reviewerx/app.js")).toBe("pdf-reviewerx/app.js");
   });

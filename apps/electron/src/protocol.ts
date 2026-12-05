@@ -1,9 +1,9 @@
-// app://pdf-reviewer/… (spec §12.4 "웹 층 로드 방식"). The scheme is registered privileged before
+// app://flagmark/… (spec §12.4 "웹 층 로드 방식"). The scheme is registered privileged before
 // `ready` (standard + secure: a real, permanent origin with IndexedDB, crypto.subtle, module workers), and every
 // request is answered from the served web layer's `path -> sha256 -> file` map. file:// is never used, and no
 // service worker is ever registered for this origin (the scheme does not get `allowServiceWorkers`).
 //
-// THE ORIGIN `app://pdf-reviewer` IS PERMANENT: the user's notes live in IndexedDB keyed by it (see config.ts).
+// THE ORIGIN `app://flagmark` IS PERMANENT: the user's notes live in IndexedDB keyed by it (see constants.ts).
 import { protocol } from "electron";
 import { CSP } from "../../web/build/csp";
 import { APP_SCHEME } from "./constants";

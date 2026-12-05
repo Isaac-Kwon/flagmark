@@ -33,7 +33,7 @@ test("loads the web layer from app:// with the CSP header, no service worker and
     expect(info.csp).toContain("form-action 'none'");
     expect(info.type).toMatch(/^text\/html/);
     expect(info.swCount).toBe(0);
-    expect(info.origin).toBe("app://pdf-reviewer");
+    expect(info.origin).toBe("app://flagmark");
     expect(info.isElectron).toBe(true);
     expect(info.shellApi).toBe(SHELL_API);
     expect(info.node).toBe("undefinedundefinedundefined");
@@ -142,7 +142,7 @@ test("detaching a pane opens an app window with the same preload", async () => {
     await page.getByRole("button", { name: "Open Notes in a separate window" }).click();
     const popup = await popupP;
     await expect(popup.locator("textarea.notes-editor")).toBeVisible({ timeout: 15_000 });
-    expect(popup.url()).toMatch(/^app:\/\/pdf-reviewer\/\?pane=notes/);
+    expect(popup.url()).toMatch(/^app:\/\/flagmark\/\?pane=notes/);
     expect(await popup.evaluate(() => !!(window as unknown as { pdfReviewerShell?: unknown }).pdfReviewerShell)).toBe(true);
     // Quoting in the main window lands in the detached notes window (BroadcastChannel / opener in Electron).
     await selectSentence(page, SENTENCE);

@@ -1,7 +1,7 @@
 {
   "name": "pdf-reviewer-electron",
   "productName": "Flagmark",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "license": "MIT",
   "description": "Flagmark desktop app (Electron shell + embedded web layer)",
