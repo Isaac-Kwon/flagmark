@@ -973,9 +973,9 @@ Cache Storage, IndexedDB, localStorage, BroadcastChannel, Web Locks는 **경로�
 - 외부 URL과 PDF 안 링크는 기본 브라우저로 연다.
 
 **웹 층 로드 방식(origin 고정)**
-- 커스텀 스킴 `app://pdf-reviewer/pdf-reviewer/`를 쓴다. `protocol.registerSchemesAsPrivileged`로 standard + secure 권한을 주고, `protocol.handle`로 처리한다. `file://`는 금지.
+- 커스텀 스킴 `app://pdf-reviewer/`를 쓴다(앱 이름이 Flagmark로 바뀌어도 host는 `pdf-reviewer` 그대로). `protocol.registerSchemesAsPrivileged`로 standard + secure 권한을 주고, `protocol.handle`로 처리한다. `file://`는 금지.
 - **이 origin은 영구 불변이다**(바뀌면 IndexedDB 메모가 사라진다).
-- 경로를 `/pdf-reviewer/`로 맞춰 PWA와 같은 빌드(`BASE_PATH`)를 그대로 쓴다.
+- 경로를 PWA의 `BASE_PATH`(현재 `/`, 사이트 루트)와 맞춰 같은 빌드를 그대로 쓴다. 경로는 origin에 포함되지 않으므로 바꿔도 데이터는 유지된다. 예전 경로(`/pdf-reviewer/`)로 만든 웹 층과 주소는 `LEGACY_BASE_PATH`로 계속 받는다.
 - 프로토콜 핸들러가 "활성 버전의 `path → sha256` → 파일" 매핑을 한다. 그래서 Electron에서는 service worker를 등록하지 않는다.
 - 경로를 정규화해서 웹 층 디렉터리 밖 파일을 읽지 못하게 한다.
 
@@ -1037,12 +1037,12 @@ PWA 샌드박스에서는 어렵거나 불가능한 것들:
 
 **웹 릴리스: 태그 `web-v*`** (GitHub Release는 만들지 않음)
 1. 릴리스 노트를 생성한다(커밋/PR 제목 기반 초안 + 사람이 다듬은 영어/한국어 문구, 이전 노트 9개 유지).
-2. 웹 빌드(`BASE_PATH=/pdf-reviewer/`) → `release-manifest.json`(크기, gz 크기, SHA-256, 노트) 생성 → ed25519 서명.
-3. **GitHub Pages 배포는 브랜치 방식**(`gh-pages` 브랜치, Pages 소스 = 그 브랜치)으로 한다.
-   - 이유: `actions/deploy-pages` 방식은 매번 사이트 전체를 교체하므로, 이전 버전 창이 쓰는 옛 해시 파일이 사라진다.
-   - 새 파일을 **추가**하는 커밋을 만든다(기존 파일 삭제 없음). 그다음, 최근 두 웹 버전의 매니페스트 어디에도 없는 파일만 지운다(사이트 용량 한도 관리).
-   - 한 커밋 안에서도 순서를 지킨다: 해시 이름 파일과 `pdfjs/`를 먼저 커밋 → 마지막 커밋에서 `release-manifest.json`(+`.sig`), `index.html`, `sw.js`, `manifest.webmanifest`를 교체.
-   - 보관용 웹 zip은 `gh-pages`의 `archive/web-<버전>.zip`에 둔다(최근 몇 개만).
+2. 웹 빌드(`BASE_PATH=/`) → `release-manifest.json`(크기, gz 크기, SHA-256, 노트) 생성 → ed25519 서명.
+3. **GitHub Pages 배포는 `actions/deploy-pages`** 로 한다(`.github/workflows/pages.yml`: `main` push, `web-v*` 태그, 수동 실행).
+   - `deploy-pages`는 매번 사이트 전체를 교체하므로, 그대로 두면 이전 버전 창이 쓰는 옛 해시 파일이 사라진다.
+   - 그래서 업로드 전에 `scripts/pages-retain.mjs`가 현재 사이트의 `release-manifest.json`을 받아, 새 빌드에 없는 파일을 SHA-256 검증 후 artifact에 다시 넣는다. 사이트에는 항상 최근 두 릴리스(새 릴리스 + 직전 라이브 릴리스)의 파일이 있고, 더 오래된 것은 자연히 빠진다.
+   - `index.html`, `sw.js`, `manifest.webmanifest`, `release-manifest.json`(+`.sig`)은 항상 새 빌드의 것을 쓴다.
+   - 빈 사이트, 404, 네트워크 오류는 배포를 실패시키지 않는다(보존만 줄어든다).
 
 **셸 릴리스: 태그 `v*`**
 1. 빌드 job(windows, macos, ubuntu)은 `electron-builder --publish never`로 빌드한다.
@@ -1085,7 +1085,7 @@ PWA 샌드박스에서는 어렵거나 불가능한 것들:
    - 열려 있던 PDF와 페이지 위치, 직전까지 입력한 메모가 그대로 복원된다.
    - 다른 PDF를 연 창은 강제로 새로고침되지 않는다.
 6. 새 버전이 부팅에 실패하도록 만든 테스트 빌드에서 자동 롤백된다.
-- 웹 릴리스를 두 번 연속 배포한 뒤에도, 첫 번째 이전 버전으로 열려 있던 창이 지연 로드 청크를 정상적으로 받는다(`gh-pages`에 직전 버전 파일이 남아 있음). 저장소의 Releases 목록에는 셸(`v*`) 릴리스만 있다.
+- 웹 릴리스를 두 번 연속 배포한 뒤에도, 첫 번째 이전 버전으로 열려 있던 창이 지연 로드 청크를 정상적으로 받는다(`pages-retain`이 직전 버전 파일을 남김). 저장소의 Releases 목록에는 셸(`v*`) 릴리스만 있다.
 
 **E1**
 7. 태그 `v*` push 한 번으로 세 OS 설치본과 Release 공개까지 사람 손 없이 끝난다(서명 시크릿이 없으면 서명만 생략).
