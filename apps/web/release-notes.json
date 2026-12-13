@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.26.1",
+    "date": "2026-12-13",
+    "en": "Desktop app: Save review no longer fails with \"NotAllowedError ... createWritable\" on Windows. Saving opens the system Save dialog each time.",
+    "ko": "데스크톱 앱: Windows에서 리뷰 저장이 \"NotAllowedError ... createWritable\" 오류로 실패하던 문제를 고쳤습니다. 저장할 때마다 시스템 저장 대화상자가 열립니다."
+  },
+  {
     "version": "0.26.0",
     "date": "2026-12-02",
     "en": "PDF Reviewer is now called Flagmark. Only the name changes: your notes, settings and files stay where they are, review files and settings exports keep their format, and the desktop app keeps its data folder. The project moved to github.com/Isaac-Kwon/flagmark.",

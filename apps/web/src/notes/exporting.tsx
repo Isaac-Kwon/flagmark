@@ -9,6 +9,7 @@ import { choiceDialog } from "./dialog";
 import { setNotesExternal } from "./controller";
 import { flush, scheduleSave } from "./persistence";
 import { isIOSLike } from "./keys";
+import { electronShell } from "../platform/electron";
 import { conflictingPages, hashMatches, mergeHistory, mergeImportedNotes } from "./pure";
 import { reviewerName } from "../settings/store";
 import { rematchForImport } from "../rematch/RematchDialog";
@@ -159,7 +160,12 @@ export async function saveOutput(): Promise<void> {
   try {
     const existing = saveHandles.get(d.sha256);
     let saved = false;
-    if (existing) {
+    if (electronShell) {
+      // Desktop app: the page's save picker returns a handle the shell refuses to write (NotAllowedError on
+      // createWritable). A download opens the native Save dialog instead (same as storage/saveText.ts).
+      download(name, res.text);
+      saved = true;
+    } else if (existing) {
       try {
         await writeHandle(existing, res.text);
         saved = true;
